@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#173c32">
+  <title>Dining route study · Juniper House</title>
+  <link rel="stylesheet" href="./src/style.css">
+  <link rel="stylesheet" href="./src/route-study.css">
+</head>
+<body class="route-page">
+  <header class="masthead">
+    <div class="brand"><span class="brand-emblem" aria-hidden="true"><i></i></span><span>Juniper House</span></div>
+    <div class="mast-divider"></div><span class="app-name">Behavior studies</span>
+    <a href="./" class="study-back">Return to hotel</a>
+  </header>
+  <main>
+    <div class="eyebrow">Guest circulation</div>
+    <h1>From breakfast to room 104</h1>
+    <p class="study-intro">Follow Maya Brooks from table 2 through the lobby and guest corridor. The kitchen pass remains open to the service team.</p>
+    <div class="route-grid">
+      <section class="route-card" aria-labelledby="route-title">
+        <div class="route-card-head"><h2 id="route-title">Floor plan</h2><time id="route-clock"></time></div>
+        <svg id="route-map" viewBox="-16.85 -12.85 25.7 21.45" role="img" aria-labelledby="plan-title plan-description">
+          <title id="plan-title">Dining room, kitchen, lobby and guest rooms at Juniper House</title>
+          <desc id="plan-description">The dotted green line shows the guest route from table 2, through the lobby and corridor, to Maya’s writing chair in room 104. The hatched kitchen is staff only.</desc>
+        </svg>
+        <div class="route-legend"><span><i class="legend-guest"></i>Maya Brooks</span><span><i class="legend-public"></i>Public route</span><span><i class="legend-restricted"></i>Staff only</span></div>
+        <div class="timeline">
+          <button id="route-play" type="button">Play</button><button id="route-restart" type="button">Restart</button>
+          <input id="route-scrub" type="range" min="0" max="1" value="0" step=".001" aria-label="Walk replay position">
+          <span id="route-progress"></span>
+        </div>
+      </section>
+      <aside class="route-card route-facts" aria-label="Recorded guest trip">
+        <div class="eyebrow">Recorded trip</div><h2>Maya Brooks</h2>
+        <p class="route-role">Hotel guest · room 104</p>
+        <dl>
+          <div><dt>Departure</dt><dd>Table 2</dd></div>
+          <div><dt>Destination</dt><dd>Room 104</dd></div>
+          <div><dt>Walking distance</dt><dd id="route-distance"></dd></div>
+          <div><dt>Elapsed time</dt><dd id="route-duration"></dd></div>
+        </dl>
+        <div class="eyebrow">Route checkpoints</div><ol id="route-stops"></ol>
+        <div class="route-state"><strong id="route-status"></strong><p id="route-location"></p></div>
+        <a class="return-link" href="./study.html">Open the lounge seating study</a>
+      </aside>
+    </div>
+    <section class="clearance-studies" aria-labelledby="clearance-title">
+      <h2 id="clearance-title">Clearance at the counters</h2>
+      <p>The green band marks a 30 cm radius around each recorded walk. Clearances are measured from the guest’s center to the nearest furnishing.</p>
+      <div class="clearance-pair">
+        <figure class="route-card"><figcaption><h3>Leaving reception</h3><span id="desk-gap"></span></figcaption>
+          <svg id="desk-clearance" viewBox="-2.15 -3.55 9.2 5.85" role="img" aria-label="Amara passes the west end of the reception counter and enters the guest corridor."></svg>
+          <p>Amara James follows the guest side of the desk and turns at its west end.</p></figure>
+        <figure class="route-card"><figcaption><h3>Taking a bar stool</h3><span id="bar-gap"></span></figcaption>
+          <svg id="bar-clearance" viewBox="-9.95 -2.55 11.15 7.1" role="img" aria-label="Ravi walks along the aisle outside all three stools, then sits on the middle stool."></svg>
+          <p>Ravi Fox approaches the middle stool from the aisle. The dot on the stool marks his final seated position.</p></figure>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/route-study.js"></script>
+</body>
+</html>

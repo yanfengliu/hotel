@@ -1,0 +1,2223 @@
+{
+  "source": "https://github.com/yanfengliu/3d-maker",
+  "revision": "eef001e5b78282ccaa37ac0219dd761afa23aa2b",
+  "license": "MIT",
+  "models": {
+    "architectural-wine-cabinet": {
+      "title": "Illuminated Wine Display Cabinet",
+      "code": "HD-11",
+      "tags": [
+        "bar",
+        "brass",
+        "cabinet",
+        "cellar",
+        "dining",
+        "door",
+        "furniture",
+        "glass",
+        "hospitality",
+        "hotel",
+        "metal",
+        "prop",
+        "rack",
+        "restaurant",
+        "walnut",
+        "wine",
+        "wood"
+      ],
+      "pack": "hotel-dining-events",
+      "triangles": 1844,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.7099999785423279,
+          -7.450580707946131e-10,
+          -0.3199999928474426
+        ],
+        [
+          0.7099999785423279,
+          2.177500009536743,
+          0.34700000286102295
+        ]
+      ],
+      "bytes": 24275,
+      "sha256": "4cf4340be67e68ef65ab78682959ea8d1cd2616c19fdf411705505844c2ee1ed"
+    },
+    "artisan-chef": {
+      "title": "Artisan Chef",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "artisan-chef",
+      "appearance": {
+        "params": {
+          "outfit": "chef",
+          "complexion": "umber",
+          "hair": "crop"
+        },
+        "primary": "#ece8df",
+        "accent": "#b83b3b"
+      },
+      "tags": [
+        "apron",
+        "character",
+        "chef",
+        "culinary",
+        "hospitality",
+        "hotel",
+        "human",
+        "humanoid",
+        "kitchen",
+        "restaurant",
+        "service",
+        "staff",
+        "toque",
+        "uniform"
+      ],
+      "pack": "hotel-people",
+      "triangles": 4868,
+      "joints": 19,
+      "bounds": [
+        [
+          -0.24262289702892303,
+          0.0009999984176829457,
+          -0.12400000542402267
+        ],
+        [
+          0.24262289702892303,
+          1.7860000133514404,
+          0.17499999701976776
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 45217,
+      "sha256": "b55b14f86e75e607529c5d03bf341a66f7cc34fef8dc6c40159853f1924118b8"
+    },
+    "backpacker-traveller": {
+      "title": "Backpacker Traveller",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "backpacker-traveller",
+      "appearance": {
+        "params": {
+          "outfit": "travel",
+          "complexion": "umber",
+          "hair": "bob"
+        },
+        "primary": "#4e6346",
+        "accent": "#d6782d"
+      },
+      "tags": [
+        "backpacker",
+        "casual",
+        "character",
+        "guest",
+        "hospitality",
+        "hotel",
+        "human",
+        "humanoid",
+        "travel",
+        "traveler"
+      ],
+      "pack": "hotel-people",
+      "triangles": 4884,
+      "joints": 19,
+      "bounds": [
+        [
+          -0.2445250153541565,
+          0.0009999984176829457,
+          -0.11500000208616257
+        ],
+        [
+          0.2445250153541565,
+          1.7309999465942383,
+          0.17499999701976776
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 44359,
+      "sha256": "8063364ba99fd22e7b8660f60f86e8b42be249db2f5259fc15b528bbf3a83aba"
+    },
+    "brass-bellman-cart": {
+      "title": "Brass Birdcage Luggage Cart",
+      "code": "HL-03",
+      "tags": [
+        "bellhop",
+        "brass",
+        "cart",
+        "hospitality",
+        "hotel",
+        "interior",
+        "lobby",
+        "luggage",
+        "metal",
+        "prop",
+        "travel",
+        "velvet",
+        "wheeled"
+      ],
+      "pack": "hotel-lobby",
+      "triangles": 1572,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.6299999952316284,
+          -2.9802322831784522e-9,
+          -0.36000001430511475
+        ],
+        [
+          0.6299999952316284,
+          1.9850000143051147,
+          0.36000001430511475
+        ]
+      ],
+      "bytes": 22224,
+      "sha256": "106d49bb3f95d8d1fb8a6d65579a6e95c855657ed0efeac2cc76196fb223d268"
+    },
+    "business-flyer": {
+      "title": "Business Flyer",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "business-flyer",
+      "appearance": {
+        "params": {
+          "outfit": "business",
+          "complexion": "sienna",
+          "hair": "bun"
+        },
+        "primary": "#2c3542",
+        "accent": "#b83b4a"
+      },
+      "tags": [
+        "business",
+        "character",
+        "guest",
+        "hospitality",
+        "hotel",
+        "human",
+        "humanoid",
+        "jacket",
+        "suit",
+        "traveler"
+      ],
+      "pack": "hotel-people",
+      "triangles": 5008,
+      "joints": 19,
+      "bounds": [
+        [
+          -0.24262289702892303,
+          0.0009999984176829457,
+          -0.14903444051742554
+        ],
+        [
+          0.24262289702892303,
+          1.7309999465942383,
+          0.17499999701976776
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 46665,
+      "sha256": "6224bb5eaf59093bccecc6bcc33c859236c050a485bdb5581f91632999f7e502"
+    },
+    "cast-iron-gas-range": {
+      "title": "Cast-Iron Gas Range",
+      "code": "KA-02",
+      "tags": [
+        "appliance",
+        "commercial",
+        "culinary",
+        "door",
+        "glass",
+        "interior",
+        "iron",
+        "kitchen",
+        "metal",
+        "oven",
+        "prop",
+        "stove"
+      ],
+      "pack": "kitchen-appliances",
+      "triangles": 2984,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.6499999761581421,
+          1.3411045607369942e-9,
+          -0.4449999928474426
+        ],
+        [
+          0.6499999761581421,
+          1.534999966621399,
+          0.5529999732971191
+        ]
+      ],
+      "bytes": 22977,
+      "sha256": "c740a85da6057cb2830d76eeee248b9aae292755644f8e2c92837959cad3265a"
+    },
+    "chafing-buffet-counter": {
+      "title": "Marble Buffet & Chafing Counter",
+      "code": "HD-02",
+      "tags": [
+        "banquet",
+        "brass",
+        "buffet",
+        "cabinet",
+        "catering",
+        "chafing",
+        "counter",
+        "credenza",
+        "dining",
+        "event",
+        "glass",
+        "hospitality",
+        "hotel",
+        "marble",
+        "metal",
+        "prop",
+        "restaurant",
+        "stone",
+        "travertine",
+        "walnut",
+        "wood"
+      ],
+      "pack": "hotel-dining-events",
+      "triangles": 1096,
+      "joints": 0,
+      "bounds": [
+        [
+          -1.0700000524520874,
+          -1.7881393032936899e-9,
+          -0.4312811493873596
+        ],
+        [
+          1.0700000524520874,
+          1.4739999771118164,
+          0.4300000071525574
+        ]
+      ],
+      "bytes": 15406,
+      "sha256": "7f6f48724acf0f767a56b6042ffa2f0b69bbdfe8e129a0e85dfdbcaf208c6dda"
+    },
+    "commercial-front-load-washer": {
+      "title": "Commercial Front-Load Washer",
+      "code": "HO-09",
+      "tags": [
+        "appliance",
+        "back-of-house",
+        "commercial",
+        "door",
+        "glass",
+        "hospitality",
+        "hotel",
+        "industrial",
+        "laundry",
+        "metal",
+        "operations",
+        "prop",
+        "steel",
+        "washer"
+      ],
+      "pack": "hotel-architecture-ops",
+      "triangles": 1028,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.46000000834465027,
+          -2.98023217215615e-10,
+          -0.46000000834465027
+        ],
+        [
+          0.46000000834465027,
+          1.5525000095367432,
+          0.5490000247955322
+        ]
+      ],
+      "bytes": 14917,
+      "sha256": "451f90b47c1741893a4fa2eed36949ada7749cb81dabe37e0d2a460b1b3bdede"
+    },
+    "concierge-key-cabinet": {
+      "title": "Pigeonhole Key & Mail Cabinet",
+      "code": "HL-02",
+      "tags": [
+        "brass",
+        "cabinet",
+        "concierge",
+        "door",
+        "hospitality",
+        "hotel",
+        "interior",
+        "key",
+        "lobby",
+        "mahogany",
+        "mailroom",
+        "metal",
+        "office",
+        "prop",
+        "wood"
+      ],
+      "pack": "hotel-lobby",
+      "triangles": 1020,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.7400000095367432,
+          -1.7881393032936899e-9,
+          -0.27000001072883606
+        ],
+        [
+          0.7400000095367432,
+          2.1530001163482666,
+          0.296999990940094
+        ]
+      ],
+      "bytes": 13696,
+      "sha256": "269ec53253cc3fb8d97eab2c64346091876e470120b834d1078c672b83717893"
+    },
+    "curved-reception-desk": {
+      "title": "Curved Reception Desk",
+      "code": "HL-01",
+      "tags": [
+        "brass",
+        "civic",
+        "commercial",
+        "counter",
+        "desk",
+        "hospitality",
+        "hotel",
+        "interior",
+        "lobby",
+        "marble",
+        "metal",
+        "office",
+        "prop",
+        "reception",
+        "stone",
+        "travertine",
+        "walnut",
+        "wood"
+      ],
+      "pack": "hotel-lobby",
+      "triangles": 3124,
+      "joints": 0,
+      "bounds": [
+        [
+          -1.4019999504089355,
+          -3.000384590310314e-17,
+          -0.5019999742507935
+        ],
+        [
+          1.4019999504089355,
+          1.2305816411972046,
+          0.5379999876022339
+        ]
+      ],
+      "bytes": 40473,
+      "sha256": "ea64e286e9ed5638b035d4c8ab76cf19cb63ae1a2e1c86d142c0b05d4ca22d79"
+    },
+    "curved-velvet-sofa": {
+      "title": "Curved Velvet Lounge Sofa",
+      "code": "HL-08",
+      "tags": [
+        "brass",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "lobby",
+        "metal",
+        "office",
+        "prop",
+        "residential",
+        "sofa",
+        "velvet"
+      ],
+      "pack": "hotel-lobby",
+      "triangles": 900,
+      "joints": 0,
+      "bounds": [
+        [
+          -1.246000051498413,
+          0,
+          -0.5759999752044678
+        ],
+        [
+          1.246000051498413,
+          0.8600000143051147,
+          0.6450000405311584
+        ]
+      ],
+      "bytes": 13002,
+      "sha256": "e746a667e37abb50141ad56e92feef35d3fbc8bc65e23d2bfc8926a623a96126"
+    },
+    "detachable-supply-crate": {
+      "title": "Strapped Supply Crate",
+      "code": "VH-08",
+      "sourceModel": "desert-hover-skiff",
+      "sourcePart": "CargoCrate",
+      "tags": [
+        "cargo",
+        "crate",
+        "supply",
+        "logistics",
+        "detachable"
+      ],
+      "pack": "collections-base",
+      "triangles": 144,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.4000000059604645,
+          -0.2199999988079071,
+          -0.3700000047683716
+        ],
+        [
+          0.4000000059604645,
+          0.25999999046325684,
+          0.3700000047683716
+        ]
+      ],
+      "bytes": 2635,
+      "sha256": "800a3f4336df577fe247e3ed9893a2ffe748a32f768ab947e134e97da8192f15"
+    },
+    "double-marble-vanity": {
+      "title": "Double Marble Bath Vanity",
+      "code": "HB-02",
+      "tags": [
+        "bathroom",
+        "brass",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "marble",
+        "metal",
+        "mirror",
+        "prop",
+        "residential",
+        "sink",
+        "stone",
+        "travertine",
+        "vanity",
+        "walnut",
+        "wood"
+      ],
+      "pack": "hotel-bath-spa",
+      "triangles": 1388,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.8799999952316284,
+          -7.450580707946131e-10,
+          -0.30799999833106995
+        ],
+        [
+          0.8799999952316284,
+          1.9500000476837158,
+          0.328000009059906
+        ]
+      ],
+      "bytes": 20498,
+      "sha256": "a9decc57da09f89d032c76d75b65e7fb966b4148d5268e3c5234446b7ec799a0"
+    },
+    "executive-shuttle-minibus": {
+      "title": "Executive Shuttle Van",
+      "code": "HO-06",
+      "tags": [
+        "airport",
+        "bus",
+        "commercial",
+        "door",
+        "executive",
+        "hospitality",
+        "hotel",
+        "minibus",
+        "operations",
+        "rack",
+        "shuttle",
+        "sliding",
+        "transit",
+        "transport",
+        "van",
+        "vehicle",
+        "wheeled",
+        "window"
+      ],
+      "pack": "hotel-architecture-ops",
+      "triangles": 1008,
+      "joints": 0,
+      "bounds": [
+        [
+          -1.0499999523162842,
+          0.015661902725696564,
+          -2.140000104904175
+        ],
+        [
+          1.0499999523162842,
+          2.2060000896453857,
+          2.1600000858306885
+        ]
+      ],
+      "bytes": 11499,
+      "sha256": "11e313ca240f27ce4014467cafa6089334a4dd87e7d0b2ec6866bb1f818bab07"
+    },
+    "facility-maintenance-tech": {
+      "title": "Facility Maintenance Technician",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "facility-maintenance-tech",
+      "appearance": {
+        "params": {
+          "outfit": "maintenance",
+          "complexion": "peach",
+          "hair": "silver"
+        },
+        "primary": "#264263",
+        "accent": "#d69732"
+      },
+      "tags": [
+        "cap",
+        "character",
+        "hospitality",
+        "hotel",
+        "human",
+        "humanoid",
+        "maintenance",
+        "service",
+        "staff",
+        "technician",
+        "uniform"
+      ],
+      "pack": "hotel-people",
+      "triangles": 4716,
+      "joints": 19,
+      "bounds": [
+        [
+          -0.24262289702892303,
+          0.0009999984176829457,
+          -0.11500000208616257
+        ],
+        [
+          0.24262289702892303,
+          1.7309999465942383,
+          0.17499999701976776
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 43198,
+      "sha256": "04db74840bd6908277cc3512dd1f2390775507064b1e44ea4965ebffd41320d5"
+    },
+    "fluted-cocktail-bar-counter": {
+      "title": "Fluted Cocktail Bar Counter",
+      "code": "HD-04",
+      "tags": [
+        "bar",
+        "brass",
+        "cocktail",
+        "counter",
+        "dining",
+        "hospitality",
+        "hotel",
+        "lounge",
+        "metal",
+        "prop",
+        "restaurant",
+        "stone",
+        "travertine",
+        "walnut",
+        "wood"
+      ],
+      "pack": "hotel-dining-events",
+      "triangles": 1476,
+      "joints": 0,
+      "bounds": [
+        [
+          -1.295588493347168,
+          -1.4901161415892261e-9,
+          -0.5
+        ],
+        [
+          1.295588493347168,
+          1.3424999713897705,
+          0.6579723358154297
+        ]
+      ],
+      "bytes": 21979,
+      "sha256": "4cfb578bdf3835811c3719740a2f10f5f14fae79aeebafefcfbd33132fd7f7f0"
+    },
+    "fluted-nightstand-lamp": {
+      "title": "Fluted Bedside Nightstand",
+      "code": "HR-04",
+      "tags": [
+        "bedroom",
+        "bedside",
+        "brass",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "lamp",
+        "metal",
+        "nightstand",
+        "prop",
+        "residential",
+        "stone",
+        "suite",
+        "table",
+        "travertine",
+        "walnut",
+        "wood"
+      ],
+      "pack": "hotel-rooms",
+      "triangles": 840,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.2809999883174896,
+          -5.602836528062483e-10,
+          -0.2199999988079071
+        ],
+        [
+          0.2809999883174896,
+          0.9760000109672546,
+          0.2409999966621399
+        ]
+      ],
+      "bytes": 12643,
+      "sha256": "67890ca8f75fea982843c5ffd3f410bf65a7d4cdcaf7a4b4033fd4e0033a1158"
+    },
+    "fluted-palm-planter": {
+      "title": "Fluted Indoor Palm Planter",
+      "code": "HL-14",
+      "tags": [
+        "brass",
+        "ceramic",
+        "commercial",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "lobby",
+        "metal",
+        "office",
+        "plant",
+        "planter",
+        "prop"
+      ],
+      "pack": "hotel-lobby",
+      "triangles": 2188,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.4933738708496094,
+          -1.5199184133507515e-9,
+          -0.4909650683403015
+        ],
+        [
+          0.5205026268959045,
+          1.8293570280075073,
+          0.5209155678749084
+        ]
+      ],
+      "bytes": 38446,
+      "sha256": "817f5abc94fd6fea46ffd7bd5d153efd2c347f0efae07fd2a5ab4fa34e91d9be"
+    },
+    "folded-linen-bundle": {
+      "title": "Folded Linen Bundle",
+      "code": "HO-08",
+      "sourceModel": "rolling-laundry-hamper",
+      "sourcePart": "LinenBundle",
+      "tags": [
+        "linen",
+        "laundry",
+        "housekeeping",
+        "detachable"
+      ],
+      "pack": "hotel-architecture-ops",
+      "triangles": 64,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.41999998688697815,
+          1.19209286886246e-9,
+          -0.25
+        ],
+        [
+          0.41999998688697815,
+          0.7028688788414001,
+          0.25
+        ]
+      ],
+      "bytes": 1549,
+      "sha256": "264f2a26eb80df2ecaa150e1c11c8cc823ab578a7ddb13416e123cf1feb7988b"
+    },
+    "folding-teak-bistro-chair": {
+      "title": "Folding Teak Garden Chair",
+      "code": "GP-15",
+      "tags": [
+        "balcony",
+        "bistro",
+        "brass",
+        "cafe",
+        "chair",
+        "exterior",
+        "folding",
+        "furniture",
+        "garden",
+        "metal",
+        "patio",
+        "prop",
+        "restaurant",
+        "seating",
+        "teak",
+        "wood"
+      ],
+      "pack": "garden-patio",
+      "triangles": 516,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.2280000001192093,
+          -1.0430813157658037e-10,
+          -0.24655091762542725
+        ],
+        [
+          0.2280000001192093,
+          0.9076011776924133,
+          0.24400000274181366
+        ]
+      ],
+      "bytes": 7657,
+      "sha256": "aa6ab367022b277197d93e689637afa5414ae40cf4ff81c07a8c32ccb2065c57"
+    },
+    "formal-dining-waiter": {
+      "title": "Formal Dining Waiter",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "formal-dining-waiter",
+      "appearance": {
+        "params": {
+          "outfit": "dining",
+          "complexion": "olive",
+          "hair": "crop"
+        },
+        "primary": "#ece8df",
+        "accent": "#2c323b"
+      },
+      "tags": [
+        "apron",
+        "character",
+        "cloche",
+        "dining",
+        "hospitality",
+        "hotel",
+        "human",
+        "humanoid",
+        "restaurant",
+        "service",
+        "serving-tray",
+        "staff",
+        "uniform",
+        "waiter"
+      ],
+      "pack": "hotel-people",
+      "triangles": 5128,
+      "joints": 20,
+      "bounds": [
+        [
+          -0.3464626967906952,
+          0.0009999984176829457,
+          -0.11500000208616257
+        ],
+        [
+          0.24262289702892303,
+          1.7309999465942383,
+          0.2849999964237213
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 47250,
+      "sha256": "a90d328c12f2a62d47579057f20f8329b319102dcb5afbe699ac70d770829e15"
+    },
+    "formal-evening-gala-guest": {
+      "title": "Formal Evening Gala Guest",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "formal-evening-gala-guest",
+      "appearance": {
+        "params": {
+          "outfit": "evening",
+          "complexion": "ebony",
+          "hair": "bob"
+        },
+        "primary": "#1b473e",
+        "accent": "#d6ae52"
+      },
+      "tags": [
+        "character",
+        "evening",
+        "formal",
+        "gala",
+        "guest",
+        "hospitality",
+        "hotel",
+        "human",
+        "humanoid",
+        "jacket"
+      ],
+      "pack": "hotel-people",
+      "triangles": 5060,
+      "joints": 19,
+      "bounds": [
+        [
+          -0.24262289702892303,
+          0.0009999984176829457,
+          -0.11500000208616257
+        ],
+        [
+          0.24262289702892303,
+          1.7309999465942383,
+          0.17499999701976776
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 46799,
+      "sha256": "609b84d983fc92beb1dd3fa4cf193fb2218642df780a3db9275ed15068e73993"
+    },
+    "front-desk-receptionist": {
+      "title": "Front Desk Receptionist",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "front-desk-receptionist",
+      "appearance": {
+        "params": {
+          "outfit": "reception",
+          "complexion": "umber",
+          "hair": "bun"
+        },
+        "primary": "#23364f",
+        "accent": "#c88c48"
+      },
+      "tags": [
+        "character",
+        "front-desk",
+        "hospitality",
+        "hotel",
+        "human",
+        "humanoid",
+        "jacket",
+        "lobby",
+        "receptionist",
+        "service",
+        "staff",
+        "uniform"
+      ],
+      "pack": "hotel-people",
+      "triangles": 5008,
+      "joints": 19,
+      "bounds": [
+        [
+          -0.24262289702892303,
+          0.0009999984176829457,
+          -0.14903444051742554
+        ],
+        [
+          0.24262289702892303,
+          1.7309999465942383,
+          0.17499999701976776
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 46668,
+      "sha256": "216834552d4f8e4e965afdb725f0d4ecef2fb539a4c256d1bdde0036aa1f4e0b"
+    },
+    "hotel-bellhop-porter": {
+      "title": "Bellhop & Porter Attendant",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "hotel-bellhop-porter",
+      "appearance": {
+        "params": {
+          "outfit": "porter",
+          "complexion": "sienna",
+          "hair": "crop"
+        },
+        "primary": "#7a2e38",
+        "accent": "#c59d4f"
+      },
+      "tags": [
+        "bellhop",
+        "cap",
+        "character",
+        "hospitality",
+        "hotel",
+        "human",
+        "humanoid",
+        "lobby",
+        "porter",
+        "service",
+        "staff",
+        "uniform"
+      ],
+      "pack": "hotel-people",
+      "triangles": 4932,
+      "joints": 19,
+      "bounds": [
+        [
+          -0.24262289702892303,
+          0.0009999984176829457,
+          -0.11500000208616257
+        ],
+        [
+          0.24262289702892303,
+          1.7309999465942383,
+          0.17499999701976776
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 46040,
+      "sha256": "498397e17a7b935b2b7800f8862cbd5e7602a07830f267d764bedc4cacf24c91"
+    },
+    "hotel-linen-trolley": {
+      "title": "Housekeeping Service Cart",
+      "code": "HO-07",
+      "tags": [
+        "bag",
+        "brass",
+        "cart",
+        "hospitality",
+        "hotel",
+        "housekeeping",
+        "laundry",
+        "linen",
+        "metal",
+        "operations",
+        "prop",
+        "service",
+        "shelf",
+        "walnut",
+        "wheeled",
+        "wood"
+      ],
+      "pack": "hotel-architecture-ops",
+      "triangles": 1228,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.7099999785423279,
+          -3.6954879156780862e-9,
+          -0.30000001192092896
+        ],
+        [
+          0.7099999785423279,
+          1.2089999914169312,
+          0.30000001192092896
+        ]
+      ],
+      "bytes": 15971,
+      "sha256": "9d12f2893726b5367a108048eace616de6442ef3ea58b5903c961d201f1015b7"
+    },
+    "housekeeping-attendant": {
+      "title": "Housekeeping Attendant",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "housekeeping-attendant",
+      "appearance": {
+        "params": {
+          "outfit": "housekeeping",
+          "complexion": "ebony",
+          "hair": "bun"
+        },
+        "primary": "#3f5e6e",
+        "accent": "#e6dfd1"
+      },
+      "tags": [
+        "apron",
+        "character",
+        "cleaning",
+        "hospitality",
+        "hotel",
+        "housekeeping",
+        "human",
+        "humanoid",
+        "service",
+        "staff",
+        "uniform"
+      ],
+      "pack": "hotel-people",
+      "triangles": 4952,
+      "joints": 19,
+      "bounds": [
+        [
+          -0.2445250153541565,
+          0.0009999984176829457,
+          -0.14903444051742554
+        ],
+        [
+          0.2445250153541565,
+          1.7309999465942383,
+          0.17499999701976776
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 45590,
+      "sha256": "e2d4879dd594737f149a026b7a2029bb7225e350a558c7621eb363cba63b480a"
+    },
+    "japanese-maple-planter": {
+      "title": "Dwarf Crimson Maple Planter",
+      "code": "GF-15",
+      "tags": [
+        "botanical",
+        "courtyard",
+        "exterior",
+        "flora",
+        "garden",
+        "maple",
+        "patio",
+        "planter",
+        "prop",
+        "tree",
+        "wood",
+        "zen"
+      ],
+      "pack": "garden-flora",
+      "triangles": 1876,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.5593553781509399,
+          -2.3759947495501743e-17,
+          -0.4868414103984833
+        ],
+        [
+          0.6428230404853821,
+          1.722847580909729,
+          0.45853790640830994
+        ]
+      ],
+      "bytes": 33090,
+      "sha256": "3c46571f2f408d4c622729b92bcbd50097aaaa9df8be1714386d462f87b65081"
+    },
+    "lounge-mixologist-bartender": {
+      "title": "Lounge Mixologist Bartender",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "lounge-mixologist-bartender",
+      "appearance": {
+        "params": {
+          "outfit": "bar",
+          "complexion": "sienna",
+          "hair": "curls"
+        },
+        "primary": "#2c313a",
+        "accent": "#9c5a34"
+      },
+      "tags": [
+        "apron",
+        "bar",
+        "bartender",
+        "character",
+        "hospitality",
+        "hotel",
+        "human",
+        "humanoid",
+        "restaurant",
+        "service",
+        "staff",
+        "uniform"
+      ],
+      "pack": "hotel-people",
+      "triangles": 5448,
+      "joints": 19,
+      "bounds": [
+        [
+          -0.2445250153541565,
+          0.0009999984176829457,
+          -0.11500000208616257
+        ],
+        [
+          0.2445250153541565,
+          1.7309999465942383,
+          0.17499999701976776
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 48609,
+      "sha256": "068f0a4d91d43a3385849a357d0217222387c2bc4174b7441676d20cebdab6d0"
+    },
+    "luxury-first-class-guest": {
+      "title": "Luxury First-Class Guest",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "luxury-first-class-guest",
+      "appearance": {
+        "params": {
+          "outfit": "leisure",
+          "complexion": "peach",
+          "hair": "silver"
+        },
+        "primary": "#3d3632",
+        "accent": "#c9a04c"
+      },
+      "tags": [
+        "character",
+        "guest",
+        "hospitality",
+        "hotel",
+        "human",
+        "humanoid",
+        "jacket",
+        "leisure",
+        "lounge"
+      ],
+      "pack": "hotel-people",
+      "triangles": 4820,
+      "joints": 19,
+      "bounds": [
+        [
+          -0.24262289702892303,
+          0.0009999984176829457,
+          -0.11500000208616257
+        ],
+        [
+          0.24262289702892303,
+          1.7309999465942383,
+          0.17499999701976776
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 44821,
+      "sha256": "6a858cb389abc608da6618703ddebd94a6e101d1246933b4d8867d5301884846"
+    },
+    "mediterranean-olive-urn": {
+      "title": "Potted Mediterranean Olive Tree",
+      "code": "GF-07",
+      "tags": [
+        "botanical",
+        "courtyard",
+        "exterior",
+        "flora",
+        "garden",
+        "olive",
+        "patio",
+        "prop",
+        "terracotta",
+        "tree"
+      ],
+      "pack": "garden-flora",
+      "triangles": 2224,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.4781204164028168,
+          0,
+          -0.38506200909614563
+        ],
+        [
+          0.5065723657608032,
+          1.837249994277954,
+          0.49048522114753723
+        ]
+      ],
+      "bytes": 40249,
+      "sha256": "94bdd1e3c400590615a04295f137f53c5f71bd42249d6c5b908c6c4b0820f7ec"
+    },
+    "modern-bidet-toilet": {
+      "title": "Modern Ceramic Bidet Toilet",
+      "code": "HB-04",
+      "tags": [
+        "bathroom",
+        "brass",
+        "ceramic",
+        "fixture",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "metal",
+        "modern",
+        "prop",
+        "residential",
+        "stand",
+        "toilet"
+      ],
+      "pack": "hotel-bath-spa",
+      "triangles": 572,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.3400000035762787,
+          7.748603980672897e-10,
+          -0.38999998569488525
+        ],
+        [
+          0.4204455316066742,
+          1.121999979019165,
+          0.38999998569488525
+        ]
+      ],
+      "bytes": 10531,
+      "sha256": "f7f1e764465e3bb7d58448b945ba13c09a5e32634cc5bb0616d780aeb8a7ce1b"
+    },
+    "open-wardrobe-closet": {
+      "title": "Boutique Wardrobe Armoire",
+      "code": "HR-10",
+      "tags": [
+        "bedroom",
+        "boutique",
+        "brass",
+        "cabinet",
+        "closet",
+        "door",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "metal",
+        "prop",
+        "residential",
+        "suite",
+        "walnut",
+        "wardrobe",
+        "wood"
+      ],
+      "pack": "hotel-rooms",
+      "triangles": 836,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.6700000166893005,
+          -1.7881393032936899e-9,
+          -0.33000001311302185
+        ],
+        [
+          0.6700000166893005,
+          2.187000036239624,
+          0.3490000069141388
+        ]
+      ],
+      "bytes": 10916,
+      "sha256": "31032c66871321daa74039f9c0b1e5e2461004ab7d1c43492cabb91b70be3c26"
+    },
+    "panel-twin-bed": {
+      "title": "Paneled Wood Twin Bed",
+      "code": "HR-03",
+      "tags": [
+        "bed",
+        "bedroom",
+        "brass",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "linen",
+        "metal",
+        "prop",
+        "residential",
+        "single-bed",
+        "suite",
+        "twin-bed",
+        "wood"
+      ],
+      "pack": "hotel-rooms",
+      "triangles": 752,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.5899999737739563,
+          8.940696516468449e-10,
+          -1.0299999713897705
+        ],
+        [
+          0.591608464717865,
+          1.1510000228881836,
+          1.0299999713897705
+        ]
+      ],
+      "bytes": 10886,
+      "sha256": "082ee8e48c977ce48e0cad601869fe21ece3f065610a13488a1ef5edb098c99f"
+    },
+    "parcel-delivery-van": {
+      "title": "Parcel Delivery Van",
+      "code": "VH-10",
+      "tags": [
+        "door",
+        "transport",
+        "van",
+        "vehicle",
+        "wheeled"
+      ],
+      "pack": "collections-base",
+      "triangles": 1624,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.7900000214576721,
+          0.007521617226302624,
+          -1.6699999570846558
+        ],
+        [
+          0.7900000214576721,
+          1.8700000047683716,
+          1.659999966621399
+        ]
+      ],
+      "bytes": 19318,
+      "sha256": "7882ee195364aebb6baf4295f655befe55a7e7de1ff0373219fdae987c782301"
+    },
+    "retro-refrigerator": {
+      "title": "Retro Rounded Refrigerator",
+      "code": "KA-01",
+      "tags": [
+        "appliance",
+        "chrome",
+        "culinary",
+        "door",
+        "fridge",
+        "interior",
+        "kitchen",
+        "metal",
+        "prop",
+        "retro",
+        "vintage"
+      ],
+      "pack": "kitchen-appliances",
+      "triangles": 824,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.4925000071525574,
+          8.940696516468449e-10,
+          -0.44999998807907104
+        ],
+        [
+          0.47999998927116394,
+          2,
+          0.5630000233650208
+        ]
+      ],
+      "bytes": 8925,
+      "sha256": "9383329f0ed12dfa8e64e7c387246a81bea46b2059aee11ae0425089d9d87a61"
+    },
+    "rolling-laundry-hamper": {
+      "title": "Canvas Rolling Linen Hamper",
+      "code": "HO-08",
+      "tags": [
+        "brass",
+        "canvas",
+        "hamper",
+        "hospitality",
+        "hotel",
+        "housekeeping",
+        "laundry",
+        "linen",
+        "metal",
+        "operations",
+        "prop",
+        "towel",
+        "truck",
+        "wheeled",
+        "wood"
+      ],
+      "pack": "hotel-architecture-ops",
+      "triangles": 872,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.5121189951896667,
+          -3.6954879156780862e-9,
+          -0.32600000500679016
+        ],
+        [
+          0.5121189951896667,
+          0.9028688669204712,
+          0.328000009059906
+        ]
+      ],
+      "bytes": 11636,
+      "sha256": "24291720d16b2b8ef2e49e89b832d9492a519b9dbdaa2f326bbbee5884edcae0"
+    },
+    "room-service-trolley": {
+      "title": "Drop-Leaf Service Trolley",
+      "code": "HD-01",
+      "tags": [
+        "banquet",
+        "brass",
+        "cart",
+        "catering",
+        "dining",
+        "hospitality",
+        "hotel",
+        "linen",
+        "metal",
+        "prop",
+        "restaurant",
+        "room-service",
+        "walnut",
+        "wheeled",
+        "wood"
+      ],
+      "pack": "hotel-dining-events",
+      "triangles": 3372,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.6288160085678101,
+          -1.0728835597717534e-9,
+          -0.41914814710617065
+        ],
+        [
+          0.6288160085678101,
+          1.072862982749939,
+          0.41914814710617065
+        ]
+      ],
+      "bytes": 55402,
+      "sha256": "496527e48e50a4a741bc07f8f9461c2274e6e122841d7e1a788b715d2932c282"
+    },
+    "silver-room-service-cloche": {
+      "title": "Silver Domed Service Cloche",
+      "code": "HO-12",
+      "movableParts": [
+        "ClocheDome"
+      ],
+      "tags": [
+        "brass",
+        "dining",
+        "handheld",
+        "hospitality",
+        "hotel",
+        "item",
+        "metal",
+        "operations",
+        "platter",
+        "restaurant",
+        "room-service",
+        "silver"
+      ],
+      "pack": "hotel-architecture-ops",
+      "triangles": 1792,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.23475000262260437,
+          0,
+          -0.22100000083446503
+        ],
+        [
+          0.23475000262260437,
+          0.29499998688697815,
+          0.22100000083446503
+        ]
+      ],
+      "bytes": 31336,
+      "sha256": "deb6368ad7aa67367efc3e6b1ab769d9a5d2ba28c460f10d8f4048b9063febd1"
+    },
+    "slatted-teak-garden-bench": {
+      "title": "Lutyens Teak Garden Bench",
+      "code": "GP-04",
+      "tags": [
+        "bench",
+        "courtyard",
+        "exterior",
+        "furniture",
+        "garden",
+        "home",
+        "park",
+        "patio",
+        "prop",
+        "seating",
+        "teak",
+        "wood"
+      ],
+      "pack": "garden-patio",
+      "triangles": 848,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.7990000247955322,
+          4.4703482582342247e-10,
+          -0.2800000011920929
+        ],
+        [
+          0.7990000247955322,
+          1.0704338550567627,
+          0.3240000009536743
+        ]
+      ],
+      "bytes": 12448,
+      "sha256": "27ed7d8f29720bed82f5951c8b4fffff5ebfd1cc7e592d6338b25af9f8c52a39"
+    },
+    "summer-resort-vacationer": {
+      "title": "Resort Summer Vacationer",
+      "code": "HP-16",
+      "sourceModel": "hospitality-person",
+      "roleTemplate": "summer-resort-vacationer",
+      "appearance": {
+        "params": {
+          "outfit": "resort",
+          "complexion": "olive",
+          "hair": "curls"
+        },
+        "primary": "#2c8a92",
+        "accent": "#e3b859"
+      },
+      "tags": [
+        "casual",
+        "character",
+        "guest",
+        "hospitality",
+        "hotel",
+        "human",
+        "humanoid",
+        "resort",
+        "summer",
+        "traveler",
+        "vacation"
+      ],
+      "pack": "hotel-people",
+      "triangles": 5220,
+      "joints": 19,
+      "bounds": [
+        [
+          -0.2445250153541565,
+          0.0009999984176829457,
+          -0.11500000208616257
+        ],
+        [
+          0.2445250153541565,
+          1.7309999465942383,
+          0.17499999701976776
+        ]
+      ],
+      "walkGround": [
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246,
+        -0.0043,
+        0.00495,
+        0.01215,
+        0.01728,
+        0.02033,
+        0.02128,
+        0.025,
+        0.02709,
+        0.02437,
+        0.02402,
+        0.02273,
+        0.02051,
+        0.01737,
+        0.0133,
+        0.00833,
+        0.00246
+      ],
+      "bytes": 45886,
+      "sha256": "23437c4b5747a9d9b9b69c0810f654985bb269100b5f9433b126e5d3f08f90e4"
+    },
+    "travertine-coffee-table": {
+      "title": "Travertine Coffee Table",
+      "code": "HL-09",
+      "tags": [
+        "brass",
+        "ceramic",
+        "coffee",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "lobby",
+        "lounge",
+        "marble",
+        "metal",
+        "office",
+        "prop",
+        "residential",
+        "stone",
+        "table",
+        "travertine"
+      ],
+      "pack": "hotel-lobby",
+      "triangles": 1192,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.9784648418426514,
+          -3.7252903539730653e-10,
+          -0.4399999976158142
+        ],
+        [
+          0.9784648418426514,
+          0.9674999713897705,
+          0.4399999976158142
+        ]
+      ],
+      "bytes": 18134,
+      "sha256": "ccf91136f01a468c634c219118f43917a11c42cf41ba6ca8675353718a76f4bf"
+    },
+    "upholstered-king-bed": {
+      "title": "Upholstered Wingback King Bed",
+      "code": "HR-01",
+      "tags": [
+        "bed",
+        "bedroom",
+        "brass",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "king-bed",
+        "linen",
+        "metal",
+        "prop",
+        "residential",
+        "suite",
+        "upholstered",
+        "walnut",
+        "wood"
+      ],
+      "pack": "hotel-rooms",
+      "triangles": 1500,
+      "joints": 0,
+      "bounds": [
+        [
+          -1.1050000190734863,
+          1.490116086078075e-10,
+          -1.1139999628067017
+        ],
+        [
+          1.1050000190734863,
+          1.3849999904632568,
+          1.0920000076293945
+        ]
+      ],
+      "bytes": 23260,
+      "sha256": "03d371fbfa7c66bd5ba8849676d03b20eed43a3bac7db609d1f319a4d4fa5c41"
+    },
+    "velvet-brass-bar-stool": {
+      "title": "Velvet & Brass Swivel Bar Stool",
+      "code": "HD-05",
+      "tags": [
+        "bar",
+        "brass",
+        "cafe",
+        "chair",
+        "counter",
+        "dining",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "lounge",
+        "metal",
+        "prop",
+        "restaurant",
+        "stool",
+        "velvet"
+      ],
+      "pack": "hotel-dining-events",
+      "triangles": 920,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.2792409062385559,
+          3.3527614018424856e-10,
+          -0.28200000524520874
+        ],
+        [
+          0.2792409062385559,
+          1.065000057220459,
+          0.2549999952316284
+        ]
+      ],
+      "bytes": 14910,
+      "sha256": "8bc55d4012db38796d30b230f6de9816081f4304be0c4574cc5c51fc19afa984"
+    },
+    "vintage-roadster-coupe": {
+      "title": "Vintage Roadster Coupe",
+      "code": "VR-05",
+      "tags": [
+        "chrome",
+        "folding",
+        "metal",
+        "road",
+        "transport",
+        "vehicle",
+        "vintage"
+      ],
+      "pack": "vehicles-road",
+      "triangles": 2592,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.699999988079071,
+          0.014683055691421032,
+          -1.3799999952316284
+        ],
+        [
+          0.699999988079071,
+          1.0411144495010376,
+          1.350000023841858
+        ]
+      ],
+      "bytes": 26608,
+      "sha256": "9c0132592a8cbdac923116dd726b01e4aec778050a2254c746b9328ce852522b"
+    },
+    "walk-in-rain-shower": {
+      "title": "Walk-In Glass Rain Shower",
+      "code": "HB-03",
+      "tags": [
+        "bathroom",
+        "bench",
+        "brass",
+        "door",
+        "fixture",
+        "glass",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "marble",
+        "metal",
+        "prop",
+        "residential",
+        "shower",
+        "stone"
+      ],
+      "pack": "hotel-bath-spa",
+      "triangles": 740,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.6850000023841858,
+          -1.7881393032936899e-9,
+          -0.5849999785423279
+        ],
+        [
+          0.6800000071525574,
+          2.237499952316284,
+          0.5989999771118164
+        ]
+      ],
+      "bytes": 10366,
+      "sha256": "97d4e3f807f8e9c69d3ae4c7e8ec6a3750fb2b8d75a8a619e992071a2bbc2a2e"
+    },
+    "wrought-iron-bistro-table": {
+      "title": "Cast-Iron Garden Bistro Set",
+      "code": "GP-03",
+      "tags": [
+        "bistro",
+        "cafe",
+        "ceramic",
+        "chair",
+        "courtyard",
+        "exterior",
+        "furniture",
+        "garden",
+        "iron",
+        "metal",
+        "patio",
+        "prop",
+        "restaurant",
+        "table",
+        "tea"
+      ],
+      "pack": "garden-patio",
+      "triangles": 2938,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.7826598286628723,
+          -3.5762786065873797e-9,
+          -0.3799999952316284
+        ],
+        [
+          0.7826598286628723,
+          0.902999997138977,
+          0.3799999952316284
+        ]
+      ],
+      "bytes": 46658,
+      "sha256": "89c3b0e9e590b7214353e47c25a71b7600f64b842b079322c06f50a9257e474b"
+    }
+  }
+}

@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { readFile, mkdir } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const root=fileURLToPath(new URL('../dist/',import.meta.url));
+const capture=fileURLToPath(new URL('../output/browser/',import.meta.url));
+await mkdir(capture,{recursive:true});
+assert.ok(existsSync(resolve(root,'index.html')),'Run npm run build first');
+const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.woff2':'font/woff2','.gz':'application/octet-stream','.svg':'image/svg+xml'};
+const server=createServer(async(req,res)=>{
+  const url=new URL(req.url,'http://localhost'), prefix='/juniper/';
+  if(!url.pathname.startsWith(prefix)){res.writeHead(404).end();return;}
+  const file=resolve(root,url.pathname.slice(prefix.length)||'index.html');
+  if(!file.startsWith(resolve(root)+sep)){res.writeHead(403).end();return;}
+  try{const body=await readFile(file);res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'}).end(body);}
+  catch{res.writeHead(404).end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+let browser;
+try{
+  const candidates=[process.env.CHROME_BIN,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].filter(Boolean);
+  const executablePath=candidates.find(existsSync);
+  assert.ok(executablePath,'Install Chrome or set CHROME_BIN to its executable');
+  browser=await chromium.launch({executablePath,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});
+  const page=await browser.newPage({viewport:{width:1460,height:990},deviceScaleFactor:1});
+  await page.addInitScript(()=>{
+    const counts={created:0,deleted:0};
+    window.textureCounts=counts;
+    const gl=WebGL2RenderingContext.prototype;
+    for(const [method,counter] of [['createTexture','created'],['deleteTexture','deleted']]){
+      const original=gl[method];
+      gl[method]=function(...args){
+        const result=original.apply(this,args);
+        if(method==='createTexture'?result:args[0])counts[counter]++;
+        return result;
+      };
+    }
+  });
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('requestfailed',r=>{if(!r.failure()?.errorText?.includes('ABORTED'))errors.push(r.url()+' '+r.failure()?.errorText);});
+  page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
+  const base='http://127.0.0.1:'+server.address().port+'/juniper/';
+  const text=id=>page.locator('#'+id).innerText();
+  const checkImage=async(name,selector)=>{
+    const encoded=await page.locator(selector).screenshot();
+    assert.ok(encoded.length>20_000,'Expected detailed floor rendering, got '+encoded.length+' bytes');
+    await page.screenshot({path:resolve(capture,name+'.png')});
+  };
+  await page.goto(base);await page.waitForFunction(()=>window.__hotelReady,null,{timeout:75000});
+  await page.getByRole('button',{name:'Pause simulation',exact:true}).click();
+  assert.equal(await text('occupancy'),'75%');assert.equal(await text('clock'),'08:10');
+  assert.equal(await page.locator('#room-strip button').count(),8);
+  await checkImage('morning','#world');
+  await page.locator('#room-service').click();assert.match(await text('feedback'),/Room \d+ ordered/);
+  await page.locator('#order-stock').click();assert.match(await text('feedback'),/already scheduled/);
+  await page.locator('#jump').click();assert.equal(await text('clock'),'08:25');
+  await page.locator('#order-stock').click();assert.match(await text('feedback'),/portions ordered/);
+  await page.getByRole('button',{name:'Rooms',exact:true}).click();await page.locator('#room-list [data-room="104"]').click();
+  assert.match(await text('picked'),/Room 104.*Occupied/s);assert.equal(await page.locator('#view').inputValue(),'rooms');
+  await page.locator('#labels').click();assert.equal(await page.locator('#labels').getAttribute('aria-pressed'),'false');
+  await page.locator('#zoom-in').click();await page.locator('#zoom-out').click();await page.locator('#reset-view').click();
+  await page.getByRole('button',{name:'Finance',exact:true}).click();await page.locator('#rate-input').fill('189');await page.getByRole('button',{name:'Set rate'}).click();
+  assert.match(await text('feedback'),/189/);assert.match(await text('account-rows'),/Open guest folios/);
+  await page.locator('#jump-service').selectOption('750');assert.equal(await text('clock'),'12:30');
+  await page.getByRole('button',{name:'Operations',exact:true}).click();assert.match(await text('service-period'),/Lunch/);
+  await page.locator('#view').selectOption('service');await page.locator('#view').selectOption('restaurant');
+  await page.locator('#jump-service').selectOption('1125');assert.match(await text('service-period'),/Dinner.*Bar/s);
+  await page.locator('#event-filter').selectOption('restaurant');await checkImage('dinner','#world');
+  await page.locator('#jump-service').selectOption('1280');assert.match(await text('service-period'),/^Bar/);
+  await page.locator('#jump-service').selectOption('15');assert.equal(await text('day'),'Day 02');
+  await page.getByRole('button',{name:'Finance',exact:true}).click();
+  assert.match(await text('ledger'),/overhead|payroll|night/i);await checkImage('night-audit','#world');
+  const viewport=await page.locator('#world').boundingBox();
+  await page.mouse.move(viewport.x+viewport.width*.6,viewport.y+viewport.height*.55);await page.mouse.down();
+  await page.mouse.move(viewport.x+viewport.width*.7,viewport.y+viewport.height*.58,{steps:7});await page.mouse.up();
+  await page.locator('#speed').selectOption('480');await page.getByRole('button',{name:'Resume simulation'}).click();
+  await page.waitForFunction(()=>document.querySelector('#clock').textContent!=='00:15');
+  await page.getByRole('link',{name:'Lounge study'}).click();await page.waitForFunction(()=>window.__studyReady,null,{timeout:75000});
+  assert.equal(await text('study-clock'),'11:08');assert.match(await text('study-seats'),/Jules Hart/);assert.match(await text('study-seats'),/Maya Brooks/);
+  await checkImage('lounge','#study-world');await page.locator('#study-reset').click();assert.equal(await text('study-clock'),'10:40');
+  await page.locator('#study-play').click();await page.waitForFunction(()=>document.querySelector('#study-clock').textContent!=='10:40');
+  await page.locator('#scrub').fill('683');assert.match(await text('study-seats'),/Luca Reyes/);
+  await page.getByRole('link',{name:/Return to the hotel/}).click();await page.waitForFunction(()=>window.__hotelReady);
+  assert.equal(await text('day'),'Day 02');assert.equal(await page.locator('#rate-input').inputValue(),'189');
+  await page.getByRole('link',{name:'Dining route',exact:true}).click();
+  await page.waitForFunction(()=>window.__routeStudyReady);
+  assert.match(await text('route-status'),/Leaving table 2/);
+  for(const id of ['desk-gap','bar-gap'])assert.ok(Number.parseFloat(await text(id))>=.30,id+' must clear the guest body radius');
+  await page.locator('.clearance-studies').screenshot({path:resolve(capture,'furniture-clearance.png')});
+  await page.locator('#route-play').click();
+  await page.waitForFunction(()=>document.querySelector('#route-play').getAttribute('aria-pressed')==='true');
+  await page.locator('#route-scrub').fill('0.5');await page.screenshot({path:resolve(capture,'dining-route.png')});
+  await page.locator('#route-scrub').fill('1');assert.match(await text('route-status'),/Arrived at room 104/);
+  await page.locator('#route-restart').click();assert.match(await text('route-status'),/Leaving table 2/);
+  await page.getByRole('link',{name:'Return to hotel',exact:true}).click();
+  await page.waitForFunction(()=>window.__hotelReady);
+  await page.getByRole('link',{name:'Shuttle queue',exact:true}).click();
+  await page.waitForFunction(()=>window.__curbStudyReady);
+  await page.locator('#curb-scrub').fill('0.3');await page.screenshot({path:resolve(capture,'shuttle-queue.png')});
+  await page.locator('#curb-scrub').fill('1');
+  assert.match(await text('curb-count'),/2/);
+  await page.locator('#curb-restart').click();await page.locator('#curb-play').click();
+  await page.waitForFunction(()=>document.querySelector('#curb-play').textContent.includes('Pause'));
+  await page.getByRole('link',{name:/Return to (the )?hotel/i}).click();
+  await page.waitForFunction(()=>window.__hotelReady);
+  if(await page.locator('#live').innerText()==='Running')await page.locator('#pause').click();
+  const totals=[];
+  for(let morning=0;morning<6;morning++){
+    await page.locator('#jump-service').selectOption('490');
+    totals.push(await page.evaluate(()=>({...window.textureCounts})));
+  }
+  const live=totals.map(t=>t.created-t.deleted);
+  assert.ok(totals.at(-1).deleted-totals[0].deleted>=10,'Departures must free GPU textures');
+  assert.ok(Math.max(...live)-Math.min(...live)<12,'Live textures must stay bounded over six mornings: '+live);
+  console.log('Outstanding WebGL textures across six mornings: '+live.join(', '));
+  assert.deepEqual(errors,[]);
+  console.log('Verified both hotel days, management controls, WebGL views and all three behavior studies in the production build.');
+} finally {
+  await browser?.close();await new Promise(r=>server.close(r));
+}

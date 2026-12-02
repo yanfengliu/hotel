@@ -1,0 +1,92 @@
+import { DAY, STEP, minuteOfDay, rng, person, advancePath, renderPerson, note, post, roundMoney } from './sim-motion.js';
+import { seedResidents, advanceGuests, advanceDesk, nightAudit } from './sim-stays.js';
+import { offerMeal, requestRoomMeal, advanceMeals, serviceSnapshot } from './sim-meals.js';
+import { positions, advanceTraffic, advanceLaundry, advanceStaff, orderSupplies } from './sim-operations.js';
+
+const INITIAL = 390;
+export const START_MINUTE = 490;
+export const DEFAULT_SEED = 147;
+
+export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={}) {
+  if(!Number.isFinite(startMinute)||startMinute<INITIAL)throw new RangeError('Starting time must follow the 06:30 opening handover.');
+  const s={
+    random:rng(seed),tick:INITIAL*10,now:INITIAL,target:INITIAL,sequence:0,rate:174,
+    rooms:Array.from({length:8},(_,i)=>({id:String(101+i),status:'ready',guestId:null,dirtySince:null})),
+    guests:[],staff:{},guestId:0,orderId:0,tripId:0,events:[],ledger:[],orders:[],completedOrders:[],tableClear:{},
+    finance:{cash:4250,roomRevenue:0,foodRevenue:0,expenses:0,receivables:0},
+    openingReceivables:0,stock:{food:19,linen:6,soiledLinen:1},supply:null,washer:null,wages:0,
+    metrics:{checkIns:0,checkOuts:0,meals:0,roomDeliveries:0,drinks:0,walkInCovers:0,roomsCleaned:0,deliveries:0,declined:0,shuttleBoardings:0,
+      covers:{Breakfast:0,Lunch:0,Dinner:0,Bar:0,'Room service':0}},
+    deskQueue:[],vehicles:[],nextShuttle:409,nextThrough:397,
+  };
+  for(const [id,name,role,model,home,start,end] of positions){
+    const working=INITIAL>=start && INITIAL<end;
+    const a=person(id,name,role,model,working?home:'streetExit',id==='cleaner'?48:65);
+    a.duty=working;a.state=working?'idle':'off';s.staff[id]=a;
+  }
+  seedResidents(s);
+  note(s,'system','Morning handover · seven guests in house');
+  orderSupplies(s,489);
+
+  function step() {
+    s.tick++;s.now=s.tick/10;
+    const t=minuteOfDay(s.now);
+    if(t===0)nightAudit(s);
+    // Accrued pay is posted daily; stock and room folios keep their own accounts.
+    if(t===0) {
+      const wage=roundMoney(s.wages);post(s,'payroll','Daily staff payroll',-wage,-wage);s.wages=0;
+      post(s,'utilities','Daily utilities and operating overhead',-63,-63);
+      note(s,'finance','Daily payroll and operating costs posted');
+    }
+    for(const a of [...s.guests,...Object.values(s.staff)]) {
+      if(a.moving)advancePath(a,a.speed*STEP);
+    }
+    advanceStaff(s);advanceGuests(s,offerMeal);advanceDesk(s);advanceMeals(s);advanceLaundry(s);advanceTraffic(s);
+  }
+
+  function advance(minutes) {
+    if(!Number.isFinite(minutes)||minutes<0)throw new RangeError('Advance requires nonnegative finite minutes.');
+    s.target+=minutes;
+    const end=Math.floor(s.target*10+1e-7);
+    while(s.tick<end)step();
+  }
+
+  function snapshot() {
+    const residual=Math.max(0,s.target-s.now);
+    const active=[...Object.values(s.staff).filter(a=>a.duty),...s.guests.filter(a=>!a.left)];
+    const rooms=s.rooms.map(r=>{
+      const g=s.guests.find(a=>a.id===r.guestId);
+      return {id:r.id,status:r.status,guest:g?.name??null,guestId:r.guestId,rate:g?.quotedRate??s.rate,
+        folio:g?.folio??0,departure:g?.departAt??null,dirtySince:r.dirtySince,
+        activity:g?.activity??(r.status==='ready'?'Available for check-in':r.status==='dirty'?'Awaiting housekeeping':'Turnover in progress')};
+    });
+    const counts=Object.fromEntries(['occupied','ready','dirty','cleaning'].map(status=>[status,rooms.filter(r=>r.status===status).length]));
+    const revenue=s.finance.roomRevenue+s.finance.foodRevenue;
+    return {
+      minute:s.target,day:Math.floor(s.target/DAY)+1,rate:s.rate,rooms,
+      agents:active.map(a=>renderPerson(a,residual)),
+      vehicles:s.vehicles.map(a=>{
+        const v={...a,path:[...a.path]};if(v.moving&&residual>0)advancePath(v,v.speed*residual);
+        return {id:v.id,model:v.model,kind:v.kind,x:v.x,z:v.z,facing:v.facing,moving:v.moving,state:v.state};
+      }),
+      events:s.events.map(e=>({...e})),ledger:s.ledger.map(e=>({...e})),
+      finance:{...s.finance,revenue,accruedWages:roundMoney(s.wages),expenses:roundMoney(s.finance.expenses+s.wages),
+        profit:roundMoney(revenue-s.finance.expenses-s.wages),openingCash:4250,openingReceivables:s.openingReceivables},
+      stock:{...s.stock,onOrder:s.supply?.food??0,orderEta:s.supply?.eta??null,deliveryStatus:s.supply?.stage??'No open delivery',laundryCycle:s.washer?.sets??0},
+      metrics:{...s.metrics,covers:{...s.metrics.covers},...counts,available:counts.ready,occupancy:counts.occupied/rooms.length*100,
+        waiting:s.deskQueue.length+s.guests.filter(g=>g.state==='waitRoom'||g.state==='deskOverflow').length},
+      service:serviceSnapshot(s),reservationQueue:s.deskQueue.map(id=>s.guests.find(g=>g.id===id)?.name),
+    };
+  }
+
+  function setRate(value) {
+    const amount=Number(value);
+    if(!Number.isFinite(amount)||amount<60||amount>450)return {ok:false,message:'Choose a nightly rate between $60 and $450.'};
+    s.rate=Math.round(amount);
+    note(s,'finance','New bookings quoted at $'+s.rate+' per night');
+    return {ok:true,message:'New bookings will be quoted $'+s.rate+'.'};
+  }
+
+  advance(startMinute-INITIAL);
+  return {advance,snapshot,setRate,orderSupplies:()=>orderSupplies(s),requestRoomService:()=>requestRoomMeal(s)};
+}

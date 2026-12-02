@@ -1,0 +1,189 @@
+import './style.css';
+import { createSimulation } from './sim.js';
+import { createWorld } from './world.js';
+
+const byId = id => document.getElementById(id);
+const money = n => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
+const time = minutes => {
+  const m = Math.floor(minutes + 1e-7) % 1440;
+  return String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0');
+};
+const day = minutes => 'Day ' + String(Math.floor(minutes/1440)+1).padStart(2,'0');
+const upper = word => word[0].toUpperCase()+word.slice(1);
+const el = (tag, value, css) => {
+  const node = document.createElement(tag);
+  if (value !== undefined) node.textContent = value;
+  if (css) node.className = css;
+  return node;
+};
+const set = (id, value) => {
+  const node = byId(id);
+  if (node.textContent !== String(value)) node.textContent = value;
+};
+const lists = new Map();
+function replace(id, key, build) {
+  if (lists.get(id) === key) return;
+  lists.set(id,key);
+  byId(id).replaceChildren(...build());
+}
+// Keep a visit to a behavior study from discarding the shift and its management decisions.
+const visitKey='juniper-house.study-return.v1';
+let visit=null;
+try {
+  visit=JSON.parse(sessionStorage.getItem(visitKey));
+  sessionStorage.removeItem(visitKey);
+} catch { /* Storage can be disabled in a private browser. */ }
+let sim=createSimulation(), decisions=[];
+if(visit){
+  try {
+    let t=sim.snapshot().minute;
+    const commands={setRate:sim.setRate,orderSupplies:sim.orderSupplies,requestRoomService:sim.requestRoomService};
+    for(const step of visit.decisions){
+      sim.advance(step.minute-t);commands[step.name](step.value);t=step.minute;
+    }
+    sim.advance(visit.minute-t);decisions=visit.decisions;
+  } catch { visit=null;sim=createSimulation(); }
+}
+let data = sim.snapshot(), world, picked = null, panel = 'operations', paused = false, labels = true;
+let speed = Number(byId('speed').value);
+const cashAmount = n => Math.abs(n-Math.round(n))<0.004 ? money(n) : n.toLocaleString('en-US',{style:'currency',currency:'USD'});
+function roomButton(room, compact) {
+  const btn = el('button'); btn.dataset.room = room.id;
+  btn.title='Room '+room.id+' · '+upper(room.status)+(room.guest?' · '+room.guest:'');
+  btn.setAttribute('aria-label',btn.title);
+  if (compact) { btn.textContent=room.id; btn.className=room.status; }
+  else btn.append(el('span',room.id,'room-key '+room.status),el('small',upper(room.status)));
+  return btn;
+}
+function selection() {
+  const box = byId('picked');
+  if (!picked) { box.hidden=true; return; }
+  const room = picked.type==='room' && data.rooms.find(r => r.id===picked.id);
+  const person = picked.type==='agent' && data.agents.find(a => a.id===picked.id);
+  if (!room && !person) { box.hidden=true; return; }
+  const title = room ? 'Room '+room.id+' · '+upper(room.status) : person.name+' · '+person.role;
+  const detail = room ? [room.guest,room.activity,room.guest?'Folio '+cashAmount(room.folio):null].filter(Boolean).join(' · ') : person.activity;
+  replace('picked',title+detail,()=>[el('strong',title),el('span',detail)]);
+  box.hidden=false;
+}
+function render() {
+  const {metrics:m,finance:f,service,stock} = data;
+  set('day',day(data.minute));set('clock',time(data.minute));
+  set('occupancy',Number(m.occupancy.toFixed(1))+'%');set('occupied-count',m.occupied+' of 8 rooms occupied');
+  set('ready',m.available);set('turnover',m.dirty+' dirty · '+m.cleaning+' being cleaned');
+  set('covers',m.meals-m.drinks);set('drinks',m.drinks+' drinks served separately');set('cash',cashAmount(f.cash));set('orders-count',service.orders.length);
+  set('free-tables',service.freeTables+' / '+service.tables);
+  const now = data.minute%1440;
+  const open=service.windows.filter(w=>now>=w.start && now<w.end);
+  const next=service.windows.filter(w=>w.start>now).sort((a,b)=>a.start-b.start)[0] || service.windows[0];
+  replace('service-period',open.map(w=>w.name).join()+next.name,()=>{
+    const name=open.map(w=>w.name).join(' + ') || 'Between services';
+    const hours=open.length===1 ? time(open[0].start)+'–'+time(open[0].end) : open.length ? 'Kitchen to '+time(open[0].end) : next.name+' '+time(next.start);
+    return [el('strong',name),el('span',hours,'service-clock')];
+  });
+  const orders=service.orders.filter(o=>!['Eating','Complete'].includes(o.status)).slice(0,3);
+  replace('orders',JSON.stringify(orders),()=> orders.map(o=>el('div',(o.room?'Rm '+o.room:o.guest)+' · '+o.kind+' · '+o.status,'order-detail')));
+  set('housekeeping-state',m.roomsCleaned+' turned over');set('stock-food',stock.food);set('stock-linen',stock.linen);
+  set('supply-state',stock.onOrder?(stock.deliveryStatus+' · '+stock.onOrder+' portions'):'');
+  const roomsKey=data.rooms.map(r=>r.status+r.guest).join();
+  replace('room-strip',roomsKey,()=>data.rooms.map(r=>roomButton(r,true)));
+  if (panel==='rooms') {
+    replace('room-list',roomsKey,()=>data.rooms.map(r=>roomButton(r,false)));
+    set('arrivals',m.checkIns);set('departures',m.checkOuts);set('desk-wait',m.waiting+' waiting');
+  }
+  if (panel==='finance') {
+    const accounts=[['Room revenue',f.roomRevenue],['Food & beverage',f.foodRevenue],['Operating expenses',f.expenses],['Operating profit',f.profit],['Open guest folios',f.receivables]];
+    replace('account-rows',JSON.stringify(accounts),()=> accounts.map(([label,amount])=>{
+      const row=el('div',undefined,'account-row'); row.append(el('span',label),el('strong',cashAmount(amount))); return row;
+    }));
+    replace('ledger',String(data.ledger[0]?.id),()=>data.ledger.slice(0,4).map(e=>{
+      const row=el('div',undefined,'posting');
+      row.append(el('span',time(e.minute)+' · '+e.label),el('b',cashAmount(e.amount||e.cashChange)));return row;
+    }));
+  }
+  const filter=byId('event-filter').value, events=data.events.filter(e=>!filter||e.type===filter).slice(0,8);
+  replace('event-log',events.map(e=>e.id).join()+filter,()=>events.length ? events.map(e=>{
+    const row=el('li');row.append(el('time','D'+(Math.floor(e.minute/1440)+1)+' · '+time(e.minute)),el('span',e.text));return row;
+  }) : [el('li','No recent entries for this department.','empty-note')]);
+  selection();
+}
+function advance(minutes){sim.advance(minutes);data=sim.snapshot();render();world?.update(data,0);}
+function changeView(value){byId('view').value=value;world?.setView(value);world?.update(data,0);}
+function pick(hit){picked=hit;world?.setSelection(hit);selection();}
+function showPanel(name) {
+  panel=name;
+  for (const tab of document.querySelectorAll('[data-panel]')) {
+    const active=tab.dataset.panel===name;
+    tab.setAttribute('aria-pressed',String(active));
+    byId(tab.dataset.panel+'-panel').hidden=!active;
+  }
+  set('feedback',''); render();
+}
+function togglePause() {
+  paused=!paused;set('live',paused?'Paused':'Running');byId('live').classList.toggle('paused',paused);
+  const label=paused?'Resume simulation':'Pause simulation';byId('pause').setAttribute('aria-label',label);
+  byId('pause').title=label+' (Space)';set('pause',paused?'▶':'Ⅱ');
+}
+function action(name,value) {
+  const result=sim[name](value);
+  if(result.ok) decisions.push({name,value,minute:data.minute});
+  data=sim.snapshot();set('feedback',result.message);render();world?.update(data,0);
+}
+byId('pause').onclick=togglePause;
+byId('speed').onchange=e=>{speed=Number(e.target.value);};
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space' && !e.repeat && (e.target===document.body || e.target===byId('world'))) { e.preventDefault();togglePause(); }
+});
+byId('view').onchange=e=>changeView(e.target.value);
+byId('zoom-in').onclick=()=>world?.zoom(1.22);byId('zoom-out').onclick=()=>world?.zoom(1/1.22);
+byId('reset-view').onclick=()=>changeView(byId('view').value);
+byId('labels').onclick=()=>{labels=!labels;world?.setLabels(labels);byId('labels').setAttribute('aria-pressed',String(labels));};
+document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>showPanel(b.dataset.panel));
+for(const id of ['room-list','room-strip']) byId(id).onclick=e=>{
+  const b=e.target.closest('[data-room]');if(!b)return;
+  changeView('rooms');pick({type:'room',id:b.dataset.room});
+};
+byId('room-service').onclick=()=>action('requestRoomService');
+byId('order-stock').onclick=()=>action('orderSupplies');
+byId('rate-input').value=data.rate;
+byId('rate-form').onsubmit=e=>{e.preventDefault();action('setRate',byId('rate-input').valueAsNumber);byId('rate-input').value=data.rate;};
+byId('event-filter').onchange=render;byId('jump').onclick=()=>advance(15);
+byId('jump-service').onchange=e=>{
+  if (!e.target.value)return;
+  const target=Number(e.target.value), now=data.minute%1440;
+  advance(target > now ? target-now : 1440-now+target); e.target.value='';
+};
+if(visit) {
+  if(visit.paused)togglePause();
+  byId('speed').value=String(visit.speed);speed=Number(byId('speed').value)||5;
+  byId('view').value=visit.view;labels=visit.labels;
+  byId('labels').setAttribute('aria-pressed',String(labels));
+  showPanel(visit.panel);
+}
+for(const link of document.querySelectorAll('.scene-foot a'))link.addEventListener('click',e=>{
+  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  try{sessionStorage.setItem(visitKey,JSON.stringify({minute:data.minute,decisions,paused,speed,view:byId('view').value,labels,panel}));}catch{}
+});
+window.addEventListener('pageshow',e=>{if(e.persisted){try{sessionStorage.removeItem(visitKey);}catch{}}});
+render();
+async function openHotel(){
+  const loading=byId('loading');
+  try {
+    world=await createWorld(byId('world'),{onSelect:pick,onProgress:({loaded,total})=>{loading.textContent='Opening the hotel · '+loaded+' / '+total;}});
+    world.setView(byId('view').value);world.setLabels(labels);world.update(data,0);loading.hidden=true;window.__hotelReady=true;
+  } catch(error) {
+    console.error(error);loading.textContent='The 3D floor could not open. Check WebGL and reload.';loading.classList.add('failed');
+  }
+  let last=performance.now(), painted=last;
+  function frame(now){
+    const dt=Math.max(0,Math.min((now-last)/1000,.25));last=now;
+    if(!document.hidden) {
+      if(!paused){sim.advance(dt*speed/60);data=sim.snapshot();}
+      world?.update(data,paused?0:dt);
+      if(now-painted>=300){render();painted=now;}
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+openHotel();

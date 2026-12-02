@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import * as T from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+export const REVISION = 'eef001e5b78282ccaa37ac0219dd761afa23aa2b';
+const ids = `
+  upholstered-king-bed panel-twin-bed fluted-nightstand-lamp open-wardrobe-closet
+  walk-in-rain-shower folded-linen-bundle modern-bidet-toilet double-marble-vanity curved-reception-desk concierge-key-cabinet
+  curved-velvet-sofa travertine-coffee-table fluted-palm-planter brass-bellman-cart
+  fluted-cocktail-bar-counter velvet-brass-bar-stool architectural-wine-cabinet
+  wrought-iron-bistro-table folding-teak-bistro-chair chafing-buffet-counter silver-room-service-cloche
+  commercial-front-load-washer hotel-linen-trolley rolling-laundry-hamper room-service-trolley
+  cast-iron-gas-range retro-refrigerator slatted-teak-garden-bench mediterranean-olive-urn
+  japanese-maple-planter parcel-delivery-van executive-shuttle-minibus vintage-roadster-coupe detachable-supply-crate
+  front-desk-receptionist hotel-bellhop-porter housekeeping-attendant facility-maintenance-tech
+  formal-dining-waiter lounge-mixologist-bartender artisan-chef summer-resort-vacationer
+  formal-evening-gala-guest luxury-first-class-guest business-flyer backpacker-traveller
+`.trim().split(/\s+/).sort();
+
+const parts = {
+  'detachable-supply-crate': { model: 'desert-hover-skiff', node: 'CargoCrate', title: 'Strapped Supply Crate', tags: ['cargo', 'crate', 'supply', 'logistics', 'detachable'] },
+  'folded-linen-bundle': { model: 'rolling-laundry-hamper', node: 'LinenBundle', title: 'Folded Linen Bundle', tags: ['linen', 'laundry', 'housekeeping', 'detachable'] },
+};
+
+// Hotel casting reuses the source role’s wardrobe colors and records its visible features.
+const uniforms = {
+  reception: 'staff service lobby front-desk receptionist jacket uniform',
+  porter: 'staff service lobby porter bellhop cap uniform',
+  housekeeping: 'staff service housekeeping cleaning apron uniform',
+  maintenance: 'staff service maintenance technician cap uniform',
+  dining: 'staff service restaurant dining waiter apron serving-tray cloche uniform',
+  bar: 'staff service restaurant bar bartender apron uniform',
+  chef: 'staff service restaurant kitchen chef culinary apron toque uniform',
+  resort: 'guest traveler resort summer vacation casual',
+  evening: 'guest formal evening gala jacket',
+  leisure: 'guest leisure lounge jacket',
+  business: 'guest traveler business suit jacket',
+  travel: 'guest traveler backpacker travel casual',
+};
+const cast = {
+  'front-desk-receptionist': ['reception', 'umber', 'bun'],
+  'hotel-bellhop-porter': ['porter', 'sienna', 'crop'],
+  'housekeeping-attendant': ['housekeeping', 'ebony', 'bun'],
+  'facility-maintenance-tech': ['maintenance', 'peach', 'silver'],
+  'formal-dining-waiter': ['dining', 'olive', 'crop'],
+  'lounge-mixologist-bartender': ['bar', 'sienna', 'curls'],
+  'artisan-chef': ['chef', 'umber', 'crop'],
+  'summer-resort-vacationer': ['resort', 'olive', 'curls'],
+  'formal-evening-gala-guest': ['evening', 'ebony', 'bob'],
+  'luxury-first-class-guest': ['leisure', 'peach', 'silver'],
+  'business-flyer': ['business', 'sienna', 'bun'],
+  'backpacker-traveller': ['travel', 'umber', 'bob'],
+};
+
+class BinaryReader {
+  readAsArrayBuffer(blob) {
+    blob.arrayBuffer().then(bytes => {
+      this.result = bytes;
+      this.onloadend?.();
+    });
+  }
+}
+
+function flattenedModel(source) {
+  source.updateMatrixWorld(true);
+  let sourceSkin;
+  source.traverse(object => { if (object.isSkinnedMesh) sourceSkin = object; });
+  const bones = [...(sourceSkin?.skeleton.bones ?? [])];
+  // The rigid dish is an independently authored detachable. A dedicated joint lets each
+  // waiter pick it up without adding a draw call or changing other actors' geometry.
+  const tray = source.getObjectByName('ServingTray');
+  if (sourceSkin && tray) bones.push(tray);
+  const boneIndex = new Map(bones.map((bone, index) => [bone, index]));
+  const position = [], normal = [], color = [], joints = [], weights = [];
+  const opaque = [], glass = [];
+  const point = new T.Vector3(), direction = new T.Vector3(), pigment = new T.Color();
+  const normalMatrix = new T.Matrix3(), transform = new T.Matrix4(), instance = new T.Matrix4();
+  let originalTriangles = 0;
+
+  function append(mesh, matrix, instanceTint) {
+    const geometry = mesh.geometry;
+    const attr = geometry.attributes;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const groups = Array.isArray(mesh.material) && geometry.groups.length ? geometry.groups
+      : [{ start: 0, count: geometry.index?.count ?? attr.position.count, materialIndex: 0 }];
+    let attached = mesh.parent;
+    while (attached && !boneIndex.has(attached)) attached = attached.parent;
+    normalMatrix.getNormalMatrix(matrix);
+    for (const group of groups) {
+      const material = materials[group.materialIndex ?? 0];
+      if (!material.visible || material.opacity <= 0) continue;
+      const indices = material.transparent && material.opacity < 0.8 ? glass : opaque;
+      const remap = new Map();
+      for (let i = group.start; i < group.start + group.count; i++) {
+        const sourceIndex = geometry.index ? geometry.index.getX(i) : i;
+        let index = remap.get(sourceIndex);
+        if (index === undefined) {
+          index = position.length / 3;
+          remap.set(sourceIndex, index);
+          point.fromBufferAttribute(attr.position, sourceIndex).applyMatrix4(matrix);
+          direction.fromBufferAttribute(attr.normal, sourceIndex).applyNormalMatrix(normalMatrix);
+          position.push(point.x, point.y, point.z);
+          normal.push(direction.x, direction.y, direction.z);
+          pigment.copy(material.color);
+          if (material.vertexColors && attr.color) pigment.multiply(new T.Color().fromBufferAttribute(attr.color, sourceIndex));
+          if (instanceTint) pigment.multiply(instanceTint);
+          color.push(...pigment.toArray().map(value => Math.round(T.MathUtils.clamp(value, 0, 1) * 65535)));
+          if (sourceSkin) {
+            if (mesh.isSkinnedMesh) {
+              for (let k = 0; k < 4; k++) {
+                joints.push(attr.skinIndex.getComponent(sourceIndex, k));
+                weights.push(attr.skinWeight.getComponent(sourceIndex, k));
+              }
+            } else {
+              assert.ok(attached, 'Character accessory is missing an owning joint');
+              joints.push(boneIndex.get(attached), 0, 0, 0);
+              weights.push(1, 0, 0, 0);
+            }
+          }
+        }
+        indices.push(index);
+      }
+      originalTriangles += group.count / 3;
+    }
+  }
+  source.traverseVisible(mesh => {
+    if (!mesh.isMesh) return;
+    if (mesh.isInstancedMesh) {
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, instance);
+        let tint;
+        if (mesh.instanceColor) { tint = new T.Color(); mesh.getColorAt(i, tint); }
+        append(mesh, transform.multiplyMatrices(mesh.matrixWorld, instance), tint);
+      }
+    } else append(mesh, mesh.matrixWorld, null);
+  });
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
+  geometry.setAttribute('color', new T.Uint16BufferAttribute(color, 3, true));
+  geometry.setIndex([...opaque, ...glass]);
+  const stone = new T.MeshStandardMaterial({ name: 'Foundry finishes', vertexColors: true, roughness: 0.76, metalness: 0.08 });
+  const transparent = new T.MeshStandardMaterial({ name: 'Glazing', vertexColors: true, transparent: true, opacity: 0.46, roughness: 0.22, depthWrite: false });
+  const material = glass.length ? [stone, transparent] : stone;
+  if (glass.length) {
+    geometry.addGroup(0, opaque.length, 0);
+    geometry.addGroup(opaque.length, glass.length, 1);
+  }
+
+  const root = new T.Group();
+  let mesh;
+  if (bones.length) {
+    geometry.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4));
+    geometry.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4));
+    mesh = new T.SkinnedMesh(geometry, material);
+    const copies = bones.map(b => { const joint = new T.Bone(); joint.name = b.name; return joint; });
+    bones.forEach((b, i) => {
+      const parent = boneIndex.get(b.parent);
+      if (parent === undefined) {
+        b.matrixWorld.decompose(copies[i].position, copies[i].quaternion, copies[i].scale);
+        mesh.add(copies[i]);
+      } else {
+        copies[i].position.copy(b.position);
+        copies[i].quaternion.copy(b.quaternion);
+        copies[i].scale.copy(b.scale);
+        copies[parent].add(copies[i]);
+      }
+    });
+    mesh.updateMatrixWorld(true);
+    mesh.bind(new T.Skeleton(copies));
+  } else mesh = new T.Mesh(geometry, material);
+  mesh.name = 'Model';
+  root.add(mesh);
+  geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox;
+  const box = new T.Box3().setFromObject(source, true);
+  assert.ok(bounds.min.distanceTo(box.min) < 0.002 && bounds.max.distanceTo(box.max) < 0.002,
+    'Optimized geometry must reproduce source bounds');
+  assert.equal(geometry.index.count / 3, originalTriangles);
+  return { root, bounds, triangles: originalTriangles, joints: bones.length };
+}
+
+// Sample the source walk cycle so the supporting foot stays on the floor at hotel scale.
+function contactOffsets(root, clip, floor) {
+  const mixer = new T.AnimationMixer(root);
+  mixer.clipAction(clip).play();
+  const offsets = Array.from({ length: 32 }, (_, i) => {
+    mixer.setTime(clip.duration * i / 32);
+    root.updateMatrixWorld(true);
+    return Math.round((floor - new T.Box3().setFromObject(root, true).min.y) * 1e5) / 1e5;
+  });
+  mixer.stopAllAction();
+  root.updateMatrixWorld(true);
+  return offsets;
+}
+
+export async function bakeModels(source, output) {
+  globalThis.FileReader ??= BinaryReader;
+  const sdk = name => pathToFileURL(join(source, 'dist', 'sdk', name + '.js')).href;
+  const { catalog, createAsset, registerPack } = await import(sdk('core'));
+  const loaded = new Set();
+  const records = {};
+  await mkdir(output, { recursive: true });
+  for (const id of ids) {
+    const part = parts[id];
+    const role = cast[id];
+    const sourceId = role ? 'hospitality-person' : part?.model ?? id;
+    const entry = catalog.find(item => item.id === sourceId);
+    assert.ok(entry, 'Unpublished original: ' + id);
+    if (!loaded.has(entry.pack)) {
+      const pack = await import(sdk('packs/' + (entry.pack === 'collections-base' ? 'collections' : entry.pack)));
+      const definitions = Object.values(pack).find(value => Array.isArray(value) && value.some(asset => asset.id === sourceId));
+      assert.ok(definitions);
+      registerPack(entry.pack, definitions);
+      loaded.add(entry.pack);
+    }
+    const wardrobe = role ? catalog.find(item => item.id === id) : undefined;
+    const appearance = role ? { params: { outfit: role[0], complexion: role[1], hair: role[2] },
+      primary: wardrobe.recipe.primary, accent: wardrobe.recipe.accent } : undefined;
+    const original = createAsset({ ...entry.recipe, ...appearance, quality: 'standard', detail: true });
+    let model = original;
+    if (part) {
+      const component = original.getObjectByName(part.node);
+      assert.ok(component, 'Missing published detachable: ' + part.node);
+      model = component.clone(true);
+      model.position.set(0, 0, 0);
+    }
+    const lid = id === 'silver-room-service-cloche' ? model.getObjectByName('ClocheDome') : null;
+    if (lid) { model.attach(lid); model.remove(lid); }
+    const body = flattenedModel(model);
+    const { root, bounds, joints } = body;
+    let triangles = body.triangles;
+    if (lid) {
+      const cover = flattenedModel(lid);
+      cover.root.name = lid.name;
+      root.add(cover.root);
+      bounds.union(cover.bounds);
+      triangles += cover.triangles;
+    }
+    const clips = joints ? original.animations.filter(clip => ['Idle','Walk'].includes(clip.name)) : [];
+    assert.ok(!joints || (entry.tags.includes('human') && clips.length === 2));
+    const walk = clips.find(clip => clip.name === 'Walk');
+    const walkGround = walk ? contactOffsets(root, walk, bounds.min.y) : undefined;
+    const bytes = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips });
+    const packed = gzipSync(Buffer.from(bytes), { level: 9 });
+    assert.ok(packed.length <= 512 * 1024, 'File budget: ' + id);
+    await writeFile(join(output, id + '.glb.gz'), packed);
+    records[id] = { title: wardrobe?.recipe.name ?? part?.title ?? entry.recipe.name, code: entry.code,
+      ...(part ? { sourceModel: sourceId, sourcePart: part.node } : {}),
+      ...(role ? { sourceModel: sourceId, roleTemplate: id, appearance } : {}),
+      ...(lid ? { movableParts: [lid.name] } : {}),
+      tags: role ? ['character', 'hotel', 'hospitality', 'human', 'humanoid', ...uniforms[role[0]].split(' ')].sort()
+        : part?.tags ?? entry.tags, pack: entry.pack, triangles, joints,
+      bounds: [bounds.min.toArray(), bounds.max.toArray()], ...(walkGround ? { walkGround } : {}), bytes: packed.length,
+      sha256: createHash('sha256').update(packed).digest('hex') };
+  }
+  await writeFile(join(output, 'catalog.json'), JSON.stringify({ source: 'https://github.com/yanfengliu/3d-maker', revision: REVISION,
+    license: 'MIT', models: records }, null, 2) + '\n');
+  await writeFile(join(output, 'LICENSE.txt'), await readFile(join(source, 'LICENSE')));
+  console.log('Baked ' + ids.length + ' catalog originals');
+}

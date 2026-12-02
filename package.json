@@ -1,0 +1,26 @@
+{
+  "name": "juniper-house",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test",
+    "check:browser": "node scripts/check-browser.mjs",
+    "assets": "node scripts/prep-assets.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.0",
+    "@fontsource/instrument-serif": "5.3.0",
+    "three": "0.185.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1",
+    "vite": "8.4.0"
+  }
+}

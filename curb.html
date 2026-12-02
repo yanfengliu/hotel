@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#173c32"><title>Shuttle curb study · Juniper House</title>
+  <link rel="stylesheet" href="./src/style.css"><link rel="stylesheet" href="./src/route-study.css">
+  <style>
+    #curb-map{display:block;width:100%;min-height:310px;max-height:54vh;background:#e9e6da;border-bottom:1px solid var(--line)}
+    #curb-map text{font-family:"DM Sans",Arial,sans-serif;fill:#334a3c}
+    #curb-map .initial{fill:#fff;font-weight:700;text-anchor:middle}
+    #curb-map .map-label{font-size:.37px;letter-spacing:.022px}
+    .curb-person{display:flex;align-items:center;gap:9px;margin:11px 0;font-size:13px}
+    .curb-person i{display:inline-block;border-radius:50%;width:11px;height:11px}
+    .curb-person strong{margin-left:auto;text-align:right;font-size:12px}
+    .curb-original{font-size:12px;line-height:1.55;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+    .curb-toggle{font-size:12px;display:flex;align-items:center;gap:5px;padding:10px 17px 0;color:var(--muted);width:max-content}
+    .curb-toggle input{accent-color:#4e6551}
+  </style>
+</head>
+<body class="route-page">
+  <header class="masthead"><div class="brand"><span class="brand-emblem" aria-hidden="true"><i></i></span><span>Juniper House</span></div><div class="mast-divider"></div><span class="app-name">Behavior studies</span><a href="./" class="study-back">Return to hotel</a></header>
+  <main>
+    <div class="eyebrow">Guest departures</div><h1>Boarding the hotel shuttle</h1>
+    <p class="study-intro">Two guests check out before the same shuttle arrives. Follow their wait on the pavement and their turns at the door.</p>
+    <div class="route-grid">
+      <section class="route-card" aria-label="Shuttle stop replay">
+        <div class="route-card-head"><h2>Passenger curb</h2><time id="curb-clock"></time></div>
+        <svg id="curb-map" viewBox="-9.3 6.5 18.6 9.9" role="img" aria-labelledby="map-title map-desc">
+          <title id="map-title">Hotel entrance and passenger shuttle stop</title><desc id="map-desc">A replay of Luca and Clara standing in separate waiting places, then walking in turn to the shuttle door. Crosshairs mark their original shared position.</desc>
+        </svg>
+        <label class="curb-toggle"><input type="checkbox" id="curb-original" checked>Show original shared position</label>
+        <div class="timeline"><button type="button" id="curb-play">Play</button><button type="button" id="curb-restart">Restart</button><input type="range" id="curb-scrub" min="0" max="1" value="0" step=".001" aria-label="Curb replay position"><span>12× speed</span></div>
+      </section>
+      <aside class="route-card route-facts" aria-label="Shuttle boarding record"><div class="eyebrow">Day 2 · Morning departure</div><h2>Shuttle manifest</h2>
+        <dl><div><dt>Shuttle</dt><dd id="curb-status"></dd></div><div><dt>Passengers boarded</dt><dd id="curb-count"></dd></div>
+          <div><dt>Waiting distance</dt><dd id="curb-gap"></dd></div></dl>
+        <div class="curb-person"><i style="background:#a94f35"></i>Luca Reyes<strong id="curb-luca"></strong></div>
+        <div class="curb-person"><i style="background:#496c83"></i>Clara Singh<strong id="curb-clara"></strong></div>
+        <p class="curb-original"><b>Original sample, 10:08.</b> Luca and Clara stood at the same point for over six minutes. The crosshairs mark that position. The replay shows the corrected simulation.</p>
+        <a class="return-link" href="./routes.html">Open the dining route study</a>
+      </aside>
+    </div>
+  </main>
+  <script type="module" src="./src/curb-study.js"></script>
+</body></html>

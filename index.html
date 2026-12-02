@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#173c32">
+  <title>Juniper House · Hotel operations</title>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="brand-emblem" aria-hidden="true"><i></i></span><span>Juniper House</span></div>
+    <div class="mast-divider"></div><span class="app-name">Hotel operations</span>
+    <div class="time-controls">
+      <span class="live-indicator" id="live">Running</span>
+      <strong id="day">Day 01</strong><time id="clock">08:10</time>
+      <button id="pause" class="transport" title="Pause simulation (Space)" aria-label="Pause simulation">Ⅱ</button>
+      <select id="speed" aria-label="Simulation speed" title="Simulation speed"><option value="1">1×</option><option value="5" selected>5×</option><option value="30">30×</option><option value="120">120×</option><option value="480">480×</option></select>
+    </div>
+  </header>
+  <main>
+    <div class="page-title"><div><div class="eyebrow">Property dashboard</div><h1>House overview</h1></div>
+      <div class="property-detail"><span class="status-dot"></span> Independent hotel <b>·</b> 8 guest rooms</div>
+    </div>
+    <section class="stats" aria-label="Hotel performance">
+      <article><span class="metric-label">Occupancy</span><strong id="occupancy">—</strong><small id="occupied-count"></small></article>
+      <article><span class="metric-label">Rooms ready</span><strong id="ready">—</strong><small id="turnover"></small></article>
+      <article><span class="metric-label">Meals served</span><strong id="covers">—</strong><small id="drinks">Across all services</small></article>
+      <article><span class="metric-label">Cash on hand</span><strong id="cash">—</strong><small>Settled receipts and payments</small></article>
+    </section>
+    <div class="workspace">
+      <section class="scene-card" id="scene-card" aria-label="Interactive 3D hotel">
+        <div class="card-head"><div><span class="kicker"><i></i> Live floor</span><h2 id="scene-heading">Property view</h2></div>
+          <label class="view-select"><span aria-hidden="true">⌖</span><select id="view" aria-label="Camera view"><option value="overview">Whole property</option><option value="lobby">Lobby</option><option value="rooms">Guest rooms</option><option value="restaurant">Restaurant &amp; bar</option><option value="service">Back of house</option></select></label>
+        </div>
+        <div class="canvas-wrap" id="canvas-wrap"><canvas id="world" aria-label="Hotel cutaway. Drag to orbit and scroll to zoom." tabindex="0"></canvas>
+          <div class="loading" id="loading" role="status">Opening the hotel…</div>
+          <div id="picked" class="picked" hidden></div>
+          <div class="map-tools"><button id="labels" aria-label="Toggle map labels" aria-pressed="true" title="Map labels">Aa</button><span></span><button id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button id="reset-view" title="Reset camera" aria-label="Reset camera">⌂</button></div>
+        </div>
+        <div class="scene-foot"><span>Click a guest, staff member or room</span><span>Drag to orbit <b>·</b> Scroll to zoom</span><span><a href="./study.html">Lounge study</a><b>·</b><a href="./routes.html">Dining route</a><b>·</b><a href="./curb.html">Shuttle queue</a></span></div>
+      </section>
+      <aside class="console" aria-label="Hotel management">
+        <nav class="panel-tabs" aria-label="Management panels"><button data-panel="operations" aria-pressed="true">Operations</button><button data-panel="rooms" aria-pressed="false">Rooms</button><button data-panel="finance" aria-pressed="false">Finance</button></nav>
+        <section id="operations-panel">
+          <div class="side-heading"><div class="eyebrow">Food &amp; beverage</div><h2>Service board</h2></div>
+          <div id="service-period" class="service-period"></div>
+          <div class="numbers"><div><small>Active orders</small><strong id="orders-count">—</strong></div><div><small>Free tables</small><strong id="free-tables">—</strong></div></div>
+          <div id="orders"></div>
+          <div class="side-section"><div class="section-title"><h3>Housekeeping</h3><span id="housekeeping-state"></span></div><div class="room-strip" id="room-strip" aria-label="Room status"></div></div>
+          <div class="side-section"><div class="section-title"><h3>Stores</h3><span id="supply-state"></span></div><div class="store-row"><span>Kitchen portions</span><strong id="stock-food">—</strong></div><div class="store-row"><span>Clean linen sets</span><strong id="stock-linen">—</strong></div></div>
+          <div class="action-pair"><button id="room-service">Room service</button><button id="order-stock">Order supplies</button></div>
+        </section>
+        <section id="rooms-panel" hidden>
+          <div class="side-heading"><div class="eyebrow">Front office</div><h2>Room register</h2></div>
+          <div id="room-list" class="room-list"></div>
+          <div class="side-section"><div class="section-title"><h3>Front desk</h3><span id="desk-wait"></span></div><div class="store-row"><span>Checked in</span><strong id="arrivals">—</strong></div><div class="store-row"><span>Checked out</span><strong id="departures">—</strong></div></div>
+        </section>
+        <section id="finance-panel" hidden>
+          <div class="side-heading"><div class="eyebrow">Business office</div><h2>House accounts</h2></div>
+          <div class="account-rows" id="account-rows"></div>
+          <form class="rate-form" id="rate-form"><label for="rate-input">Nightly rate for new bookings</label><div><span>$</span><input id="rate-input" type="number" min="60" max="450" step="1" required><button>Set rate</button></div></form>
+          <div class="side-section"><div class="section-title"><h3>Recent postings</h3></div><div id="ledger"></div></div>
+        </section>
+        <div id="feedback" role="status" aria-live="polite"></div>
+      </aside>
+    </div>
+    <section class="journal">
+      <div class="journal-head"><div><div class="eyebrow">Shift journal</div><h2>Activity log</h2></div><div class="journal-actions"><select id="jump-service" aria-label="Jump to a shift"><option value="">Jump to shift…</option><option value="490">08:10 · Breakfast</option><option value="655">10:55 · Checkouts</option><option value="750">12:30 · Lunch</option><option value="930">15:30 · Arrivals</option><option value="1125">18:45 · Dinner</option><option value="1280">21:20 · Bar</option><option value="15">00:15 · Night audit</option></select><select id="event-filter" aria-label="Filter activity log"><option value="">All departments</option><option value="frontdesk">Front desk</option><option value="housekeeping">Housekeeping</option><option value="restaurant">Restaurant</option><option value="bar">Bar</option><option value="delivery">Deliveries</option><option value="traffic">Traffic</option><option value="finance">Finance</option></select><button id="jump">Advance 15 min <span aria-hidden="true">→</span></button></div></div>
+      <ol id="event-log"></ol>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
