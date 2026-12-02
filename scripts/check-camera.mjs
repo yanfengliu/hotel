@@ -7,14 +7,10 @@ async function landmarks(page) {
   return page.locator('.world-zone-label').evaluateAll(async labels => {
     const positions = () => labels.map(label =>
       label.style.transform.match(/translate\(([\d.-]+)px,\s*([\d.-]+)px\)/).slice(1).map(Number));
-    let previous, stable = 0;
-    for (let frame = 0; frame < 120 && stable < 3; frame++) {
-      await new Promise(requestAnimationFrame);
-      const current = positions();
-      stable = JSON.stringify(current) === JSON.stringify(previous) ? stable + 1 : 0;
-      previous = current;
-    }
-    return previous;
+    // Measure while the gesture is still moving. The map projection updates on
+    // the animation loop and does not require rasterizing every damping frame.
+    for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame);
+    return positions();
   });
 }
 
@@ -68,6 +64,9 @@ export async function checkCamera(page, capture) {
   await page.mouse.down({button:'right'});await page.mouse.move(755,525,{steps:5});await page.mouse.up({button:'right'});
   assert.ok(compare(beforeSecondary,await landmarks(page)).shapeError>2,'Secondary click-drag must orbit');
   const beforePinch = await reset();
+  const restored = compare(origin,beforePinch);
+  assert.ok(restored.travel<1 && restored.shapeError<1 && Math.abs(restored.scale-1)<.004,
+    'Reset restores the preset even during rotation inertia: '+JSON.stringify(restored));
   await page.mouse.move(700,520);
   await page.keyboard.down('Control');
   try { await page.mouse.wheel(0,-65); } finally { await page.keyboard.up('Control'); }

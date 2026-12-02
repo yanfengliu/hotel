@@ -81,6 +81,9 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     return id==='overview' && width/height>2.0 ? {...spec,angle:.34,elevation:.59} : spec;
   }
   function fit(spec){
+    // Consume the previous gesture's inertia before setting the new preset.
+    // Otherwise the next animation frame pulls the camera away from Reset.
+    orbit.enableDamping=false;orbit.update();orbit.enableDamping=true;
     const aspect=width/height, ca=Math.cos(spec.angle),sa=Math.sin(spec.angle),ce=Math.cos(spec.elevation),se=Math.sin(spec.elevation);
     orbit.target.set(spec.x,view==='overview'?0:spec.h*.36,spec.z);
     camera.position.set(spec.x+sa*ce*80,orbit.target.y+se*80,spec.z+ca*ce*80);

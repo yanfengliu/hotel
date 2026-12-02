@@ -78,7 +78,10 @@ try{
   assert.equal(await page.locator('#drawer').isVisible(),false);
   await fillsViewport('#world');
   await checkImage('morning','#world');
+  await page.setViewportSize({width:1024,height:768});await fillsViewport('#world');
   await checkCamera(page,capture);
+  console.log('Verified primary and secondary drags, wheel gestures on both axes, direct touch and pinch.');
+  await page.setViewportSize({width:1460,height:990});await fillsViewport('#world');
   await nativeFullscreen('#fullscreen');
   await page.keyboard.press('h');assert.equal(await page.locator('#game-hud').isVisible(),false);
   await page.locator('#show-hud').click();assert.equal(await page.locator('#game-hud').isVisible(),true);
@@ -133,6 +136,7 @@ try{
     await page.getByRole('heading',{name:title,exact:true}).waitFor();
   }
   await checkImage('motion-reception','#motion-world');
+  console.log('Verified the five paired character motion scenes in the production build.');
   await page.locator('#motion-play').click();
   await page.waitForFunction(t=>document.querySelector('#motion-clock').textContent!==t,await text('motion-clock'));
   await page.locator('#motion-reset').click();
