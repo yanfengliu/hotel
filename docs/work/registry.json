@@ -4,6 +4,10 @@
     {
       "id": 0,
       "theme": "hotel-simulation"
+    },
+    {
+      "id": 1,
+      "theme": "fullscreen-hotel"
     }
   ]
 }

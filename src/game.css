@@ -1,0 +1,138 @@
+@import "./game-panels.css";
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+:root {
+  font-family: "DM Sans", sans-serif;
+  font-synthesis: none;
+  color-scheme: light;
+  --gold: #e6c586;
+  --ivory: #fff8e7;
+  --pine: #213c32;
+  --edge: clamp(12px, 1.65vw, 28px);
+  --serif: "Instrument Serif", Georgia, serif;
+}
+* { box-sizing: border-box; }
+[hidden], .icon-library { display: none !important; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #526854; }
+button, select, input { font: inherit; }
+button, select { cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, canvas:focus-visible {
+  outline: 3px solid #dbad55;
+  outline-offset: 2px;
+}
+button:disabled { opacity: .48; cursor: default; }
+#playfield, #canvas-wrap, #world, #game-hud { position: fixed; inset: 0; width: 100%; height: 100%; }
+#world { display: block; touch-action: none; cursor: grab; }
+#world:active { cursor: grabbing; }
+#game-hud { z-index: 3; pointer-events: none; }
+#game-hud > * { pointer-events: auto; }
+.sr-only { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+.glyph { flex: none; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.hud-plate, #picked, #loading {
+  color: var(--ivory);
+  background: linear-gradient(150deg, rgba(48,68,54,.98), rgba(21,40,33,.97) 75%);
+  border: 1px solid #a39369;
+  box-shadow: inset 0 0 0 3px #1b3128, inset 0 0 0 4px #d6bd8028, 0 3px 0 #1d2c2380, 0 5px 14px #152b292e;
+  border-radius: 10px;
+}
+.hud-plate button, .hud-plate select, .news-hud {
+  color: var(--ivory);
+  border: 0;
+  background: transparent;
+}
+.hud-plate button:hover, .hud-plate select:hover { background: #edf2ce1a; }
+.hud-plate option { color: #203b30; background: #faf6e7; }
+.icon-button { display: inline-grid; place-items: center; width: 36px; height: 35px; padding: 0; border-radius: 5px; }
+.property-hud, .clock-hud, .display-hud, .news-hud, .camera-hud, .map-hud, .command-dock, #picked, #drawer { position: absolute; }
+.property-hud { left: var(--edge); top: var(--edge); padding: 10px 15px 9px 11px; }
+.house-name { display: flex; align-items: center; gap: 10px; }
+.house-crest { color: var(--gold); display: grid; place-items: center; }
+.house-crest .glyph { width: 36px; height: 40px; stroke-width: 1.25; }
+.house-name h1 { margin: 0; font: 32px/.95 var(--serif); letter-spacing: -.02em; }
+#current-service, .control-caption { display: block; margin-top: 5px; font-size: 9px; line-height: 1; letter-spacing: .115em; text-transform: uppercase; font-weight: 700; color: #ded9b9; }
+.resources { display: flex; align-items: center; border-top: 1px solid #d7c18d3d; margin: 9px 0 0; padding: 7px 1px 0; }
+.resources > span { display: inline-flex; align-items: center; gap: 6px; padding: 0 13px; }
+.resources > span:first-child { border-right: 1px solid #d7c18d40; padding-left: 3px; }
+.resources .glyph { width: 18px; height: 18px; color: var(--gold); }
+.resources strong { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.clock-hud { top: var(--edge); right: var(--edge); display: flex; gap: 3px; align-items: center; padding: 7px 9px; }
+.shift-clock { display: flex; align-items: center; gap: 9px; padding: 0 11px 0 5px; border-right: 1px solid #d7c18d3d; }
+.shift-clock > .glyph { color: var(--gold); width: 23px; height: 23px; }
+.shift-clock small { display: block; color: #d6decb; font-size: 9px; text-transform: uppercase; letter-spacing: .11em; }
+.shift-clock time { display: block; font-variant-numeric: tabular-nums; font-size: 20px; line-height: 1.1; font-weight: 680; }
+.playback { font-size: 17px; font-weight: 750; }
+#speed, .step-time { font-size: 12px; font-weight: 650; padding: 7px 3px; border-radius: 4px; }
+.step-time { margin: 0 4px; min-width: 32px; }
+.step-time span { font-size: 10px; }
+.shift-select, .camera-hud label { position: relative; }
+.shift-select { border-left: 1px solid #d7c18d3d; padding-left: 5px; }
+.shift-select select, #view { appearance: none; font-size: 12px; font-weight: 600; padding: 7px 16px 7px 5px; }
+.shift-select select { width: 96px; }
+.shift-select .glyph, .camera-hud > .glyph:last-child { width: 12px; height: 12px; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.display-hud { right: var(--edge); top: calc(var(--edge) + 60px); display: flex; padding: 3px; }
+.display-hud .icon-button { width: 33px; height: 30px; }
+.icon-button[aria-pressed="true"] { color: var(--gold); background: #d7d69e1c; }
+.news-hud { top: calc(var(--edge) + 99px); left: var(--edge); display: flex; align-items: center; gap: 7px; max-width: min(340px, 32vw); padding: 7px 10px; border-radius: 5px; color: #fffaec; background: #20372be6; text-align: left; box-shadow: 0 2px 6px #1c2a1e2e; }
+.news-hud .glyph { width: 14px; height: 14px; color: var(--gold); }
+.news-hud time { font-size: 10px; font-weight: 650; color: var(--gold); font-variant-numeric: tabular-nums; }
+#news-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; }
+.camera-hud, .map-hud { bottom: var(--edge); display: flex; align-items: center; padding: 6px; }
+.camera-hud { left: var(--edge); gap: 7px; padding: 8px 18px 8px 12px; }
+.camera-hud > .glyph:first-child { color: var(--gold); width: 25px; height: 25px; }
+.control-caption { margin: 0; font-size: 8px; }
+#view { width: 111px; padding: 2px 0 0; }
+.camera-hud > .glyph:last-child { right: 9px; }
+.map-hud { right: var(--edge); gap: 2px; }
+.map-hud .icon-button { width: 32px; height: 31px; }
+.command-dock { bottom: var(--edge); left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; padding: 5px; gap: 3px; }
+.command-dock button { position: relative; min-width: 70px; padding: 6px 9px 5px; display: grid; justify-items: center; align-content: center; gap: 3px; border-radius: 4px; }
+.command-dock button .glyph { width: 24px; height: 24px; color: var(--gold); }
+.command-dock button span { font-size: 10px; font-weight: 650; letter-spacing: .015em; }
+.command-dock kbd { position: absolute; right: 4px; top: 1px; color: #c3cdb7; font: 8px "DM Sans",sans-serif; }
+.command-dock button[aria-expanded="true"] { background: #e1c58c; color: #1d352a; }
+.command-dock button[aria-expanded="true"] :is(.glyph,kbd) { color: #2c4939; }
+#loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); padding: 16px 24px; z-index: 2; }
+#picked { bottom: calc(var(--edge) + 61px); left: var(--edge); max-width: min(300px, 32vw); padding: 11px 16px; }
+#picked strong { display: block; font-size: 14px; margin-bottom: 3px; }
+#picked span { font-size: 12px; color: #e6e7ce; }
+#show-hud { position: fixed; z-index: 4; right: var(--edge); top: var(--edge); display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 11px; }
+#show-hud .glyph { width: 16px; height: 16px; }
+kbd { font-family: inherit; }
+.world-zone-label {
+  position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none;
+  color: #fff7d9; background: #273e31df; border: 1px solid #d0bb88ba;
+  border-radius: 4px; padding: 4px 7px; box-shadow: 0 2px 3px #242f2540;
+  font-size: 9px; line-height: 1; letter-spacing: .085em; font-weight: 700; text-transform: uppercase;
+}
+@media (max-width: 1040px) {
+  .command-dock button { min-width: 58px; }
+  .camera-hud { gap: 4px; }
+  .news-hud { max-width: 250px; }
+}
+@media (max-width: 790px) {
+  .camera-hud, .map-hud { bottom: calc(var(--edge) + 65px); }
+  .news-hud { display: none; }
+  #picked { bottom: calc(var(--edge) + 120px); }
+}
+@media (max-height: 560px) {
+  .news-hud { display: none; }
+  .house-name h1 { font-size: 26px; }
+  .command-dock button { padding: 3px 7px; }
+}
+@media (max-width: 620px) {
+  .clock-hud { top: auto; bottom: calc(var(--edge) + 117px); }
+  .display-hud { top: var(--edge); }
+  .house-name h1 { font-size: 25px; }
+  .command-dock button { min-width: 48px; padding-inline: 5px; }
+}

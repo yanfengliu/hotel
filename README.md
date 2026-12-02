@@ -1,6 +1,6 @@
 # Juniper House
 
-Juniper House is a playable, eight-room hotel simulated in Three.js. It opens at 08:10 on a breakfast shift with guests in residence, a room turnover underway, and a supplier pulling in. The dashboard, journal and 3D cutaway all follow the same people, orders and accounts.
+Juniper House is a playable, eight-room hotel simulated in Three.js. It opens at 08:10 on a breakfast shift with guests in residence, a room turnover underway, and a supplier pulling in. The hotel, its shift journal and the guest replays fill the game window and follow the same people, orders and accounts.
 
 ## Run locally
 
@@ -8,8 +8,9 @@ Use Node 24 and a desktop browser with WebGL 2. From the hotel checkout run `npm
 
 ## Operate the hotel
 
-- Drag the floor to orbit, scroll to zoom, or switch to the lobby, dining room, guest wing or service area. Click a person for their current task. Click a room on the floor or in the register to inspect its guest, status and folio.
-- Use Space or the header button to pause, choose a speed from 1× to 480×, advance fifteen minutes or jump to the next occurrence of a shift. A paused shift can still be advanced and inspected. The simulation pauses while the tab is hidden.
+- The hotel opens edge to edge. Press **F** or use the corner fullscreen control to fill the monitor. Press **H** to hide or restore the HUD. Use the bottom commands or **1–5** for Operations, Rooms, Finance, Journal and Studies. **Esc** closes the active panel.
+- Drag the floor to orbit, focus it and use the arrow keys to pan, scroll to zoom, or switch to the lobby, dining room, guest wing or service area. Click a person for their current task. Click a room on the floor or in the register to inspect its guest, status and folio.
+- Use Space or the clock’s pause button to pause, choose a speed from 1× to 480×, advance fifteen minutes or jump to the next occurrence of a shift. A paused shift can still be advanced and inspected. The simulation pauses while the tab is hidden.
 - Use **Operations** to dispatch a room-service ticket or order a pantry delivery. The kitchen reserves portions, the chef prepares tickets, and a server carries each meal to its guest. The bar prepares drinks. Residents charge purchases to their room. Walk-in diners pay at the end of their visit.
 - Follow the shuttle, guest queue, room assignment, overnight stay, checkout and return journey. Vacated rooms need linen, cleaning and inspection before the front desk can sell them again. The porter receives stock at the loading dock. Laundry returns folded sets to the linen supply.
 - Use **Finance** to change the nightly quote for new bookings. Existing guests retain their quoted rate. The midnight audit posts occupied room nights, payroll and overhead. Ingredient use affects operating profit, a supplier delivery spends cash, and folio settlement moves receivables into cash. Opening folios come from the preceding night.

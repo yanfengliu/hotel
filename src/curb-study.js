@@ -41,12 +41,24 @@ function openStudy() {
   }
   const label=(x,z,text)=>draw('text',{x,y:z,class:'map-label'},text);
   const path=(d,stroke,width,attrs={})=>draw('path',{d,fill:'none',stroke,'stroke-width':width,...attrs});
-  rect(-10,6.5,20,1.08,'#e7e4cf');rect(-10,7.6,20,4.05,'#e2d2ad');rect(-10,11.65,20,5,'#7b8b89');
-  for(let x=-10;x<10;x+=2)path('M'+x+' 8.02v3.53','#c6b899',.022);
-  path('M-10 11.58H-2.35M2.35 11.58H10','#f8e6bd',.12);
-  path('M-10 15.02H10','#e6cf87',.07,{'stroke-dasharray':'.85 1.15'});
-  path('M-10 7.55H-.93M.93 7.55H10','#586958',.12);
-  label(-1.50,7.2,'HOTEL ENTRANCE');
+  // The map is wider in a panoramic viewport. Carry the street through the
+  // frame and retain the entry canopy, curb breaks and planting of the hotel.
+  rect(-180,7.55,360,4.1,'#e2d2ad');
+  rect(-180,11.65,360,5.25,'#798786');
+  rect(-180,16.90,360,1.36,'#d4c3a4');
+  for(let x=-20;x<=24;x+=2)path('M'+x+' 8.02v3.53','#c6b899',.022);
+  path('M-18.05 11.58H-2.35M2.35 11.58H18.05','#f8e6bd',.12);
+  path('M-180 15.02H180','#e6cf87',.07,{'stroke-dasharray':'.85 1.15'});
+  path('M-16 7.55H-.93M.93 7.55H16','#586958',.12);
+  for(const x of [-19,19])for(let i=0;i<7;i++)rect(x-.64,11.77+i*.73,1.28,.32,'#ddd5bf');
+  for(const [x,z,w] of [[-9.75,8.21,8.2],[10.5,8.23,8.9]]){
+    rect(x-w/2,z-.46,w,.92,'#ac9674',{rx:.12});
+    rect(x-w/2+.07,z-.39,w-.14,.78,'#7e906c',{rx:.15,stroke:'#637957','stroke-width':.035});
+  }
+  rect(-1.87,7.31,3.75,1.75,'#476656',{rx:.06,stroke:'#334e40','stroke-width':.055});
+  for(let i=-3;i<=3;i++)rect(i*.5-.085,7.35,.17,1.63,'#78927b');
+  path('M-1.87 9H1.87','#b69a63',.10);
+  label(-1.51,7.03,'HOTEL ENTRANCE');
   for(const place of curbPlaces) {
     const p=stations[place];
     draw('circle',{cx:p.x,cy:p.z,r:.27,fill:'#e9ddbb',stroke:'#af9f78','stroke-width':.038});
@@ -90,7 +102,9 @@ function openStudy() {
     const [a,b]=frame.people;
     byId('curb-gap').textContent=a.state==='waitShuttle' && b.state==='waitShuttle'?Math.hypot(a.x-b.x,a.z-b.z).toFixed(2)+' m':'—';
     const seconds=Math.round((frame.minute%1440)*60);
-    byId('curb-clock').textContent=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+    const time=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+    byId('curb-clock').textContent=time;
+    scrub.setAttribute('aria-valuetext',time);
     scrub.value=String(position);
     play.textContent=running?'Pause':position===1?'Replay':'Play';
     play.setAttribute('aria-pressed',String(running));

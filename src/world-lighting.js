@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { rooms } from './layout.js';
 
-export function createHotelLighting(scene,renderer,backdrop) {
+export function createHotelLighting(scene,renderer) {
   const sky=new T.HemisphereLight('#e8f1ff','#a19c83',1.38);
   const sunlight=new T.DirectionalLight('#fff0ce',2.5);
   sunlight.position.set(-24,44,23);
@@ -47,7 +47,7 @@ export function createHotelLighting(scene,renderer,backdrop) {
   for(const r of rooms)bulb(r.x-1.68,.77,-10.58,.74);
   const daylightColor = new T.Color('#e8f1ff'), nightSky = new T.Color('#7398c3');
   const warmGround = new T.Color('#a19c83'), nightGround = new T.Color('#5d6379');
-  const dayBackdrop = new T.Color('#e2ded2'), nightBackdrop = new T.Color('#8999b2');
+  const dayHorizon = new T.Color('#92a376'), nightHorizon = new T.Color('#273846');
   const daySun = new T.Color('#fff0ce'), nightSun = new T.Color('#90b6ef');
   let previous=null;
   function setTime(minute) {
@@ -63,7 +63,7 @@ export function createHotelLighting(scene,renderer,backdrop) {
     sky.intensity=.45+day*.68+midday*.32;
     sky.color.copy(nightSky).lerp(daylightColor,day);
     sky.groundColor.copy(nightGround).lerp(warmGround,day);
-    backdrop.material.color.copy(nightBackdrop).lerp(dayBackdrop,day);
+    scene.background.copy(nightHorizon).lerp(dayHorizon,day);
     renderer.toneMappingExposure=.99+.055*midday;
     const lamps=1-T.MathUtils.smoothstep(height,.015,.29);
     for(const {lamp,power} of fixtures){lamp.intensity=power*lamps;lamp.visible=lamps>.01;}

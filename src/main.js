@@ -1,4 +1,5 @@
-import './style.css';
+import './game.css';
+import { bindFullscreen } from './display-mode.js';
 import { createSimulation } from './sim.js';
 import { createWorld } from './world.js';
 
@@ -44,7 +45,7 @@ if(visit){
     sim.advance(visit.minute-t);decisions=visit.decisions;
   } catch { visit=null;sim=createSimulation(); }
 }
-let data = sim.snapshot(), world, picked = null, panel = 'operations', paused = false, labels = true;
+let data = sim.snapshot(), world, picked = null, panel = null, paused = false, labels = true, hudVisible = true;
 let speed = Number(byId('speed').value);
 const cashAmount = n => Math.abs(n-Math.round(n))<0.004 ? money(n) : n.toLocaleString('en-US',{style:'currency',currency:'USD'});
 function roomButton(room, compact) {
@@ -70,11 +71,19 @@ function render() {
   const {metrics:m,finance:f,service,stock} = data;
   set('day',day(data.minute));set('clock',time(data.minute));
   set('occupancy',Number(m.occupancy.toFixed(1))+'%');set('occupied-count',m.occupied+' of 8 rooms occupied');
-  set('ready',m.available);set('turnover',m.dirty+' dirty · '+m.cleaning+' being cleaned');
+  set('ready',m.available);set('ready-label',m.available===1?'room ready':'rooms ready');set('turnover',m.dirty+' dirty · '+m.cleaning+' being cleaned');
   set('covers',m.meals-m.drinks);set('drinks',m.drinks+' drinks served separately');set('cash',cashAmount(f.cash));set('orders-count',service.orders.length);
   set('free-tables',service.freeTables+' / '+service.tables);
   const now = data.minute%1440;
   const open=service.windows.filter(w=>now>=w.start && now<w.end);
+  const period=open.map(w=>w.name).join(' + ');
+  set('current-service',period ? period+(open.length===1 && period!=='Bar'?' service':'') : 'Between services');
+  const bulletin=data.events[0];
+  if(bulletin) {
+    set('news-time',time(bulletin.minute));
+    set('news-text',bulletin.text);
+    byId('bulletin').title=bulletin.text+' · Open shift journal';
+  }
   const next=service.windows.filter(w=>w.start>now).sort((a,b)=>a.start-b.start)[0] || service.windows[0];
   replace('service-period',open.map(w=>w.name).join()+next.name,()=>{
     const name=open.map(w=>w.name).join(' + ') || 'Between services';
@@ -109,15 +118,36 @@ function render() {
 }
 function advance(minutes){sim.advance(minutes);data=sim.snapshot();render();world?.update(data,0);}
 function changeView(value){byId('view').value=value;world?.setView(value);world?.update(data,0);}
-function pick(hit){picked=hit;world?.setSelection(hit);selection();}
+function pick(hit){picked=hit;world?.setSelection(hudVisible ? hit : null);selection();}
+const commands = [...document.querySelectorAll('.command-dock [data-panel]')];
 function showPanel(name) {
-  panel=name;
-  for (const tab of document.querySelectorAll('[data-panel]')) {
-    const active=tab.dataset.panel===name;
-    tab.setAttribute('aria-pressed',String(active));
+  const previous=panel;
+  const focusWasInDrawer=byId('drawer').contains(document.activeElement);
+  panel=commands.some(tab=>tab.dataset.panel===name) ? name : null;
+  for (const tab of commands) {
+    const active=tab.dataset.panel===panel;
+    tab.setAttribute('aria-expanded',String(active));
     byId(tab.dataset.panel+'-panel').hidden=!active;
   }
-  set('feedback',''); render();
+  byId('drawer').hidden=!panel;
+  byId('drawer').scrollTop=0;
+  if(panel && previous!==panel) {
+    const heading=byId(panel+'-panel').querySelector('h2');
+    heading.tabIndex=-1;
+    heading.focus({preventScroll:true});
+  } else if(!panel && previous && focusWasInDrawer) {
+    commands.find(tab=>tab.dataset.panel===previous)?.focus({preventScroll:true});
+  }
+  set('feedback','');
+  render();
+}
+function toggleHud() {
+  hudVisible=!hudVisible;
+  byId('game-hud').hidden=!hudVisible;
+  byId('show-hud').hidden=hudVisible;
+  world?.setLabels(hudVisible && labels);
+  world?.setSelection(hudVisible ? picked : null);
+  (hudVisible?byId('hide-hud'):byId('show-hud')).focus({preventScroll:true});
 }
 function togglePause() {
   paused=!paused;set('live',paused?'Paused':'Running');byId('live').classList.toggle('paused',paused);
@@ -131,14 +161,36 @@ function action(name,value) {
 }
 byId('pause').onclick=togglePause;
 byId('speed').onchange=e=>{speed=Number(e.target.value);};
+bindFullscreen(byId('fullscreen'));
+byId('close-panel').onclick=()=>showPanel(null);
+byId('hide-hud').onclick=toggleHud;
+byId('show-hud').onclick=toggleHud;
+byId('bulletin').onclick=()=>showPanel('journal');
 window.addEventListener('keydown',e=>{
-  if(e.code==='Space' && !e.repeat && (e.target===document.body || e.target===byId('world'))) { e.preventDefault();togglePause(); }
+  if(e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.key==='Escape') {
+    if(!hudVisible)toggleHud();
+    else if(panel)showPanel(null);
+    else if(picked)pick(null);
+    return;
+  }
+  if(e.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
+  const key=e.key.toLowerCase();
+  if(key==='f') { e.preventDefault();byId('fullscreen').click(); }
+  else if(key==='h') { e.preventDefault();toggleHud(); }
+  else if(hudVisible && /^[1-5]$/.test(key)) {
+    e.preventDefault();
+    const name=commands[Number(key)-1].dataset.panel;
+    showPanel(panel===name ? null : name);
+  } else if(e.code==='Space' && (e.target===document.body || e.target===byId('world'))) {
+    e.preventDefault();togglePause();
+  }
 });
 byId('view').onchange=e=>changeView(e.target.value);
 byId('zoom-in').onclick=()=>world?.zoom(1.22);byId('zoom-out').onclick=()=>world?.zoom(1/1.22);
 byId('reset-view').onclick=()=>changeView(byId('view').value);
-byId('labels').onclick=()=>{labels=!labels;world?.setLabels(labels);byId('labels').setAttribute('aria-pressed',String(labels));};
-document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>showPanel(b.dataset.panel));
+byId('labels').onclick=()=>{labels=!labels;world?.setLabels(hudVisible && labels);byId('labels').setAttribute('aria-pressed',String(labels));};
+commands.forEach(b=>b.onclick=()=>showPanel(panel===b.dataset.panel ? null : b.dataset.panel));
 for(const id of ['room-list','room-strip']) byId(id).onclick=e=>{
   const b=e.target.closest('[data-room]');if(!b)return;
   changeView('rooms');pick({type:'room',id:b.dataset.room});
@@ -160,7 +212,7 @@ if(visit) {
   byId('labels').setAttribute('aria-pressed',String(labels));
   showPanel(visit.panel);
 }
-for(const link of document.querySelectorAll('.scene-foot a'))link.addEventListener('click',e=>{
+for(const link of document.querySelectorAll('#studies-panel a'))link.addEventListener('click',e=>{
   if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
   try{sessionStorage.setItem(visitKey,JSON.stringify({minute:data.minute,decisions,paused,speed,view:byId('view').value,labels,panel}));}catch{}
 });
@@ -170,7 +222,7 @@ async function openHotel(){
   const loading=byId('loading');
   try {
     world=await createWorld(byId('world'),{onSelect:pick,onProgress:({loaded,total})=>{loading.textContent='Opening the hotel · '+loaded+' / '+total;}});
-    world.setView(byId('view').value);world.setLabels(labels);world.update(data,0);loading.hidden=true;window.__hotelReady=true;
+    world.setView(byId('view').value);world.setLabels(hudVisible && labels);world.update(data,0);loading.hidden=true;window.__hotelReady=true;
   } catch(error) {
     console.error(error);loading.textContent='The 3D floor could not open. Check WebGL and reload.';loading.classList.add('failed');
   }

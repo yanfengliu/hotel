@@ -40,6 +40,7 @@ try{
       };
     }
   });
+  page.setDefaultTimeout(45000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('requestfailed',r=>{if(!r.failure()?.errorText?.includes('ABORTED'))errors.push(r.url()+' '+r.failure()?.errorText);});
@@ -51,11 +52,39 @@ try{
     assert.ok(encoded.length>20_000,'Expected detailed floor rendering, got '+encoded.length+' bytes');
     await page.screenshot({path:resolve(capture,name+'.png')});
   };
+  async function fillsViewport(selector) {
+    await page.waitForFunction(selector=>{
+      const art=document.querySelector(selector), r=art?.getBoundingClientRect();
+      const realBuffer=!(art instanceof HTMLCanvasElement) || (art.width>=innerWidth-1 && art.height>=innerHeight-1 &&
+        Math.abs(art.width/Math.max(1,art.height)-innerWidth/innerHeight)<.005);
+      return r && realBuffer && Math.abs(r.x)<1 && Math.abs(r.y)<1 && Math.abs(r.width-innerWidth)<1 &&
+        Math.abs(r.height-innerHeight)<1 && document.documentElement.scrollHeight<=innerHeight+1;
+    },selector);
+  }
+  async function nativeFullscreen(selector) {
+    await page.locator(selector).click();
+    await page.waitForFunction(selector=>document.fullscreenElement===document.documentElement &&
+      document.querySelector(selector).getAttribute('aria-pressed')==='true',selector);
+    assert.equal(await page.locator(selector).getAttribute('aria-pressed'),'true');
+    await page.locator(selector).click();
+    await page.waitForFunction(selector=>!document.fullscreenElement &&
+      document.querySelector(selector).getAttribute('aria-pressed')==='false',selector);
+  }
   await page.goto(base);await page.waitForFunction(()=>window.__hotelReady,null,{timeout:75000});
   await page.getByRole('button',{name:'Pause simulation',exact:true}).click();
   assert.equal(await text('occupancy'),'75%');assert.equal(await text('clock'),'08:10');
   assert.equal(await page.locator('#room-strip button').count(),8);
+  assert.equal(await page.locator('#drawer').isVisible(),false);
+  await fillsViewport('#world');
   await checkImage('morning','#world');
+  await nativeFullscreen('#fullscreen');
+  await page.keyboard.press('h');assert.equal(await page.locator('#game-hud').isVisible(),false);
+  await page.locator('#show-hud').click();assert.equal(await page.locator('#game-hud').isVisible(),true);
+  await page.setViewportSize({width:1024,height:768});await fillsViewport('#world');
+  await page.keyboard.press('1');assert.ok(await page.locator('#operations-panel').isVisible());
+  await page.keyboard.press('Escape');assert.equal(await page.locator('#drawer').isVisible(),false);
+  await page.getByRole('button',{name:'Operations',exact:true}).click();
+  await fillsViewport('#world');
   await page.locator('#room-service').click();assert.match(await text('feedback'),/Room \d+ ordered/);
   await page.locator('#order-stock').click();assert.match(await text('feedback'),/already scheduled/);
   await page.locator('#jump').click();assert.equal(await text('clock'),'08:25');
@@ -70,9 +99,11 @@ try{
   await page.getByRole('button',{name:'Operations',exact:true}).click();assert.match(await text('service-period'),/Lunch/);
   await page.locator('#view').selectOption('service');await page.locator('#view').selectOption('restaurant');
   await page.locator('#jump-service').selectOption('1125');assert.match(await text('service-period'),/Dinner.*Bar/s);
+  await page.getByRole('button',{name:'Journal',exact:true}).click();
   await page.locator('#event-filter').selectOption('restaurant');await checkImage('dinner','#world');
+  await page.getByRole('button',{name:'Operations',exact:true}).click();
   await page.locator('#jump-service').selectOption('1280');assert.match(await text('service-period'),/^Bar/);
-  await page.locator('#jump-service').selectOption('15');assert.equal(await text('day'),'Day 02');
+  await page.locator('#jump-service').selectOption('15');assert.equal((await text('day')).toUpperCase(),'DAY 02');
   await page.getByRole('button',{name:'Finance',exact:true}).click();
   assert.match(await text('ledger'),/overhead|payroll|night/i);await checkImage('night-audit','#world');
   const viewport=await page.locator('#world').boundingBox();
@@ -80,30 +111,37 @@ try{
   await page.mouse.move(viewport.x+viewport.width*.7,viewport.y+viewport.height*.58,{steps:7});await page.mouse.up();
   await page.locator('#speed').selectOption('480');await page.getByRole('button',{name:'Resume simulation'}).click();
   await page.waitForFunction(()=>document.querySelector('#clock').textContent!=='00:15');
+  await page.getByRole('button',{name:'Studies',exact:true}).click();
   await page.getByRole('link',{name:'Lounge study'}).click();await page.waitForFunction(()=>window.__studyReady,null,{timeout:75000});
-  assert.equal(await text('study-clock'),'11:08');assert.match(await text('study-seats'),/Jules Hart/);assert.match(await text('study-seats'),/Maya Brooks/);
-  await checkImage('lounge','#study-world');await page.locator('#study-reset').click();assert.equal(await text('study-clock'),'10:40');
+  assert.equal(await text('study-clock'),'11:08');await fillsViewport('#study-world');await nativeFullscreen('#replay-fullscreen');
+  await page.locator('#replay-details-toggle').click();assert.match(await text('study-seats'),/Jules Hart/);assert.match(await text('study-seats'),/Maya Brooks/);
+  await page.keyboard.press('Escape');await checkImage('lounge','#study-world');await page.locator('#study-reset').click();assert.equal(await text('study-clock'),'10:40');
   await page.locator('#study-play').click();await page.waitForFunction(()=>document.querySelector('#study-clock').textContent!=='10:40');
-  await page.locator('#scrub').fill('683');assert.match(await text('study-seats'),/Luca Reyes/);
-  await page.getByRole('link',{name:/Return to the hotel/}).click();await page.waitForFunction(()=>window.__hotelReady);
-  assert.equal(await text('day'),'Day 02');assert.equal(await page.locator('#rate-input').inputValue(),'189');
+  await page.locator('#scrub').fill('683');await page.locator('#replay-details-toggle').click();assert.match(await text('study-seats'),/Luca Reyes/);
+  await page.getByRole('link',{name:/Return to (the )?hotel/i}).click();await page.waitForFunction(()=>window.__hotelReady);
+  assert.equal((await text('day')).toUpperCase(),'DAY 02');assert.equal(await page.locator('#rate-input').inputValue(),'189');
   await page.getByRole('link',{name:'Dining route',exact:true}).click();
   await page.waitForFunction(()=>window.__routeStudyReady);
+  await fillsViewport('#route-map');
+  await page.locator('#replay-details-toggle').click();
   assert.match(await text('route-status'),/Leaving table 2/);
+  await page.locator('#clearance-toggle').click();
   for(const id of ['desk-gap','bar-gap'])assert.ok(Number.parseFloat(await text(id))>=.30,id+' must clear the guest body radius');
   await page.locator('.clearance-studies').screenshot({path:resolve(capture,'furniture-clearance.png')});
+  await page.keyboard.press('Escape');
   await page.locator('#route-play').click();
   await page.waitForFunction(()=>document.querySelector('#route-play').getAttribute('aria-pressed')==='true');
   await page.locator('#route-scrub').fill('0.5');await page.screenshot({path:resolve(capture,'dining-route.png')});
-  await page.locator('#route-scrub').fill('1');assert.match(await text('route-status'),/Arrived at room 104/);
+  await page.locator('#route-scrub').fill('1');await page.locator('#replay-details-toggle').click();assert.match(await text('route-status'),/Arrived at room 104/);
   await page.locator('#route-restart').click();assert.match(await text('route-status'),/Leaving table 2/);
   await page.getByRole('link',{name:'Return to hotel',exact:true}).click();
   await page.waitForFunction(()=>window.__hotelReady);
   await page.getByRole('link',{name:'Shuttle queue',exact:true}).click();
   await page.waitForFunction(()=>window.__curbStudyReady);
+  await fillsViewport('#curb-map');await nativeFullscreen('#replay-fullscreen');
   await page.locator('#curb-scrub').fill('0.3');await page.screenshot({path:resolve(capture,'shuttle-queue.png')});
   await page.locator('#curb-scrub').fill('1');
-  assert.match(await text('curb-count'),/2/);
+  await page.locator('#replay-details-toggle').click();assert.match(await text('curb-count'),/2/);
   await page.locator('#curb-restart').click();await page.locator('#curb-play').click();
   await page.waitForFunction(()=>document.querySelector('#curb-play').textContent.includes('Pause'));
   await page.getByRole('link',{name:/Return to (the )?hotel/i}).click();

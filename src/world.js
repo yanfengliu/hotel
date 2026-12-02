@@ -7,7 +7,7 @@ import { makeGuestDoors } from './world-doors.js';
 import { createHotelLighting } from './world-lighting.js';
 
 const focus = {
-  overview: { x:0,z:1.4,w:47.6,l:35.3,h:3.65,angle:.41,elevation:.63 },
+  overview: { x:0,z:1.1,w:40.4,l:27.9,h:3.65,angle:.43,elevation:.68 },
   rooms: { x:0,z:-8.1,w:32.6,l:8.1,h:2.4,angle:.24,elevation:.79 },
   lobby: { x:2.8,z:3.2,w:12.4,l:11.1,h:2,angle:.43,elevation:.69 },
   restaurant: { x:-9.9,z:2.7,w:13.6,l:11.1,h:2.35,angle:.34,elevation:.72 },
@@ -18,7 +18,13 @@ for(const r of rooms) {
   focus['room'+r.id]={x:r.x,z:-7.8,w:5.8,l:9.15,h:2.2,angle:.28,elevation:.69};
 }
 const actorModels=['front-desk-receptionist','housekeeping-attendant','hotel-bellhop-porter','formal-dining-waiter','lounge-mixologist-bartender','artisan-chef','facility-maintenance-tech','summer-resort-vacationer','formal-evening-gala-guest','business-flyer','backpacker-traveller','luxury-first-class-guest','executive-shuttle-minibus','parcel-delivery-van'];
-const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+// Discrete shift jumps place guests and vehicles directly at their destination pose.
+export function renderedHeading(current, target, seconds, snap) {
+  if (snap) return target;
+  if (seconds === 0) return current;
+  const turn = Math.atan2(Math.sin(target-current), Math.cos(target-current));
+  return current + turn * Math.min(1, seconds*20 + .22);
+}
 const temp=new T.Vector3();
 function lettering(scene, text, at, width, height, background='#344c3e', ink='#ffebba') {
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;
@@ -30,14 +36,12 @@ function lettering(scene, text, at, width, height, background='#344c3e', ink='#f
 }
 
 export async function createWorld(canvas, {onSelect, onProgress} = {}) {
-  const scene=new T.Scene();scene.background=new T.Color('#e5e2d8');
+  const scene=new T.Scene();scene.background=new T.Color('#92a376');
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.7));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.01;
-  const backdrop=new T.Mesh(new T.PlaneGeometry(900,900),new T.MeshStandardMaterial({color:'#e2ded2',roughness:1}));
-  backdrop.rotation.x=-Math.PI/2;backdrop.position.y=-1.24;backdrop.receiveShadow=true;scene.add(backdrop);
-  const lighting=createHotelLighting(scene,renderer,backdrop);
+  const lighting=createHotelLighting(scene,renderer);
   const architecture=createArchitecture(scene);const props=furnishings();
   const updateDoors=makeGuestDoors(architecture);
   for(const r of rooms)lettering(architecture,r.id,[r.x+1.08,.54,-4.958],.45,.23);
@@ -47,6 +51,9 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   orbit.enableDamping=true;orbit.dampingFactor=.14;orbit.maxPolarAngle=Math.PI*.43;orbit.minPolarAngle=.18;
   orbit.minZoom=.52;orbit.maxZoom=6;orbit.panSpeed=.8;orbit.rotateSpeed=.56;orbit.zoomSpeed=.9;
   orbit.zoomToCursor=false;orbit.screenSpacePanning=false;
+  orbit.maxTargetRadius=51;orbit.listenToKeyEvents(canvas);
+  let needsRender=true;
+  orbit.addEventListener('change',()=>{needsRender=true;});
   const sceneHost=canvas.parentElement;
   if(getComputedStyle(sceneHost).position==='static')sceneHost.style.position='relative';
   const overlay=document.createElement('div');overlay.className='world-annotations';
@@ -60,7 +67,6 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   ];
   const labels=labelData.map(([name,x,y,z,zone])=>{
     const el=document.createElement('div');el.textContent=name;el.className='world-zone-label';
-    el.style.cssText='position:absolute;left:0;top:0;white-space:nowrap;padding:3px 7px;background:rgba(248,247,236,.93);border:1px solid rgba(79,88,72,.32);border-radius:3px;box-shadow:0 2px 5px #242f2520;color:#354a3a;font:600 9px/1.25 system-ui,sans-serif;letter-spacing:.065em;text-transform:uppercase;';
     overlay.append(el);return {el,p:new T.Vector3(x,y,z),zone};
   });
   const selection=new T.Mesh(new T.RingGeometry(.47,.55,40),new T.MeshBasicMaterial({color:'#e68841',side:T.DoubleSide,depthTest:false,transparent:true,opacity:.94}));
@@ -69,7 +75,7 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   let previousView=null;
   function viewSpec(id) {
     const spec=focus[id];
-    return id==='overview' && width/height>1.85 ? {...spec,angle:.27,elevation:.48} : spec;
+    return id==='overview' && width/height>2.0 ? {...spec,angle:.34,elevation:.59} : spec;
   }
   function fit(spec){
     const aspect=width/height, ca=Math.cos(spec.angle),sa=Math.sin(spec.angle),ce=Math.cos(spec.elevation),se=Math.sin(spec.elevation);
@@ -79,15 +85,15 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     const w=spec.w*Math.abs(ca)+spec.l*Math.abs(sa);
     const h=(spec.w*Math.abs(sa)+spec.l*Math.abs(ca))*se+spec.h*ce;
     span=Math.max(w/aspect,h)*.535;
-    camera.zoom=1;camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();
+    needsRender=true;camera.zoom=1;camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;camera.updateProjectionMatrix();
   }
   function resize(){
     const rect=canvas.getBoundingClientRect();
     const w=Math.max(1,Math.round(rect.width)),h=Math.max(1,Math.round(rect.height));
     if(w===width && h===height)return;
-    const hadSize=width>1;const zoom=camera.zoom;const wasWide=width/height>1.85;
-    width=w;height=h;renderer.setSize(w,h,false);
-    if(!hadSize||previousView!==view||wasWide!==(w/h>1.85)){fit(viewSpec(view));}
+    const hadSize=width>1;const zoom=camera.zoom;const wasWide=width/height>2.0;
+    needsRender=true;width=w;height=h;renderer.setSize(w,h,false);
+    if(!hadSize||previousView!==view||wasWide!==(w/h>2.0)){fit(viewSpec(view));}
     else{
       const aspect=w/h;
       const spec=viewSpec(view),sa=Math.abs(Math.sin(spec.angle)),ca=Math.abs(Math.cos(spec.angle));
@@ -114,11 +120,11 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   function ensure(id){
     if(loadedIds.has(id))return true;
     if(!pending.has(id)&&!failures.has(id)){
-      pending.set(id,loadModels([id]).then(()=>{loadedIds.add(id);pending.delete(id);}).catch(e=>{pending.delete(id);failures.set(id,e);console.error(e);}));
+      pending.set(id,loadModels([id]).then(()=>{loadedIds.add(id);pending.delete(id);needsRender=true;}).catch(e=>{pending.delete(id);failures.set(id,e);console.error(e);}));
     }
     return false;
   }
-  function drawAgents(items,meshes,vehicle,dt){
+  function drawAgents(items,meshes,vehicle,dt,snap){
     const seen=new Set();
     for(const a of items){
       if(!a.model||!ensure(a.model))continue;
@@ -132,7 +138,7 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
       }
       obj.position.set(a.x,vehicle?-.105:(a.y||0)+.04,a.z);
       const desired=a.pose==='sleep'?0:(a.facing||0);
-      obj.rotation.y+=angleDelta(obj.rotation.y,desired)*Math.min(1,dt*20+.22);
+      obj.rotation.y=renderedHeading(obj.rotation.y,desired,dt,snap);
       if(!vehicle){
         const moved=Math.hypot(a.x-obj.userData.lastX,a.z-obj.userData.lastZ);
         obj.userData.phase+=Math.min(4,moved)*.74;
@@ -164,15 +170,23 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     }
     for(const [id,m] of meshes)if(!seen.has(id)){releaseModel(m);meshes.delete(id);}
   }
-  function setSelection(hit){chosen=hit;selection.visible=false;}
+  function setSelection(hit){chosen=hit;selection.visible=false;needsRender=true;}
   function update(snapshot,dtSeconds=1/60){
     if(closed)return;
-    resize();const firstFrame=!lastSnapshot;lastSnapshot=snapshot;const dt=Number.isFinite(dtSeconds)?Math.max(0,Math.min(dtSeconds,.2)):0;
+    resize();
+    orbit.update();
+    // While paused the same immutable snapshot is submitted on every frame.
+    // Orbit damping, late assets, resizes and view controls explicitly invalidate it.
+    if(!needsRender && snapshot===lastSnapshot && dtSeconds===0)return;
+    needsRender=false;
+    const snapMotion=!lastSnapshot || (dtSeconds===0 && snapshot!==lastSnapshot);
+    lastSnapshot=snapshot;
+    const dt=Number.isFinite(dtSeconds)?Math.max(0,Math.min(dtSeconds,.2)):0;
     if(snapshot){
       if(lastMinute!==snapshot.minute)clock+=dt;
       lastMinute=snapshot.minute;
-      drawAgents(snapshot.agents||[],people,false,dt);drawAgents(snapshot.vehicles||[],cars,true,dt);
-      updateDoors(snapshot.agents||[],dt,firstFrame);
+      drawAgents(snapshot.agents||[],people,false,dt,snapMotion);drawAgents(snapshot.vehicles||[],cars,true,dt,snapMotion);
+      updateDoors(snapshot.agents||[],dt,snapMotion);
       lighting.setTime(snapshot.minute);
       if(chosen?.type==='agent'&&people.has(chosen.id)){
         const p=people.get(chosen.id).position;selection.position.set(p.x,.09,p.z);selection.scale.setScalar(1);selection.visible=true;
@@ -180,7 +194,6 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
         const r=rooms.find(r=>r.id===chosen.id);if(r){selection.position.set(r.x-.72,.11,-6.1);selection.scale.setScalar(1.15);selection.visible=true;}
       }else selection.visible=false;
     }
-    orbit.update();
     for(const {el,p,zone}of labels){
       const allowed=showLabels&&(view==='overview'||zone===view);
       if(!allowed){el.style.display='none';continue;}
@@ -211,15 +224,15 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointerup',up);
   const observer=new ResizeObserver(()=>{if(!closed)update(lastSnapshot,0);});observer.observe(canvas);
   return {update,setView,setSelection,resize,
-    zoom(factor){if(Number.isFinite(factor)&&factor>0){camera.zoom=T.MathUtils.clamp(camera.zoom*factor,.52,6);camera.updateProjectionMatrix();}},
-    setLabels(on){showLabels=!!on;overlay.style.visibility=on?'visible':'hidden';},
+    zoom(factor){if(Number.isFinite(factor)&&factor>0){needsRender=true;camera.zoom=T.MathUtils.clamp(camera.zoom*factor,.52,6);camera.updateProjectionMatrix();}},
+    setLabels(on){needsRender=true;showLabels=!!on;overlay.style.visibility=on?'visible':'hidden';},
     get view(){return view;},
     dispose(){
       for(const actor of people.values())releaseModel(actor);
       closed=true;observer.disconnect();orbit.dispose();overlay.remove();
       canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointerup',up);
       architecture.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}});
-      backdrop.geometry.dispose();backdrop.material.dispose();selection.geometry.dispose();selection.material.dispose();
+      selection.geometry.dispose();selection.material.dispose();
       lighting.dispose();renderer.dispose();scene.clear();
     }
   };

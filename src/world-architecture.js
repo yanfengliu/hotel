@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { rooms, tables } from './layout.js';
+import { createLandscape } from './world-landscape.js';
 
 const P = { stone:'#dfceb0', ivory:'#f1e3cb', cap:'#f8e9ce', wood:'#995b3b', oak:'#b78255', dark:'#453b32', pine:'#2d554b', brass:'#a7834e', glass:'#bad4c8' };
 function tiledTexture(kind) {
@@ -54,15 +55,23 @@ export function createArchitecture(scene) {
     box(x,bottom+h,z+.03,w+.14,.095,.15,P.pine);
     box(x,bottom+h*.55,z+.05,w,.045,.065,P.pine);
   }
-  // Floating site section, cut pavement edge, service alley, passenger street.
-  box(0,-.78,1.4,47,.88,34.7,'#ad906c');box(0,-.355,1.4,46.95,.12,34.65,'#897457');
-  box(0,-.24,1.4,46.9,.18,34.6,'#9aae7d');
-  box(0,-.152,14.24,47,.052,5.3,'#697879');box(-20,-.151,.05,3.65,.051,23.8,'#738080');
-  box(-21.4,-.15,-13.1,4,.052,3.5,'#738080');
-  box(0,-.12,17.58,47,.14,1.36,'#d7c6a6');
+  createLandscape(architecture);
+  // The town road and sidewalks continue past the porte-cochère. Leave the
+  // west sidewalk open where the service lane joins the street.
+  box(0,-.152,14.24,360,.052,5.3,'#626e70');
+  box(-20,-.151,.05,3.65,.051,23.8,'#738080');
+  box(-100.0,-.15,-13.1,163.8,.052,3.5,'#738080');
+  box(0,-.12,17.58,360,.14,1.36,'#d4c3a4');
   box(2.49,-.068,9.83,41.98,.19,3.62,'#dfcfb2');
-  for(let i=-11;i<=11;i++){box(i*2,-.12,15.02,.86,.024,.092,'#e6cc7b');box(i*2,-.03,17.58,.012,.014,1.36,'#bbae91');}
-  for(let i=-9;i<=11;i++){box(i*2,-.014,9.86,.012,.018,3.57,'#c6b99e');}
+  box(-101.0,-.068,10.67,158.35,.19,1.94,'#d7c9ab');
+  box(101.75,-.068,10.67,156.54,.19,1.94,'#d7c9ab');
+  for(let i=-76;i<=76;i++){
+    const x=i*2;
+    box(x,-.111,15.02,.88,.018,.078,'#ddc480');
+    box(x,-.044,17.58,.018,.014,1.32,'#bcad94');
+    if(x>=-18&&x<=22)box(x,.032,9.86,.016,.009,3.53,'#cec1a8');
+    if(x < -22 || x > 23.5)box(x,.032,10.67,.016,.009,1.89,'#c4b69c');
+  }
   for(const x of [-19,19])for(let i=0;i<7;i++)box(x,-.125,11.93+i*.73,1.28,.025,.32,'#ddd5bf');
   // Two off-street guest spaces share a reversing apron and a dropped curb.
   box(20.57,-.043,2.17,5.42,.11,9.92,'#84908b');
@@ -70,7 +79,7 @@ export function createArchitecture(scene) {
   for(const x of [17.99,20.58,23.17])box(x,.02,-.16,.055,.015,4.78,'#e6ddc7');
   for(const x of [19.26,21.87])box(x,.09,-2.27,1.43,.16,.16,'#dbc9aa');
   for(let i=0;i<6;i++)box(19.7+i*.55,.034,10.72,.32,.018,.73,'#e7dfc8');
-  // Curbs and planted beds guide traffic and frame the diorama.
+  // Curbs and planted beds guide traffic around the drop-off.
   for(const x of [-10.2,10.2])box(x,.018,11.58,15.7,.16,.14,'#e8d5ab');
   box(0,-.06,-13.62,34,.21,2.35,'#c7c1a2');box(0,-.1,-15.03,39,.12,.68,'#929e72');
   box(0,-.145,-2.2,32.75,.22,20.4,'#9d907c');box(0,-.09,-2.2,32.48,.18,20.12,'#cfb583');

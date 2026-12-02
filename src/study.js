@@ -1,4 +1,3 @@
-import './style.css';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadModels, makeModel, poseModel } from './assets.js';
@@ -33,7 +32,11 @@ async function open(){
   orbit.maxPolarAngle=Math.PI*.47;orbit.minPolarAngle=.2;orbit.minZoom=.7;orbit.maxZoom=1.8;orbit.update();
   const actors=new Map(),n=frames.length;
   let position=668,playing=false,stamp='',last=performance.now();
-  function play(v){playing=v;id('study-play').textContent=v?'Pause replay':'Play replay';}
+  function play(v){
+    playing=v;
+    id('study-play').textContent=v?'Pause replay':'Play replay';
+    id('study-play').setAttribute('aria-pressed',String(v));
+  }
   id('study-play').onclick=()=>{if(position>=END)position=START;play(!playing);};
   id('study-reset').onclick=()=>{position=START;play(false);draw();};
   id('scrub').oninput=e=>{position=Number(e.target.value);play(false);draw();};
@@ -49,6 +52,7 @@ async function open(){
     }
     for(const [key,obj] of actors)if(!seen.has(key))obj.visible=false;
     id('study-clock').textContent=clock(position);id('scrub').value=position;
+    id('scrub').setAttribute('aria-valuetext',clock(position));
     const newStamp=JSON.stringify(frame.register)+frame.historyEnd;
     if(stamp!==newStamp){
       stamp=newStamp;

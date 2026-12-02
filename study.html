@@ -1,8 +1,52 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lounge seating study · Juniper House</title></head>
-<body class="study-page"><header class="masthead"><div class="brand"><span class="brand-emblem" aria-hidden="true"><i></i></span>Juniper House</div><div class="mast-divider"></div><span class="app-name">Behavior study</span><a class="study-back" href="./">Return to the hotel ↗</a></header>
-<main><div class="page-title"><div><div class="eyebrow">Guest behavior · Morning shift</div><h1>The reading lounge</h1></div><span class="property-detail">Day 01 <b>·</b> 10:40–11:40</span></div>
-<p class="study-intro">Two lounge seats serve the guest wing. Replay the morning to see who claims a seat, walks to it and frees it for the next reader.</p>
-<div class="study-grid"><section class="scene-card"><div class="card-head"><div><span class="kicker"><i></i> Lounge replay</span><h2>Seating and circulation</h2></div><strong id="study-clock">11:08</strong></div><div class="canvas-wrap" id="study-wrap"><canvas id="study-world" aria-label="Three-dimensional lounge seating replay. Drag to orbit."></canvas><div class="loading" id="study-loading" role="status">Preparing the morning replay…</div><span class="seat-label" id="marker-a">A</span><span class="seat-label" id="marker-b">B</span></div>
-<div class="timeline"><button id="study-play">Play replay</button><button id="study-reset">Restart</button><input id="scrub" type="range" min="640" max="700" value="668" step="0.1" aria-label="Replay time"><span>11:40</span></div></section>
-<aside class="console study-console"><div class="side-heading"><div class="eyebrow">Reservations</div><h2>Seat register</h2></div><div id="study-seats"></div><div class="side-section"><h3>Latest handoffs</h3><ol id="handoffs"></ol></div><p id="exclusive" class="exclusive"></p></aside></div></main><script type="module" src="./src/study.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#162e27">
+  <title>The reading lounge · Juniper House</title>
+  <link rel="stylesheet" href="./src/study.css">
+</head>
+<body class="replay-page">
+  <main class="replay">
+    <section class="replay-stage" aria-label="Lounge seating replay">
+      <div id="study-wrap" class="replay-surface">
+        <canvas id="study-world" aria-label="Three-dimensional lounge seating replay. Drag to orbit and scroll to zoom."></canvas>
+        <div class="study-loading" id="study-loading" role="status">Preparing the morning replay…</div>
+        <span class="seat-label" id="marker-a" aria-hidden="true">A</span><span class="seat-label" id="marker-b" aria-hidden="true">B</span>
+      </div>
+    </section>
+    <header class="replay-header">
+      <div class="replay-title-plate">
+        <div class="replay-brand"><img src="./src/replay-crest.svg" width="28" height="32" alt=""><span>Juniper House</span></div>
+      <div class="replay-heading"><span class="replay-kicker">Guest behavior · Lounge replay</span><h1>The reading lounge</h1></div>
+      </div>
+      <div class="replay-actions">
+        <a class="study-back" href="./"><span aria-hidden="true">←</span> Return to hotel</a>
+        <button id="replay-details-toggle" type="button" aria-expanded="false" aria-controls="replay-details">Seat register</button>
+        <button class="icon-button" id="replay-fullscreen" type="button" title="Enter fullscreen" aria-label="Enter fullscreen" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+        </button>
+      </div>
+    </header>
+    <aside id="replay-details" class="replay-panel" aria-labelledby="details-title" hidden>
+      <div class="panel-heading"><h2 id="details-title">Seat register</h2><button class="panel-close icon-button" type="button" aria-label="Close seat register">×</button></div>
+      <p class="study-intro">Two lounge seats serve the guest wing. Follow the morning’s readers as they claim and release each seat.</p>
+      <div id="study-seats"></div>
+      <h3>Latest handoffs</h3>
+      <ol id="handoffs"></ol>
+      <p id="exclusive" class="study-note"></p>
+      <p class="panel-foot">Day 01 · 10:40–11:40<br>Drag to orbit · Scroll to zoom</p>
+    </aside>
+    <section class="replay-transport" aria-label="Replay controls">
+      <time id="study-clock" class="replay-clock">11:08</time>
+      <button type="button" id="study-play" class="replay-play" aria-pressed="false">Play replay</button>
+      <button type="button" id="study-reset">Restart</button>
+      <input type="range" id="scrub" min="640" max="700" value="668" step="0.1" aria-label="Replay time">
+      <span class="replay-timing">11:40</span>
+    </section>
+  </main>
+  <script type="module" src="./src/replay-shell.js"></script>
+  <script type="module" src="./src/study.js"></script>
+</body>
+</html>

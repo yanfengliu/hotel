@@ -3,71 +3,108 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#173c32">
-  <title>Juniper House · Hotel operations</title>
+  <meta name="theme-color" content="#182e27">
+  <title>Juniper House · Hotel simulation</title>
 </head>
-<body>
-  <header class="masthead">
-    <div class="brand"><span class="brand-emblem" aria-hidden="true"><i></i></span><span>Juniper House</span></div>
-    <div class="mast-divider"></div><span class="app-name">Hotel operations</span>
-    <div class="time-controls">
-      <span class="live-indicator" id="live">Running</span>
-      <strong id="day">Day 01</strong><time id="clock">08:10</time>
-      <button id="pause" class="transport" title="Pause simulation (Space)" aria-label="Pause simulation">Ⅱ</button>
-      <select id="speed" aria-label="Simulation speed" title="Simulation speed"><option value="1">1×</option><option value="5" selected>5×</option><option value="30">30×</option><option value="120">120×</option><option value="480">480×</option></select>
+<body class="hotel-game">
+  <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-crest" viewBox="0 0 24 24"><path d="M12 2.5 5.5 5v6.1c0 4 2.2 7.6 6.5 10.5 4.3-2.9 6.5-6.5 6.5-10.5V5z"/><path d="m12 6-3.4 5h2l-2.9 3.8h8.6L13.4 11h2L12 6zm0 8.9v2.6"/></symbol>
+      <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 18v-8m18 8v-6H3m2 0V7h14v5M7 10V9h4v1m2 0V9h4v1"/></symbol>
+      <symbol id="i-cash" viewBox="0 0 24 24"><path d="M3 7h18v11H3z"/><circle cx="12" cy="12.5" r="2.7"/><path d="M5.5 10h1m11 5h1"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M3 17h18M5 15a7 7 0 0 1 14 0zm6-9h2m-1 0v2M2.5 19h19"/></symbol>
+      <symbol id="i-rooms" viewBox="0 0 24 24"><path d="M6 20V4h12v16M4 20h16M9 7h6M14 13h1"/></symbol>
+      <symbol id="i-finance" viewBox="0 0 24 24"><path d="M3 20h18M5 17v-4h3v4m3 0V9h3v8m3 0V5h3v12M4 10l5-4 4 1 5-4"/></symbol>
+      <symbol id="i-journal" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 4v16m3-12h5m-5 4h5m-5 4h3"/></symbol>
+      <symbol id="i-studies" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M7 11l2-1 2 2 3-4"/></symbol>
+      <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.9 7.9-2.4 5.6-5.4 2.6 2.4-5.6z"/></symbol>
+      <symbol id="i-labels" viewBox="0 0 24 24"><path d="M3 5h11l7 7-9 9-9-9z"/><circle cx="8" cy="10" r="1.4"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8m-15-2v11h12V9m-8 11v-7h4v7"/></symbol>
+      <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+      <symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6v6l4 2"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></symbol>
+      <symbol id="i-entry" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    </defs>
+  </svg>
+  <main id="playfield" aria-label="Juniper House hotel simulation">
+    <div id="canvas-wrap">
+      <canvas id="world" aria-label="Interactive hotel. Drag to orbit, scroll to zoom, use the arrow keys to pan, and click a person or room to inspect." tabindex="0"></canvas>
+      <div id="loading" role="status">Opening Juniper House…</div>
     </div>
-  </header>
-  <main>
-    <div class="page-title"><div><div class="eyebrow">Property dashboard</div><h1>House overview</h1></div>
-      <div class="property-detail"><span class="status-dot"></span> Independent hotel <b>·</b> 8 guest rooms</div>
-    </div>
-    <section class="stats" aria-label="Hotel performance">
-      <article><span class="metric-label">Occupancy</span><strong id="occupancy">—</strong><small id="occupied-count"></small></article>
-      <article><span class="metric-label">Rooms ready</span><strong id="ready">—</strong><small id="turnover"></small></article>
-      <article><span class="metric-label">Meals served</span><strong id="covers">—</strong><small id="drinks">Across all services</small></article>
-      <article><span class="metric-label">Cash on hand</span><strong id="cash">—</strong><small>Settled receipts and payments</small></article>
-    </section>
-    <div class="workspace">
-      <section class="scene-card" id="scene-card" aria-label="Interactive 3D hotel">
-        <div class="card-head"><div><span class="kicker"><i></i> Live floor</span><h2 id="scene-heading">Property view</h2></div>
-          <label class="view-select"><span aria-hidden="true">⌖</span><select id="view" aria-label="Camera view"><option value="overview">Whole property</option><option value="lobby">Lobby</option><option value="rooms">Guest rooms</option><option value="restaurant">Restaurant &amp; bar</option><option value="service">Back of house</option></select></label>
+    <div id="game-hud">
+      <header class="property-hud hud-plate">
+        <div class="house-name"><span class="house-crest"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-crest"/></svg></span><div><h1>Juniper House</h1><span id="current-service">Breakfast service</span></div></div>
+        <div class="resources">
+          <span title="Room occupancy" aria-label="Room occupancy"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-bed"/></svg><strong id="occupancy">—</strong></span>
+          <span title="Cash on hand" aria-label="Cash on hand"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-cash"/></svg><strong id="cash">—</strong></span>
         </div>
-        <div class="canvas-wrap" id="canvas-wrap"><canvas id="world" aria-label="Hotel cutaway. Drag to orbit and scroll to zoom." tabindex="0"></canvas>
-          <div class="loading" id="loading" role="status">Opening the hotel…</div>
-          <div id="picked" class="picked" hidden></div>
-          <div class="map-tools"><button id="labels" aria-label="Toggle map labels" aria-pressed="true" title="Map labels">Aa</button><span></span><button id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button id="reset-view" title="Reset camera" aria-label="Reset camera">⌂</button></div>
-        </div>
-        <div class="scene-foot"><span>Click a guest, staff member or room</span><span>Drag to orbit <b>·</b> Scroll to zoom</span><span><a href="./study.html">Lounge study</a><b>·</b><a href="./routes.html">Dining route</a><b>·</b><a href="./curb.html">Shuttle queue</a></span></div>
-      </section>
-      <aside class="console" aria-label="Hotel management">
-        <nav class="panel-tabs" aria-label="Management panels"><button data-panel="operations" aria-pressed="true">Operations</button><button data-panel="rooms" aria-pressed="false">Rooms</button><button data-panel="finance" aria-pressed="false">Finance</button></nav>
-        <section id="operations-panel">
-          <div class="side-heading"><div class="eyebrow">Food &amp; beverage</div><h2>Service board</h2></div>
+      </header>
+      <div class="clock-hud hud-plate" aria-label="Simulation time controls">
+        <span class="shift-clock"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-time"/></svg><span><small id="day">Day 01</small><time id="clock">08:10</time></span></span>
+        <button id="pause" class="icon-button playback" type="button" title="Pause simulation (Space)" aria-label="Pause simulation">Ⅱ</button>
+        <select id="speed" aria-label="Simulation speed" title="Simulation speed"><option value="1">1×</option><option value="5" selected>5×</option><option value="30">30×</option><option value="120">120×</option><option value="480">480×</option></select>
+        <button id="jump" type="button" class="step-time" title="Advance fifteen minutes" aria-label="Advance 15 minutes">+15<span>m</span></button>
+        <label class="shift-select" title="Jump to a shift"><select id="jump-service" aria-label="Jump to a shift"><option value="">Jump to shift</option><option value="490">08:10 · Breakfast</option><option value="655">10:55 · Checkouts</option><option value="750">12:30 · Lunch</option><option value="930">15:30 · Arrivals</option><option value="1125">18:45 · Dinner</option><option value="1280">21:20 · Bar</option><option value="15">00:15 · Night audit</option></select><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-chevron"/></svg></label>
+        <span id="live" class="sr-only">Running</span>
+      </div>
+      <div class="display-hud hud-plate">
+        <button type="button" id="hide-hud" class="icon-button" aria-label="Hide controls (H)" title="Hide controls (H)" aria-keyshortcuts="H"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-eye"/></svg></button>
+        <button type="button" id="fullscreen" class="icon-button" aria-label="Enter fullscreen" title="Enter fullscreen" aria-keyshortcuts="F"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-full"/></svg></button>
+      </div>
+      <button class="news-hud" id="bulletin" title="Open the shift journal" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-journal"/></svg><time id="news-time"></time><span id="news-text"></span></button>
+      <div id="picked" hidden></div>
+      <div class="camera-hud hud-plate">
+        <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-compass"/></svg>
+        <label><span class="control-caption">Camera</span><select id="view" aria-label="Camera view"><option value="overview">Whole property</option><option value="lobby">Lobby</option><option value="rooms">Guest rooms</option><option value="restaurant">Restaurant &amp; bar</option><option value="service">Back of house</option></select></label><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-chevron"/></svg>
+      </div>
+      <nav class="command-dock hud-plate" aria-label="Hotel commands">
+        <button type="button" data-panel="operations" aria-label="Operations" aria-controls="operations-panel" aria-expanded="false" aria-keyshortcuts="1" title="Operations (1)"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-bell"/></svg><span>Operations</span><kbd>1</kbd></button>
+      <button type="button" data-panel="rooms" aria-label="Rooms" aria-controls="rooms-panel" aria-expanded="false" aria-keyshortcuts="2" title="Rooms (2)"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-rooms"/></svg><span>Rooms</span><kbd>2</kbd></button>
+      <button type="button" data-panel="finance" aria-label="Finance" aria-controls="finance-panel" aria-expanded="false" aria-keyshortcuts="3" title="Finance (3)"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-finance"/></svg><span>Finance</span><kbd>3</kbd></button>
+      <button type="button" data-panel="journal" aria-label="Journal" aria-controls="journal-panel" aria-expanded="false" aria-keyshortcuts="4" title="Journal (4)"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-journal"/></svg><span>Journal</span><kbd>4</kbd></button>
+      <button type="button" data-panel="studies" aria-label="Studies" aria-controls="studies-panel" aria-expanded="false" aria-keyshortcuts="5" title="Studies (5)"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-studies"/></svg><span>Studies</span><kbd>5</kbd></button>
+      </nav>
+      <div class="map-hud hud-plate" aria-label="Map controls">
+        <button type="button" id="labels" class="icon-button" aria-label="Toggle map labels" title="Toggle map labels" aria-pressed="true"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-labels"/></svg></button><button type="button" id="reset-view" class="icon-button" aria-label="Reset camera" title="Reset camera" ><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-reset"/></svg></button><button type="button" id="zoom-out" class="icon-button" aria-label="Zoom out" title="Zoom out" ><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-minus"/></svg></button><button type="button" id="zoom-in" class="icon-button" aria-label="Zoom in" title="Zoom in" ><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></button>
+      </div>
+      <aside id="drawer" aria-label="Hotel management" hidden>
+        <button type="button" id="close-panel" class="icon-button" aria-label="Close panel (Escape)" title="Close panel (Escape)" ><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
+        <section id="operations-panel" hidden>
+          <h2>Operations</h2>
           <div id="service-period" class="service-period"></div>
-          <div class="numbers"><div><small>Active orders</small><strong id="orders-count">—</strong></div><div><small>Free tables</small><strong id="free-tables">—</strong></div></div>
-          <div id="orders"></div>
-          <div class="side-section"><div class="section-title"><h3>Housekeeping</h3><span id="housekeeping-state"></span></div><div class="room-strip" id="room-strip" aria-label="Room status"></div></div>
-          <div class="side-section"><div class="section-title"><h3>Stores</h3><span id="supply-state"></span></div><div class="store-row"><span>Kitchen portions</span><strong id="stock-food">—</strong></div><div class="store-row"><span>Clean linen sets</span><strong id="stock-linen">—</strong></div></div>
+          <dl class="readouts"><div><dt>Active orders</dt><dd id="orders-count"></dd></div><div><dt>Free tables</dt><dd id="free-tables"></dd></div><div><dt>Meals served</dt><dd id="covers"></dd></div></dl>
+          <small id="drinks"></small><div id="orders"></div>
+          <div class="section-title"><h3>Housekeeping</h3><span id="housekeeping-state"></span></div>
+          <div id="room-strip" class="room-strip" aria-label="Room status"></div>
+          <p class="turnover"><strong id="ready"></strong> <span id="ready-label">rooms ready</span> · <span id="turnover"></span></p>
+          <div class="section-title"><h3>Stores</h3><span id="supply-state"></span></div>
+          <div class="store-row"><span>Kitchen portions</span><strong id="stock-food"></strong></div>
+          <div class="store-row"><span>Clean linen sets</span><strong id="stock-linen"></strong></div>
           <div class="action-pair"><button id="room-service">Room service</button><button id="order-stock">Order supplies</button></div>
         </section>
-        <section id="rooms-panel" hidden>
-          <div class="side-heading"><div class="eyebrow">Front office</div><h2>Room register</h2></div>
-          <div id="room-list" class="room-list"></div>
-          <div class="side-section"><div class="section-title"><h3>Front desk</h3><span id="desk-wait"></span></div><div class="store-row"><span>Checked in</span><strong id="arrivals">—</strong></div><div class="store-row"><span>Checked out</span><strong id="departures">—</strong></div></div>
+        <section id="rooms-panel" hidden><h2>Rooms</h2><p id="occupied-count"></p>
+          <div id="room-list" class="room-list"></div><div class="section-title"><h3>Front desk</h3><span id="desk-wait"></span></div>
+          <div class="store-row"><span>Checked in</span><strong id="arrivals"></strong></div><div class="store-row"><span>Checked out</span><strong id="departures"></strong></div>
         </section>
-        <section id="finance-panel" hidden>
-          <div class="side-heading"><div class="eyebrow">Business office</div><h2>House accounts</h2></div>
-          <div class="account-rows" id="account-rows"></div>
-          <form class="rate-form" id="rate-form"><label for="rate-input">Nightly rate for new bookings</label><div><span>$</span><input id="rate-input" type="number" min="60" max="450" step="1" required><button>Set rate</button></div></form>
-          <div class="side-section"><div class="section-title"><h3>Recent postings</h3></div><div id="ledger"></div></div>
+        <section id="finance-panel" hidden><h2>Finance</h2>
+          <div id="account-rows"></div><form class="rate-form" id="rate-form"><label for="rate-input">Nightly rate for new bookings</label><div><span>$</span><input id="rate-input" type="number" min="60" max="450" step="1" required><button>Set rate</button></div></form>
+          <div class="section-title"><h3>Recent postings</h3></div><div id="ledger"></div>
+        </section>
+        <section id="journal-panel" hidden><h2>Shift journal</h2>
+          <select id="event-filter" aria-label="Filter activity log"><option value="">All departments</option><option value="frontdesk">Front desk</option><option value="housekeeping">Housekeeping</option><option value="restaurant">Restaurant</option><option value="bar">Bar</option><option value="delivery">Deliveries</option><option value="traffic">Traffic</option><option value="finance">Finance</option></select>
+          <ol id="event-log"></ol>
+        </section>
+        <section id="studies-panel" hidden><h2>Guest studies</h2>
+          <a href="./study.html">Lounge study <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-entry"/></svg></a><a href="./routes.html">Dining route <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-entry"/></svg></a><a href="./curb.html">Shuttle queue <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-entry"/></svg></a>
         </section>
         <div id="feedback" role="status" aria-live="polite"></div>
       </aside>
     </div>
-    <section class="journal">
-      <div class="journal-head"><div><div class="eyebrow">Shift journal</div><h2>Activity log</h2></div><div class="journal-actions"><select id="jump-service" aria-label="Jump to a shift"><option value="">Jump to shift…</option><option value="490">08:10 · Breakfast</option><option value="655">10:55 · Checkouts</option><option value="750">12:30 · Lunch</option><option value="930">15:30 · Arrivals</option><option value="1125">18:45 · Dinner</option><option value="1280">21:20 · Bar</option><option value="15">00:15 · Night audit</option></select><select id="event-filter" aria-label="Filter activity log"><option value="">All departments</option><option value="frontdesk">Front desk</option><option value="housekeeping">Housekeeping</option><option value="restaurant">Restaurant</option><option value="bar">Bar</option><option value="delivery">Deliveries</option><option value="traffic">Traffic</option><option value="finance">Finance</option></select><button id="jump">Advance 15 min <span aria-hidden="true">→</span></button></div></div>
-      <ol id="event-log"></ol>
-    </section>
+    <button type="button" class="hud-plate" id="show-hud" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-eye"/></svg> Show controls <kbd>H</kbd></button>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>
