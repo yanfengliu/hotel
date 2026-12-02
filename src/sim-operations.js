@@ -73,7 +73,7 @@ export function advanceLaundry(s) {
     const dirty=s.rooms.filter(r=>r.status==='dirty').sort((a,b)=>a.dirtySince-b.dirtySince)[0];
     if(dirty && s.stock.linen>0) {
       s.stock.linen--;a.task=dirty.id;
-      send(a,'room'+dirty.id,'cleanRoom','Taking fresh linen to room '+dirty.id,'carry');
+      send(a,'room'+dirty.id+'Bed','cleanRoom','Taking fresh linen to room '+dirty.id,'carry');
     }
   }
 }

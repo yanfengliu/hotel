@@ -4,6 +4,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkCamera } from './check-camera.mjs';
 import { chromium } from 'playwright-core';
 
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
@@ -77,6 +78,7 @@ try{
   assert.equal(await page.locator('#drawer').isVisible(),false);
   await fillsViewport('#world');
   await checkImage('morning','#world');
+  await checkCamera(page,capture);
   await nativeFullscreen('#fullscreen');
   await page.keyboard.press('h');assert.equal(await page.locator('#game-hud').isVisible(),false);
   await page.locator('#show-hud').click();assert.equal(await page.locator('#game-hud').isVisible(),true);
@@ -120,6 +122,22 @@ try{
   await page.locator('#scrub').fill('683');await page.locator('#replay-details-toggle').click();assert.match(await text('study-seats'),/Luca Reyes/);
   await page.getByRole('link',{name:/Return to (the )?hotel/i}).click();await page.waitForFunction(()=>window.__hotelReady);
   assert.equal((await text('day')).toUpperCase(),'DAY 02');assert.equal(await page.locator('#rate-input').inputValue(),'189');
+  await page.getByRole('link',{name:'Character motion',exact:true}).click();
+  await page.waitForFunction(()=>window.__motionStudyReady,null,{timeout:75000});
+  await fillsViewport('#motion-world');await nativeFullscreen('#replay-fullscreen');
+  if(await page.locator('#motion-play').getAttribute('aria-pressed')==='true')await page.locator('#motion-play').click();
+  await page.locator('#motion-scrub').fill('5.5');
+  const still=await text('motion-clock');assert.match(still,/5\.5/);
+  for(const [station,title] of [['bar','Mixing a drink'],['housekeeping','Making the bed'],['guests','Waiting for the shuttle'],['reception','Settling a folio']]){
+    await page.locator('#motion-station').selectOption(station);
+    await page.getByRole('heading',{name:title,exact:true}).waitFor();
+  }
+  await checkImage('motion-reception','#motion-world');
+  await page.locator('#motion-play').click();
+  await page.waitForFunction(t=>document.querySelector('#motion-clock').textContent!==t,await text('motion-clock'));
+  await page.locator('#motion-reset').click();
+  await page.getByRole('link',{name:'Return to hotel',exact:false}).click();await page.waitForFunction(()=>window.__hotelReady);
+  assert.equal((await text('day')).toUpperCase(),'DAY 02');assert.equal(await page.locator('#rate-input').inputValue(),'189');
   await page.getByRole('link',{name:'Dining route',exact:true}).click();
   await page.waitForFunction(()=>window.__routeStudyReady);
   await fillsViewport('#route-map');
@@ -157,7 +175,7 @@ try{
   assert.ok(Math.max(...live)-Math.min(...live)<12,'Live textures must stay bounded over six mornings: '+live);
   console.log('Outstanding WebGL textures across six mornings: '+live.join(', '));
   assert.deepEqual(errors,[]);
-  console.log('Verified both hotel days, management controls, WebGL views and all three behavior studies in the production build.');
+  console.log('Verified both hotel days, management controls, WebGL views and all four behavior studies in the production build.');
 } finally {
   await browser?.close();await new Promise(r=>server.close(r));
 }

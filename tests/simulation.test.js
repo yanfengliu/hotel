@@ -88,7 +88,8 @@ test('the front desk settles the guest folio and a vacated room passes inspectio
     if(r.status!=='occupied')assert.equal(r.guest,null);
     if(r.status==='cleaning'){
       const cleaner=agent(s,'cleaner');
-      assert.equal(cleaner.station,'room107');
+      assert.equal(cleaner.station,'room'+r.id+'Bed');
+      assert.equal(cleaner.facing,-Math.PI/2);
       assert.equal(cleaner.pose,'work');
     }
     settlement??=s.ledger.find(e=>e.label==='Alex Lin · paid folio');

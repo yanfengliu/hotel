@@ -23,6 +23,11 @@ const ids = `
 `.trim().split(/\s+/).sort();
 
 const parts = {
+  'chef-skillet': { model:'induction-chef-island', node:'PotRackHook', title:'Copper Skillet', tags:['cookware','kitchen','skillet'] },
+  'cocktail-shaker': { model:'lounge-mixologist-bartender', node:'CocktailShaker', title:'Cobbler Cocktail Shaker', tags:['bar','shaker'] },
+  'room-key-folio': { model:'front-desk-receptionist', node:'RoomKeyFolio', title:'Room Key Folio', tags:['folio','reception'] },
+  'receiving-ledger': { model:'chief-concierge', node:'ConciergeLedger', title:'Receiving Ledger', tags:['ledger','paper','service'] },
+  'guest-reading-book': { model:'archivist-librarian', node:'ArchivistLedger', title:'Open Clothbound Book', tags:['book','leisure','reading'] },
   'detachable-supply-crate': { model: 'desert-hover-skiff', node: 'CargoCrate', title: 'Strapped Supply Crate', tags: ['cargo', 'crate', 'supply', 'logistics', 'detachable'] },
   'folded-linen-bundle': { model: 'rolling-laundry-hamper', node: 'LinenBundle', title: 'Folded Linen Bundle', tags: ['linen', 'laundry', 'housekeeping', 'detachable'] },
 };
@@ -206,7 +211,7 @@ export async function bakeModels(source, output) {
   const loaded = new Set();
   const records = {};
   await mkdir(output, { recursive: true });
-  for (const id of ids) {
+  for (const id of [...new Set([...ids, ...Object.keys(parts)])].sort()) {
     const part = parts[id];
     const role = cast[id];
     const sourceId = role ? 'hospitality-person' : part?.model ?? id;
@@ -229,6 +234,7 @@ export async function bakeModels(source, output) {
       assert.ok(component, 'Missing published detachable: ' + part.node);
       model = component.clone(true);
       model.position.set(0, 0, 0);
+      if (id==='guest-reading-book') model.getObjectByName('LedgerCover').rotation.y=1.13;
     }
     const lid = id === 'silver-room-service-cloche' ? model.getObjectByName('ClocheDome') : null;
     if (lid) { model.attach(lid); model.remove(lid); }
@@ -262,5 +268,5 @@ export async function bakeModels(source, output) {
   await writeFile(join(output, 'catalog.json'), JSON.stringify({ source: 'https://github.com/yanfengliu/3d-maker', revision: REVISION,
     license: 'MIT', models: records }, null, 2) + '\n');
   await writeFile(join(output, 'LICENSE.txt'), await readFile(join(source, 'LICENSE')));
-  console.log('Baked ' + ids.length + ' catalog originals');
+  console.log('Baked ' + Object.keys(records).length + ' catalog originals');
 }

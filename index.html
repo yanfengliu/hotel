@@ -32,7 +32,7 @@
   </svg>
   <main id="playfield" aria-label="Juniper House hotel simulation">
     <div id="canvas-wrap">
-      <canvas id="world" aria-label="Interactive hotel. Drag to orbit, scroll to zoom, use the arrow keys to pan, and click a person or room to inspect." tabindex="0"></canvas>
+      <canvas id="world" aria-label="Interactive hotel. Click-drag with one finger to pan, drag with two fingers to rotate, pinch to zoom, use the arrow keys to pan, and click a person or room to inspect." tabindex="0"></canvas>
       <div id="loading" role="status">Opening Juniper House…</div>
     </div>
     <div id="game-hud">
@@ -57,7 +57,7 @@
       </div>
       <button class="news-hud" id="bulletin" title="Open the shift journal" type="button"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-journal"/></svg><time id="news-time"></time><span id="news-text"></span></button>
       <div id="picked" hidden></div>
-      <div class="camera-hud hud-plate">
+      <div class="camera-hud hud-plate" title="One-finger click-drag to pan · Two-finger drag or right-drag to rotate · Pinch to zoom">
         <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-compass"/></svg>
         <label><span class="control-caption">Camera</span><select id="view" aria-label="Camera view"><option value="overview">Whole property</option><option value="lobby">Lobby</option><option value="rooms">Guest rooms</option><option value="restaurant">Restaurant &amp; bar</option><option value="service">Back of house</option></select></label><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-chevron"/></svg>
       </div>
@@ -98,7 +98,8 @@
           <select id="event-filter" aria-label="Filter activity log"><option value="">All departments</option><option value="frontdesk">Front desk</option><option value="housekeeping">Housekeeping</option><option value="restaurant">Restaurant</option><option value="bar">Bar</option><option value="delivery">Deliveries</option><option value="traffic">Traffic</option><option value="finance">Finance</option></select>
           <ol id="event-log"></ol>
         </section>
-        <section id="studies-panel" hidden><h2>Guest studies</h2>
+        <section id="studies-panel" hidden><h2>Behavior studies</h2>
+          <a href="./motion.html">Character motion <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-entry"/></svg></a>
           <a href="./study.html">Lounge study <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-entry"/></svg></a><a href="./routes.html">Dining route <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-entry"/></svg></a><a href="./curb.html">Shuttle queue <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-entry"/></svg></a>
         </section>
         <div id="feedback" role="status" aria-live="polite"></div>

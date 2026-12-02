@@ -9,7 +9,7 @@ Use Node 24 and a desktop browser with WebGL 2. From the hotel checkout run `npm
 ## Operate the hotel
 
 - The hotel opens edge to edge. Press **F** or use the corner fullscreen control to fill the monitor. Press **H** to hide or restore the HUD. Use the bottom commands or **1–5** for Operations, Rooms, Finance, Journal and Studies. **Esc** closes the active panel.
-- Drag the floor to orbit, focus it and use the arrow keys to pan, scroll to zoom, or switch to the lobby, dining room, guest wing or service area. Click a person for their current task. Click a room on the floor or in the register to inspect its guest, status and folio.
+- Click and drag with one finger to pan. Slide two fingers on the trackpad or drag with the secondary button to rotate. Pinch, Ctrl-scroll or use the zoom buttons to change scale. A mouse wheel that reports pixel deltas also rotates. Use the arrow keys to pan or switch to the lobby, dining room, guest wing or service area. Click a person for their current task. Click a room on the floor or in the register to inspect its guest, status and folio.
 - Use Space or the clock’s pause button to pause, choose a speed from 1× to 480×, advance fifteen minutes or jump to the next occurrence of a shift. A paused shift can still be advanced and inspected. The simulation pauses while the tab is hidden.
 - Use **Operations** to dispatch a room-service ticket or order a pantry delivery. The kitchen reserves portions, the chef prepares tickets, and a server carries each meal to its guest. The bar prepares drinks. Residents charge purchases to their room. Walk-in diners pay at the end of their visit.
 - Follow the shuttle, guest queue, room assignment, overnight stay, checkout and return journey. Vacated rooms need linen, cleaning and inspection before the front desk can sell them again. The porter receives stock at the loading dock. Laundry returns folded sets to the linen supply.
@@ -27,12 +27,14 @@ Each occupied room represents one registered traveler. The default run uses repe
 
 ## Study a guest behavior
 
+[People in motion](motion.html) compares two moments from the hotel side by side. Choose the kitchen, bar, front desk, housekeeping or a guest. Pause and scrub the clock to inspect foot placement and hand contact, or orbit both views together.
+
 [The reading lounge](study.html) isolates one hour of the same seeded simulation. Scrub between 10:40 and 11:40 to see two seats reserved on approach, occupied and released. At 11:08 Jules and Maya occupy separate sofas. At 11:23 Luca has taken Jules’s place.
 
-[The dining route](routes.html) follows a guest from a breakfast table to her room and illustrates the separation between guest circulation and the kitchen pass. [The shuttle queue](curb.html) follows checked-out guests as they wait for a curb pickup on the second morning. Opening a study from the dashboard preserves the current shift for the return trip in that browser tab.
+[The dining route](routes.html) follows a guest from a breakfast table to her room and illustrates the separation between guest circulation and the kitchen pass. [The shuttle queue](curb.html) follows checked-out guests as they wait for a curb pickup on the second morning. Opening a study from the game preserves the current shift for the return trip in that browser tab.
 
 ## Models and verification
 
-[The local model manifest](public/models/catalog.json) records the exact Form Foundry source revision, search tags, recipes for the human cast, part attribution and file hashes. The hotel bundles 46 assets, including 12 staff and guest appearances of the original hospitality person. The furniture, appliances, fixtures and vehicles also come from the Form Foundry catalog. To regenerate the compressed GLBs, run `npm run assets -- /absolute/path/to/3d-maker` against a checkout containing the recorded revision. [Model license](public/models/LICENSE.txt)
+[The local model manifest](public/models/catalog.json) records the exact Form Foundry source revision, search tags, recipes for the human cast, part attribution and file hashes. The hotel bundles 51 assets, including 12 staff and guest appearances of the original hospitality person. Staff handle an original copper skillet, cocktail shaker, room-key folio and receiving ledger. Guests open a catalog book when they read. The furniture, appliances, fixtures and vehicles also come from the Form Foundry catalog. To regenerate the compressed GLBs, run `npm run assets -- /absolute/path/to/3d-maker` against a checkout containing the recorded revision. [Model license](public/models/LICENSE.txt)
 
 Run `npm test` for deterministic simulation, path, finance and catalog checks. Run `npm run build` and `npm run check:browser` to exercise the production app and the guest studies in Chrome. Set `CHROME_BIN` if Chrome is outside its standard location. Browser captures go to the ignored `output/browser/` directory.

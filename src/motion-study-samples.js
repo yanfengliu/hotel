@@ -1,0 +1,69 @@
+import { createSimulation } from './sim.js';
+import { furnishings } from './world-architecture.js';
+
+const stations = {
+  kitchen: [
+    { id: 'chef', pose: 'idle', title: 'Between orders' },
+    { id: 'chef', pose: 'work', title: 'Preparing breakfast' },
+  ],
+  bar: [
+    { id: 'bar', pose: 'idle', title: 'Between orders' },
+    { id: 'bar', pose: 'work', title: 'Mixing a drink' },
+  ],
+  reception: [
+    { id: 'front', pose: 'idle', title: 'At the desk' },
+    { id: 'front', pose: 'work', title: 'Settling a folio' },
+  ],
+  housekeeping: [
+    { id: 'cleaner', pose: 'idle', title: 'At the laundry' },
+    { id: 'cleaner', pose: 'work', title: 'Making the bed' },
+  ],
+  guests: [
+    { id: 'g1', state: 'waitShuttle', title: 'Waiting for the shuttle' },
+    { id: 'g1', state: 'inRoom', title: 'Reading in the room' },
+  ],
+};
+
+function closest(props, person, predicate) {
+  return props.filter(predicate).sort((a, b) =>
+    Math.hypot(a.x - person.x, a.z - person.z) - Math.hypot(b.x - person.x, b.z - person.z))[0];
+}
+
+function stationFurniture(props, person) {
+  const near = predicate => closest(props, person, predicate);
+  const one = id => near(p => p.id === id);
+  switch (person.station) {
+    case 'kitchen': return [one('cast-iron-gas-range')];
+    case 'bar': return [one('fluted-cocktail-bar-counter')];
+    case 'reception': return [one('curved-reception-desk')];
+    case 'laundry': return [one('commercial-front-load-washer')];
+  }
+  if (person.state === 'cleaning') return [near(p => p.id.endsWith('-bed'))];
+  if (person.state === 'inRoom') return [one('folding-teak-bistro-chair'), one('travertine-coffee-table')];
+  return [];
+}
+
+// Keep the shown pose, heading, floor height and furniture alignment tied to the actual first shift.
+export function collectMotionSamples() {
+  const props = furnishings();
+  const result = Object.fromEntries(Object.keys(stations).map(key => [key, []]));
+  const pending = Object.entries(stations).flatMap(([key, pair]) =>
+    pair.map((sample, index) => ({ ...sample, key, index })));
+  const simulation = createSimulation(undefined, { startMinute: 427 });
+  for (let minute = 427; pending.length && minute < 1440; minute += .5) {
+    const { agents } = simulation.snapshot();
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const request = pending[i];
+      const person = agents.find(a => a.id === request.id && !a.moving &&
+        (!request.pose || a.pose === request.pose) && (!request.state || a.state === request.state));
+      if (!person) continue;
+      result[request.key][request.index] = {
+        person, title: request.title, minute, props: stationFurniture(props, person),
+      };
+      pending.splice(i, 1);
+    }
+    simulation.advance(.5);
+  }
+  if (pending.length) throw new Error('Missing hotel motion sample for ' + pending[0].key);
+  return result;
+}

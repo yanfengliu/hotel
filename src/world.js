@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { loadModels, makeModel, poseModel, releaseModel } from './assets.js';
+import { actorPose, loadModels, makeModel, poseModel, releaseModel } from './assets.js';
+import { actorElevation } from './actor-floor.js';
+import { configureCameraControls, onCanvasTap } from './camera-controls.js';
 import { rooms } from './layout.js';
 import { createArchitecture, furnishings } from './world-architecture.js';
 import { makeGuestDoors } from './world-doors.js';
@@ -48,6 +50,7 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   lettering(architecture,'JUNIPER  HOUSE',[0,2.453,9.073],3.40,.28);
   const camera=new T.OrthographicCamera(-20,20,15,-15,.05,240);
   const orbit=new OrbitControls(camera,canvas);
+  const releaseControls=configureCameraControls(orbit,canvas);
   orbit.enableDamping=true;orbit.dampingFactor=.14;orbit.maxPolarAngle=Math.PI*.43;orbit.minPolarAngle=.18;
   orbit.minZoom=.52;orbit.maxZoom=6;orbit.panSpeed=.8;orbit.rotateSpeed=.56;orbit.zoomSpeed=.9;
   orbit.zoomToCursor=false;orbit.screenSpacePanning=false;
@@ -136,17 +139,14 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
         obj.userData.phase=String(a.id).split('').reduce((n,c)=>n+c.charCodeAt(0),0)%27;
         obj.userData.lastX=a.x;obj.userData.lastZ=a.z;obj.rotation.y=a.facing||0;
       }
-      obj.position.set(a.x,vehicle?-.105:(a.y||0)+.04,a.z);
+      obj.position.set(a.x,vehicle?-.105:actorElevation(a),a.z);
       const desired=a.pose==='sleep'?0:(a.facing||0);
       obj.rotation.y=renderedHeading(obj.rotation.y,desired,dt,snap);
       if(!vehicle){
         const moved=Math.hypot(a.x-obj.userData.lastX,a.z-obj.userData.lastZ);
         obj.userData.phase+=Math.min(4,moved)*.74;
-        let pose = a.pose;
-        if (a.moving) pose = a.pose==='carry'?'walk-carry':'walk';
-        else if(a.role==='Server' && a.state==='handoff') pose='carry';
-        else if (!['sleep','sit','work','carry'].includes(pose)) pose='idle';
-        poseModel(obj,pose,a.moving?obj.userData.phase:clock+obj.userData.phase);
+        const pose=actorPose(a);
+        poseModel(obj,pose,a.moving?obj.userData.phase:clock,a,snap?undefined:clock);
         const load=carriedProps[a.role];
         const atRoomTable=a.state==='eating' && a.station?.endsWith('Chair');
         const atDiningTable=a.state==='eating' && a.station?.startsWith('table');
@@ -179,11 +179,12 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     // Orbit damping, late assets, resizes and view controls explicitly invalidate it.
     if(!needsRender && snapshot===lastSnapshot && dtSeconds===0)return;
     needsRender=false;
-    const snapMotion=!lastSnapshot || (dtSeconds===0 && snapshot!==lastSnapshot);
+    const snapMotion=!lastSnapshot || (dtSeconds===0 && snapshot?.minute!==lastMinute);
     lastSnapshot=snapshot;
     const dt=Number.isFinite(dtSeconds)?Math.max(0,Math.min(dtSeconds,.2)):0;
     if(snapshot){
-      if(lastMinute!==snapshot.minute)clock+=dt;
+      if(snapMotion)clock=snapshot.minute*12;
+      else if(lastMinute!==snapshot.minute)clock+=dt;
       lastMinute=snapshot.minute;
       drawAgents(snapshot.agents||[],people,false,dt,snapMotion);drawAgents(snapshot.vehicles||[],cars,true,dt,snapMotion);
       updateDoors(snapshot.agents||[],dt,snapMotion);
@@ -203,11 +204,9 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     }
     renderer.render(scene,camera);
   }
-  const ray=new T.Raycaster(),ground=new T.Plane(new T.Vector3(0,1,0),0);let pressed=null;
-  function down(e){pressed=[e.clientX,e.clientY];}
-  function up(e){
-    if(!pressed||Math.hypot(e.clientX-pressed[0],e.clientY-pressed[1])>5){pressed=null;return;}
-    pressed=null;const r=canvas.getBoundingClientRect();const px=e.clientX-r.left,py=e.clientY-r.top;
+  const ray=new T.Raycaster(),ground=new T.Plane(new T.Vector3(0,1,0),0);
+  const releaseTap=onCanvasTap(canvas,e=>{
+    const r=canvas.getBoundingClientRect();const px=e.clientX-r.left,py=e.clientY-r.top;
     let hit=null,best=Infinity;
     for(const a of lastSnapshot?.agents||[]){
       const s=temp.set(a.x,(a.y||0)+.88,a.z).project(camera);const dist=Math.hypot((s.x+1)*width/2-px,(1-s.y)*height/2-py);
@@ -220,8 +219,7 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
       if(p&&p.z>=-12&&p.z<=-5.14&&rooms[i])hit={type:'room',id:rooms[i].id};
     }
     setSelection(hit);onSelect?.(hit);
-  }
-  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointerup',up);
+  });
   const observer=new ResizeObserver(()=>{if(!closed)update(lastSnapshot,0);});observer.observe(canvas);
   return {update,setView,setSelection,resize,
     zoom(factor){if(Number.isFinite(factor)&&factor>0){needsRender=true;camera.zoom=T.MathUtils.clamp(camera.zoom*factor,.52,6);camera.updateProjectionMatrix();}},
@@ -229,8 +227,7 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     get view(){return view;},
     dispose(){
       for(const actor of people.values())releaseModel(actor);
-      closed=true;observer.disconnect();orbit.dispose();overlay.remove();
-      canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointerup',up);
+      closed=true;observer.disconnect();releaseTap();releaseControls();orbit.dispose();overlay.remove();
       architecture.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}});
       selection.geometry.dispose();selection.material.dispose();
       lighting.dispose();renderer.dispose();scene.clear();

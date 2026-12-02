@@ -396,6 +396,61 @@
       "bytes": 15406,
       "sha256": "7f6f48724acf0f767a56b6042ffa2f0b69bbdfe8e129a0e85dfdbcaf208c6dda"
     },
+    "chef-skillet": {
+      "title": "Copper Skillet",
+      "code": "KA-15",
+      "sourceModel": "induction-chef-island",
+      "sourcePart": "PotRackHook",
+      "tags": [
+        "cookware",
+        "kitchen",
+        "skillet"
+      ],
+      "pack": "kitchen-appliances",
+      "triangles": 88,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.15598846971988678,
+          -0.5199999809265137,
+          -0.029999999329447746
+        ],
+        [
+          0.15598846971988678,
+          -4.76837147544984e-9,
+          0.029999999329447746
+        ]
+      ],
+      "bytes": 1568,
+      "sha256": "4932f39c4f974d7ade0681cd172274e66326054844d68ea795fc1ad3b357de6d"
+    },
+    "cocktail-shaker": {
+      "title": "Cobbler Cocktail Shaker",
+      "code": "HP-08",
+      "sourceModel": "lounge-mixologist-bartender",
+      "sourcePart": "CocktailShaker",
+      "tags": [
+        "bar",
+        "shaker"
+      ],
+      "pack": "hotel-people",
+      "triangles": 240,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.06044553220272064,
+          -0.10490358620882034,
+          -0.02733445167541504
+        ],
+        [
+          0.06044553220272064,
+          0.17392627894878387,
+          0.12759770452976227
+        ]
+      ],
+      "bytes": 3710,
+      "sha256": "80bf2bd52c316f9c05e854b2d176cbdbda2349d925af78c56fb77529908b2323"
+    },
     "commercial-front-load-washer": {
       "title": "Commercial Front-Load Washer",
       "code": "HO-09",
@@ -1162,6 +1217,34 @@
       "bytes": 46668,
       "sha256": "216834552d4f8e4e965afdb725f0d4ecef2fb539a4c256d1bdde0036aa1f4e0b"
     },
+    "guest-reading-book": {
+      "title": "Open Clothbound Book",
+      "code": "CC-08",
+      "sourceModel": "archivist-librarian",
+      "sourcePart": "ArchivistLedger",
+      "tags": [
+        "book",
+        "leisure",
+        "reading"
+      ],
+      "pack": "characters-civilian",
+      "triangles": 48,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.03999999910593033,
+          -0.11999999731779099,
+          -0.1465514898300171
+        ],
+        [
+          0.20615792274475098,
+          0.11999999731779099,
+          0.0949999988079071
+        ]
+      ],
+      "bytes": 1200,
+      "sha256": "965f8ee803df3df69eff035a352cda7c49708fc79fcec96cef899b895ea19b7d"
+    },
     "hotel-bellhop-porter": {
       "title": "Bellhop & Porter Attendant",
       "code": "HP-16",
@@ -1730,6 +1813,34 @@
       "bytes": 19318,
       "sha256": "7882ee195364aebb6baf4295f655befe55a7e7de1ff0373219fdae987c782301"
     },
+    "receiving-ledger": {
+      "title": "Receiving Ledger",
+      "code": "HP-03",
+      "sourceModel": "chief-concierge",
+      "sourcePart": "ConciergeLedger",
+      "tags": [
+        "ledger",
+        "paper",
+        "service"
+      ],
+      "pack": "hotel-people",
+      "triangles": 96,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.03400000184774399,
+          -0.2341570258140564,
+          -0.0825573280453682
+        ],
+        [
+          0.026000000536441803,
+          0.07200075685977936,
+          0.16429395973682404
+        ]
+      ],
+      "bytes": 2209,
+      "sha256": "6caeb83c00208a500a5cad30b440da2e61d89fce8fb2556db8db275f516ad00d"
+    },
     "retro-refrigerator": {
       "title": "Retro Rounded Refrigerator",
       "code": "KA-01",
@@ -1801,6 +1912,33 @@
       ],
       "bytes": 11636,
       "sha256": "24291720d16b2b8ef2e49e89b832d9492a519b9dbdaa2f326bbbee5884edcae0"
+    },
+    "room-key-folio": {
+      "title": "Room Key Folio",
+      "code": "HP-02",
+      "sourceModel": "front-desk-receptionist",
+      "sourcePart": "RoomKeyFolio",
+      "tags": [
+        "folio",
+        "reception"
+      ],
+      "pack": "hotel-people",
+      "triangles": 96,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.027000000700354576,
+          -0.1836274266242981,
+          -0.06759008020162582
+        ],
+        [
+          0.027000000700354576,
+          0.08645150065422058,
+          0.1372709721326828
+        ]
+      ],
+      "bytes": 2182,
+      "sha256": "b0dcd87ba74f319853e1c5e5c4b27463576840bebe872a8fba038b4a3769bbb2"
     },
     "room-service-trolley": {
       "title": "Drop-Leaf Service Trolley",

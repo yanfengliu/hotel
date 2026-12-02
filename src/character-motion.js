@@ -1,0 +1,193 @@
+import { MathUtils } from 'three';
+import { grip, plantStance, reach, rotate, sides, toolAt } from './character-pose.js';
+import { groundHeight } from './actor-floor.js';
+
+export const workTools = {
+  'artisan-chef': ['chef-skillet', .46],
+  'lounge-mixologist-bartender': ['cocktail-shaker', .235],
+  'front-desk-receptionist': ['room-key-folio', .18],
+  'hotel-bellhop-porter': ['receiving-ledger', .24],
+  ...Object.fromEntries(['summer-resort-vacationer','formal-evening-gala-guest','business-flyer',
+    'backpacker-traveller','luxury-first-class-guest'].map(model=>[model,['guest-reading-book',.23]])),
+};
+
+export const reading = (pose,context) => pose==='sit' && (context.state==='inRoom' || context.state==='outing');
+
+export function worktopOffset(context) {
+  return Number.isFinite(context.x) && Number.isFinite(context.z) ? .04-groundHeight(context.x,context.z) : 0;
+}
+
+export function actorPose(a) {
+  if (a.moving) return a.pose === 'carry' ? 'walk-carry' : 'walk';
+  if (a.role === 'Server' && a.state === 'handoff') return 'carry';
+  return ['sleep','sit','work','carry'].includes(a.pose) ? a.pose : 'idle';
+}
+
+function identity(id) {
+  let hash = 2166136261;
+  for (const c of String(id)) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
+  return (hash >>> 0) / 0x100000000;
+}
+
+// A held accent has an approach, dwell, and release; its derivative vanishes at each join.
+function accent(t, start, rise, hold, fall) {
+  return MathUtils.smootherstep(t,start,start+rise) *
+    (1-MathUtils.smootherstep(t,start+rise+hold,start+rise+hold+fall));
+}
+const cycle = (t, length) => MathUtils.euclideanModulo(t, length);
+
+function quiet(actor, t, seated) {
+  const u = actor.variation;
+  const breathing = Math.sin(t*(1.11+u*.28)) + .20*Math.sin(t*.71+.9);
+  const shift = accent(cycle(t,12.8),1.1,1.35,3.25,1.85) - .68*accent(cycle(t,12.8),8.1,.98,1,1.12);
+  const glance = accent(cycle(t,10.3),.9,.62,1.34,.92) - .66*accent(cycle(t,13.1),7.6,.75,.8,1.02);
+  const weight = .014*(u-.5) + shift*.034;
+  if (!seated) plantStance(actor, weight, .016+Math.abs(shift)*.002, .012, -.032*shift, -.006);
+  rotate(actor,'Spine', (seated?.075:.024) + breathing*.010, shift*.034, weight*.78);
+  rotate(actor,'Chest', -.018-breathing*.008, glance*.055, -weight*.55);
+  rotate(actor,'Neck', -.038, glance*.075);
+  rotate(actor,'Head', .055+breathing*.009-.038*glance, glance*.245+(u-.5)*.10, shift*.022);
+  for (const side of sides) {
+    const s = side==='Left'?1:-1;
+    rotate(actor,side+'Shoulder', 0, -.014*s, -s*(.035 + breathing*.012));
+    rotate(actor,side+'Arm', (seated?-.25:-.075)+shift*s*.036, s*(.06+.05*u), s*(.12+.04*s*(u-.5)));
+    rotate(actor,side+'ForeArm', (seated?-.76:-.205)-s*(.075+u*.06)+shift*s*.04, s*.045);
+    rotate(actor,side+'Hand', -.035, s*.07, -.025*s);
+  }
+}
+
+function cook(actor,t) {
+  const p = cycle(t,5.6);
+  const pull = accent(p,.65,.52,.10,.67) + .75*accent(p,2.05,.43,.05,.61);
+  const inspect = accent(p,3.50,.54,.47,.64);
+  plantStance(actor,-.025+.016*pull,.066,.42-.075*pull,.035,.014);
+  rotate(actor,'Spine',.18+inspect*.06, .065, .026);
+  rotate(actor,'Chest',.024, -.07*pull);
+  rotate(actor,'Neck',-.07); rotate(actor,'Head',.27+.08*inspect, .14);
+  // The skillet rests over the range's front-right grate. Draw it toward the hip,
+  // lift its far rim, and let the iron settle back onto the same burner.
+  toolAt(actor,-.152,.697+actor.surfaceOffset+.072*pull,.864-.092*pull,-Math.PI/2-.22*pull,.045*pull);
+  grip(actor,'Right',-.006,.404,0,-.44,.21,-.32);
+  rotate(actor,'LeftArm',-.20+inspect*.09, .11, .20);
+  rotate(actor,'LeftForeArm',-.89+.27*inspect); rotate(actor,'LeftHand',.07,.15);
+}
+
+function mix(actor,t) {
+  const p = cycle(t,6.6);
+  const lift = accent(p,.52,.88,2.27,.95);
+  const shaking = accent(p,1.46,.26,1.64,.36)*Math.sin((p-1.46)*13.7);
+  const setDown = 1-lift;
+  plantStance(actor,.014-.038*lift,.057-.031*lift,.39*setDown+.03,.085*lift,.006);
+  rotate(actor,'Spine',.18*setDown+.045,.09*lift);
+  rotate(actor,'Chest',.018-.035*lift, .075*lift+.018*shaking);
+  rotate(actor,'Neck',-.10*setDown);
+  rotate(actor,'Head',.21*setDown+.085, -.14*lift);
+  // Shaker base rests on the rear worktop. Both hands share one rigid vessel.
+  toolAt(actor,-.075-.027*lift+.018*shaking,.655+actor.surfaceOffset+.426*lift+.028*shaking,
+    .473-.153*lift+.024*shaking, -.28+.67*lift, .06, .15*lift);
+  grip(actor,'Right',-.035,.077,-.004,-.58, .25,-.23);
+  grip(actor,'Left',.024,.18,.009,-.81,-.35,.33);
+}
+
+function checkIn(actor,t) {
+  const p = cycle(t,7.8);
+  const present = accent(p,2.1,.95,1.34,1.12);
+  const consult = accent(p,.14,.49,.52,.71);
+  plantStance(actor,-.005-.035*present,.036+.029*present,.18+.13*present,.055*present,.015);
+  rotate(actor,'Spine',.13+.15*consult,.05*present);
+  rotate(actor,'Chest',-.015,.085*present);
+  rotate(actor,'Neck',-.135*present);
+  rotate(actor,'Head',.12+.235*consult-.18*present,-.09*consult);
+  // Turn the welcome folio face-up, extend it toward the guest, then listen.
+  toolAt(actor,-.093-.046*present,.948-.062*present,.28+.204*present,-.32+.12*present,.10,-1.04-.30*present);
+  grip(actor,'Right',-.005,.035,-.038,-.60, .14,-.14);
+  rotate(actor,'LeftArm',-.14-.18*consult,.045,.13);
+  rotate(actor,'LeftForeArm',-.62-.48*consult);
+  rotate(actor,'LeftHand',.08,-.09);
+}
+
+function clean(actor,t,station) {
+  const p = cycle(t,5.8);
+  const stroke = accent(p,.48,.99,.12,1.05) + .88*accent(p,3.05,.83,.08,.84);
+  const lift = accent(p,1.6,.32,.31,.45) + accent(p,3.96,.29,.25,.46);
+  const room = Number(/room(\d+)/.exec(station)?.[1] ?? 101);
+  const lowBed = (room-101)%3!==0;
+  const top = (lowBed?.531:.678)+actor.surfaceOffset;
+  plantStance(actor,-.022+.043*stroke,lowBed?.158:.098,lowBed?.78:.64,
+    -.072*stroke,.016);
+  rotate(actor,'Spine',.23+.09*stroke,-.105*stroke);
+  rotate(actor,'Chest',.045,-.12*stroke);
+  rotate(actor,'Neck',-.23);rotate(actor,'Head',.20,-.14+.28*stroke);
+  // One palm holds the edge in place as the other smooths the duvet and lifts on return.
+  reach(actor,'Left',.189,top+.027,.443,-1.43,-.07,.045);
+  reach(actor,'Right',-.194+.258*stroke,top+.027+.075*lift,.437+.088*stroke,
+    -1.44+.31*lift,.24+.23*stroke,-.045);
+}
+
+function receive(actor,t) {
+  const p=cycle(t,6.2);
+  const scan=accent(p,.43,.84,1.13,.85),point=accent(p,3.30,.52,.85,.73);
+  plantStance(actor,.012-.027*scan,.024,.06+.05*scan,-.07*point,0);
+  rotate(actor,'Spine',.05+.06*scan);rotate(actor,'Chest',-.015,.075*point);
+  rotate(actor,'Neck',.05+.08*scan);rotate(actor,'Head',.095+.19*scan,.16*point);
+  toolAt(actor,-.075,.93+.027*scan,.27,-.29,.15,-.91);
+  grip(actor,'Right',0,.026,-.064,-.63,.17,-.2);
+  reach(actor,'Left',.11-.068*scan,.99+.14*point,.29+.13*point,-.78,-.27);
+}
+
+function offerTray(actor,t,receiving) {
+  const breath = Math.sin(t*1.2)*.006;
+  plantStance(actor,-.013,.037,.20,.045,.022);
+  rotate(actor,'Spine',.13+breath);rotate(actor,'Chest',.018);
+  rotate(actor,'Neck',-.12);rotate(actor,'Head',.115,.05);
+  if (receiving) {
+    reach(actor,'Right',-.13,.922,.465,-1.35,.07,-.16);
+    reach(actor,'Left',.15,.916,.45,-1.28,-.11,.17);
+  } else {
+    // The platter is rigidly attached 12 cm forward of the right wrist.
+    // Keeping that wrist level keeps the covered meal level through the exchange.
+    reach(actor,'Right',-.067,.902,.434,0);
+    reach(actor,'Left',.088,.936,.485,-1.33,-.22,.12);
+  }
+}
+
+function readBook(actor,t) {
+  const settle = Math.sin(t*1.22)*.006;
+  const scan = accent(cycle(t,5.7),.8,1.5,.35,.53);
+  rotate(actor,'Spine',.14+settle);
+  rotate(actor,'Chest',.06+.35*settle);
+  rotate(actor,'Neck',.22);rotate(actor,'Head',.47, .046-.09*scan);
+  rotate(actor,'RightShoulder',0,0,.014);rotate(actor,'LeftShoulder',0,0,-.027);
+  // The librarian's book opens along its local Y spine. Tip the page spread
+  // upward and grip its two outer covers near their lower corners.
+  toolAt(actor,.003,.674+settle,.244,0,Math.PI/2,.94+.012*scan);
+  actor.tool.rotateY(1.0);
+  grip(actor,'Right',.108,.052,-.039,-.71,.23,-.12);
+  grip(actor,'Left',-.098,.054,.107,-.70,-.20,.16);
+}
+
+export function characterMotion(actor,pose,seconds,context) {
+  const id = context.id ?? actor.object.name;
+  if (actor.motionId !== id) {
+    actor.motionId = id;
+    actor.variation = identity(id);
+    actor.stagger = actor.variation<.5 ? -.035 : .035;
+  }
+  const t = seconds + actor.variation*47;
+  if (reading(pose,context) && actor.tool?.name==='guest-reading-book') return readBook(actor,t);
+  if (pose==='carry' && context.state==='handoff') return offerTray(actor,t,false);
+  if (pose==='idle' && context.state==='receivingTray') return offerTray(actor,t,true);
+  if (pose==='idle' || pose==='sit') return quiet(actor,t,pose==='sit');
+  if (pose!=='work') return;
+  // Set both shoulders explicitly, so a random access sample equals continuous playback.
+  rotate(actor,'RightShoulder',0,0,.012);rotate(actor,'LeftShoulder',0,0,-.024);
+  switch (actor.object.name) {
+    case 'artisan-chef': return cook(actor,t);
+    case 'lounge-mixologist-bartender': return mix(actor,t);
+    case 'front-desk-receptionist': return checkIn(actor,t);
+    case 'housekeeping-attendant': return clean(actor,t,context.station);
+    case 'hotel-bellhop-porter': return receive(actor,t);
+    default: return quiet(actor,t,false);
+  }
+}

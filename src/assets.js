@@ -1,6 +1,10 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
+import { characterMotion, reading, workTools, worktopOffset } from './character-motion.js';
+import { plantFeet, rotate, seatFeet, sides, toolAt } from './character-pose.js';
+import { groundHeight } from './actor-floor.js';
+export { actorPose } from './character-motion.js';
 
 const base = (import.meta.env?.BASE_URL ?? './') + 'models/';
 const loader = new GLTFLoader();
@@ -36,7 +40,7 @@ async function fetchModel(id) {
 }
 
 export async function loadModels(ids, onProgress) {
-  const unique = [...new Set(ids)];
+  const unique = [...new Set(Array.from(ids).flatMap(id => workTools[id] ? [id,workTools[id][0]] : [id]))];
   let loaded = 0;
   await Promise.all(unique.map(async id => {
     if (!templates.has(id)) {
@@ -83,7 +87,11 @@ export function makeModel(id, size = {}) {
       if (child.isSkinnedMesh) child.frustumCulled = false;
     });
     const mixer = new T.AnimationMixer(content);
-    actors.set(object, { pivot, bones, mixer, actions: new Map(clips.map(clip => [clip.name, mixer.clipAction(clip)])),
+    const feet = Object.fromEntries(sides.map(side => [side,bones.get(side+'Foot').bone.getWorldPosition(new T.Vector3())]));
+    const kit = workTools[id];
+    const tool = kit ? makeModel(kit[0],{height:kit[1]}) : null;
+    if (tool) { tool.visible=false; object.add(tool); }
+    actors.set(object, { object, pivot, bones, mixer, feet, tool, actions: new Map(clips.map(clip => [clip.name, mixer.clipAction(clip)])),
       pose: '', walkGround: entry.walkGround, height: dimensions.height * scale.y, depth: dimensions.depth * scale.z });
   }
   return object;
@@ -105,18 +113,23 @@ export function releaseModel(object) {
   actors.delete(object);
 }
 
-function rotate(actor, joint, x, y = 0, z = 0) {
-  const item = actor.bones.get(joint);
-  if (item) item.bone.rotation.set(x, y, z);
-}
-
 // The parent object stays at the agent's foot marker. Seated knees point toward +Z,
 // and a sleeping figure faces up with its length centered over the mattress marker.
-export function poseModel(object, pose = 'idle', seconds = 0) {
+// An optional live presentation clock eases a new standing pose in from the last
+// frame. Scrubbers and shift jumps omit it and get the exact pose at that instant.
+export function poseModel(object, pose = 'idle', seconds = 0, context = {}, liveClock) {
   const actor = actors.get(object);
   if (!actor) return;
   const walking = pose === 'walk' || pose === 'walk-carry';
+  if (liveClock===undefined) actor.transition=null;
   if (actor.pose !== pose) {
+    const standing = pose==='idle' || pose==='work';
+    if (standing && actor.pose && !['sleep','sit'].includes(actor.pose) && liveClock!==undefined) {
+      const upper = [...actor.bones.entries()].filter(([name])=>!/(Leg|Foot|Tray)$/.test(name));
+      actor.transition = { start:liveClock, joints:upper.map(([name,item])=>[name,item.bone.quaternion.clone()]),
+        hips:actor.bones.get('Hips').bone.position.clone(), tool:actor.tool?.visible ?
+          {p:actor.tool.position.clone(),q:actor.tool.quaternion.clone()} : null };
+    } else actor.transition=null;
     actor.mixer.stopAllAction();
     for (const { bone, p, q } of actor.bones.values()) { bone.position.copy(p); bone.quaternion.copy(q); }
     actor.pivot.rotation.set(0, 0, 0);
@@ -124,7 +137,7 @@ export function poseModel(object, pose = 'idle', seconds = 0) {
     const dish = actor.bones.get('ServingTray');
     if (dish) dish.bone.scale.setScalar(pose === 'carry' || pose === 'walk-carry' ? 1 : 0);
     actor.pose = pose;
-    if (walking || pose === 'idle') actor.actions.get(walking ? 'Walk' : 'Idle')?.reset().play();
+    if (walking) actor.actions.get('Walk')?.reset().play();
     if (pose === 'sit') {
       const hips = actor.bones.get('Hips').bone;
       const thigh = actor.bones.get('LeftLeg').p.y;
@@ -136,13 +149,15 @@ export function poseModel(object, pose = 'idle', seconds = 0) {
         rotate(actor, side + 'ForeArm', -0.75);
       }
       rotate(actor, 'Spine', 0.09);
+      actor.seatedFeet=Object.fromEntries(sides.map(side=>[side,
+        object.worldToLocal(actor.bones.get(side+'Foot').bone.getWorldPosition(new T.Vector3()))]));
     }
     if (pose === 'sleep') {
       actor.pivot.rotation.x = -Math.PI / 2;
       actor.pivot.position.set(0, actor.depth * 0.5, actor.height * 0.48);
     }
   }
-  if (walking || pose === 'idle') actor.mixer.setTime(seconds);
+  if (walking) actor.mixer.setTime(seconds);
   if (walking) {
     const samples = actor.walkGround;
     const duration = actor.actions.get('Walk').getClip().duration;
@@ -150,13 +165,35 @@ export function poseModel(object, pose = 'idle', seconds = 0) {
     const low = Math.floor(frame);
     actor.pivot.position.y = T.MathUtils.lerp(samples[low], samples[(low + 1) % samples.length], frame - low) * actor.pivot.scale.y;
   }
-  if (pose === 'carry' || pose === 'walk-carry' || pose === 'work') {
-    for (const [i, side] of ['Left','Right'].entries()) {
-      const reach = pose === 'work' ? 0.22 * Math.sin(seconds * 2.8 + i * 2.5) : 0;
-      rotate(actor, side + 'Arm', -0.37 - reach);
-      rotate(actor, side + 'ForeArm', -0.98 + reach);
+  if (pose==='sit' && !context.y && Number.isFinite(context.x) && Number.isFinite(context.z))
+    seatFeet(actor,groundHeight(context.x,context.z)-.04);
+  if (actor.tool) {
+    const atRange = context.station==='kitchen', atBar = context.station==='bar';
+    actor.tool.visible = actor.tool.name==='guest-reading-book' ? reading(pose,context) :
+      pose==='work' || (pose==='idle' && (atRange || atBar));
+  }
+  actor.surfaceOffset=(pose==='work' || pose==='idle') ? worktopOffset(context) : 0;
+  if (actor.tool?.visible && pose==='idle' && context.station==='kitchen') toolAt(actor,-.152,.697+actor.surfaceOffset,.864,-Math.PI/2);
+  if (actor.tool?.visible && pose==='idle' && context.station==='bar') toolAt(actor,-.075,.655+actor.surfaceOffset,.473,-.28);
+  if (pose === 'carry' || pose === 'walk-carry') {
+    for (const side of sides) {
+      rotate(actor, side + 'Arm', -0.37);
+      rotate(actor, side + 'ForeArm', -0.98);
       if (side === 'Right' && actor.bones.has('ServingTray')) rotate(actor, 'RightHand', 1.35);
     }
     rotate(actor, 'Head', 0.08, Math.sin(seconds * 0.9) * 0.08);
+  }
+  characterMotion(actor,pose,seconds,context);
+  if (actor.transition) {
+    const {start,joints,hips,tool} = actor.transition;
+    const weight=T.MathUtils.smootherstep(liveClock-start,0,.58);
+    if (weight===1) {actor.transition=null;return;}
+    for (const [name,previous] of joints) actor.bones.get(name).bone.quaternion.slerp(previous,1-weight);
+    actor.bones.get('Hips').bone.position.lerp(hips,1-weight);
+    plantFeet(actor);
+    if (tool && actor.tool.visible) {
+      actor.tool.position.lerp(tool.p,1-weight);
+      actor.tool.quaternion.slerp(tool.q,1-weight);
+    }
   }
 }
