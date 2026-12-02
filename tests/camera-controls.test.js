@@ -10,7 +10,7 @@ function send(canvas, type, props) {
   return event;
 }
 
-test('primary drag and direct touch pan; secondary drag and paired touch orbit', () => {
+test('primary drag and one contact pan; secondary drag orbits; contact pairs use the swipe handler', () => {
   const orbit = new OrbitControls(new OrthographicCamera());
   const canvas = new EventTarget();
   configureCameraControls(orbit,canvas);
@@ -18,10 +18,10 @@ test('primary drag and direct touch pan; secondary drag and paired touch orbit',
   assert.equal(orbit.mouseButtons.RIGHT,MOUSE.ROTATE);
   assert.equal(orbit.mouseButtons.MIDDLE,MOUSE.DOLLY);
   assert.equal(orbit.touches.ONE,TOUCH.PAN);
-  assert.equal(orbit.touches.TWO,TOUCH.DOLLY_ROTATE);
+  assert.equal(orbit.touches.TWO,null);
 });
 
-test('fractional and axial pixel gestures orbit around a fixed target at fixed scale; pinch and line wheels reach zoom', () => {
+test('pixel swipes zoom vertically and yaw horizontally without tilting; pinch and line wheels reach native zoom', () => {
   const camera = new OrthographicCamera(-5,5,4,-4,.1,100);
   camera.position.set(4,4,8);
   const orbit = new OrbitControls(camera);
@@ -30,13 +30,16 @@ test('fractional and axial pixel gestures orbit around a fixed target at fixed s
   const target = orbit.target.clone(), distance = orbit.getDistance();
   const canvas = Object.assign(new EventTarget(),{clientHeight:800});
   const dispose = configureCameraControls(orbit,canvas);
-  for (const [deltaX,deltaY] of [[.4,0],[0,1],[12,10]]) {
+  for (const [deltaX,deltaY] of [[.4,0],[0,1],[3,-25],[-5,40],[12,10]]) {
     const azimuth = orbit.getAzimuthalAngle(), polar = orbit.getPolarAngle();
+    const initialZoom = camera.zoom;
+    const horizontal = Math.abs(deltaX)>Math.abs(deltaY);
     assert.ok(send(canvas,'wheel',{deltaX,deltaY,deltaMode:0}).defaultPrevented);
-    assert.equal(Math.abs(orbit.getAzimuthalAngle()-azimuth)>1e-5,!!deltaX);
-    assert.equal(Math.abs(orbit.getPolarAngle()-polar)>1e-5,!!deltaY);
+    assert.equal(Math.abs(orbit.getAzimuthalAngle()-azimuth)>1e-5,horizontal);
+    assert.equal(Math.abs(orbit.getPolarAngle()-polar)>1e-5,false);
     assert.ok(orbit.target.distanceTo(target)<1e-9 && Math.abs(distance-orbit.getDistance())<1e-9);
-    assert.equal(camera.zoom,1);
+    if (horizontal) assert.equal(camera.zoom,initialZoom);
+    else assert.equal(Math.sign(camera.zoom - initialZoom),-Math.sign(deltaY));
   }
   for (const props of [{ctrlKey:true,deltaMode:0},{deltaMode:1},{deltaMode:2}])
     assert.equal(send(canvas,'wheel',{deltaX:0,deltaY:4,...props}).defaultPrevented,false);

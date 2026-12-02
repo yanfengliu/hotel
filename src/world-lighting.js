@@ -1,75 +1,124 @@
 import * as T from 'three';
 import { rooms } from './layout.js';
+import { getSuiteLayout } from './suite-design.js';
+
+// Elevation of the sun controls both the warm direct light and the scattered skylight.
+// Colors are converted to linear light before interpolation.
+const atmosphere=[
+  [-.20,'#aec5e5','#adbbd1','#747779','#344956',.38,.79],
+  [-.07,'#d3b7c9','#abaec8','#928a91','#727c88',.29,.92],
+  [ .03,'#ffa26d','#c0bccb','#ad9389','#ae9e96',.88,1.09],
+  [ .17,'#ffc68b','#d1d3dc','#bca28d','#b5aa98',1.65,1.20],
+  [ .49,'#ffe0b2','#dde5ee','#b8ac95','#b5bcab',2.12,1.27],
+  [ .90,'#fff0d5','#e7eef5','#bbb399','#b5c2ad',2.48,1.39],
+].map(([height,sun,sky,ground,horizon,key,fill])=>({
+  height,sun:new T.Color(sun),sky:new T.Color(sky),ground:new T.Color(ground),
+  horizon:new T.Color(horizon),key,fill,
+}));
+
+function makeFalloff() {
+  const size=64,pixels=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const radial=Math.hypot((2*x+1)/size-1,(2*y+1)/size-1);
+    const k=(y*size+x)*4;
+    pixels[k]=pixels[k+1]=pixels[k+2]=255;
+    pixels[k+3]=Math.round(255*Math.exp(-4*radial*radial)*(1-T.MathUtils.smoothstep(radial,.62,1)));
+  }
+  const map=new T.DataTexture(pixels,size,size);
+  map.minFilter=map.magFilter=T.LinearFilter;map.needsUpdate=true;
+  return map;
+}
 
 export function createHotelLighting(scene,renderer) {
-  const sky=new T.HemisphereLight('#e8f1ff','#a19c83',1.38);
-  const sunlight=new T.DirectionalLight('#fff0ce',2.5);
-  sunlight.position.set(-24,44,23);
-  sunlight.castShadow=true;
-  sunlight.shadow.mapSize.set(2048,2048);
+  const sky=new T.HemisphereLight(),sunlight=new T.DirectionalLight();
+  sky.name='Sky and ground bounce';sunlight.name='Directional daylight';
+  sunlight.castShadow=true;sunlight.shadow.mapSize.set(2048,2048);
   Object.assign(sunlight.shadow.camera,{left:-32,right:32,top:30,bottom:-30,near:.2,far:120});
-  sunlight.shadow.bias=-.0002;
-  sunlight.shadow.normalBias=.025;
-  sunlight.shadow.radius=2.2;
+  sunlight.shadow.bias=-.0002;sunlight.shadow.normalBias=.025;sunlight.shadow.radius=2.2;
+  scene.background??=new T.Color();
+  scene.fog=new T.Fog(scene.background,96,174);
   scene.add(sky,sunlight);
 
-  const fixtures=[];
-  function light(x,y,z,power,range,color='#ffd092') {
-    const lamp=new T.PointLight(color,0,range,2);
-    lamp.position.set(x,y,z);
-    scene.add(lamp);
-    fixtures.push({lamp,power});
+  const fixtures=new T.Group();fixtures.name='Evening fixtures';scene.add(fixtures);
+  const points=[];
+  function light(name,x,y,z,power,range,color,decay=2) {
+    const lamp=new T.PointLight(color,0,range,decay);lamp.name=name;lamp.position.set(x,y,z);
+    fixtures.add(lamp);points.push({lamp,power});
   }
-  for(const x of [-12,-4,4,12]) light(x,3.65,-8.25,26,11.5);
-  light(-11.6,3.9,3,48,13);
-  light(1.9,4,2.2,49,13.5);
-  light(10.4,3.9,4.1,35,11);
-  light(0,2.35,8.4,8,6);
-  for(const x of [-15,5.5,15]) light(x,2.74,10.35,8,6,'#ffbd6f');
-
-  const c=document.createElement('canvas');
-  c.width=c.height=64;
-  const ctx=c.getContext('2d');
-  const halo=ctx.createRadialGradient(32,32,0,32,32,32);
-  halo.addColorStop(0,'rgba(255,237,186,1)');
-  halo.addColorStop(.14,'rgba(255,218,131,.90)');
-  halo.addColorStop(.38,'rgba(255,194,104,.32)');
-  halo.addColorStop(1,'rgba(255,146,66,0)');
-  ctx.fillStyle=halo;ctx.fillRect(0,0,64,64);
-  const map=new T.CanvasTexture(c);
-  const glow=new T.SpriteMaterial({map,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
-  const glows=[];
+  const map=makeFalloff();
+  const glow=new T.SpriteMaterial({map,color:'#ffd5a0',depthWrite:false,transparent:true,blending:T.AdditiveBlending});
   function bulb(x,y,z,size) {
-    const s=new T.Sprite(glow);
-    s.position.set(x,y,z);s.scale.set(size,size,1);glows.push(s);scene.add(s);
+    const sprite=new T.Sprite(glow);sprite.scale.set(size,size,1);sprite.position.set(x,y,z);fixtures.add(sprite);
   }
-  for(const x of [-15,5.5,15])bulb(x,2.84,10.35,1.32);
-  for(const r of rooms)bulb(r.x-1.68,.77,-10.58,.74);
-  const daylightColor = new T.Color('#e8f1ff'), nightSky = new T.Color('#7398c3');
-  const warmGround = new T.Color('#a19c83'), nightGround = new T.Color('#5d6379');
-  const dayHorizon = new T.Color('#92a376'), nightHorizon = new T.Color('#273846');
-  const daySun = new T.Color('#fff0ce'), nightSun = new T.Color('#90b6ef');
+
+  // The shade is part of a baked nightstand mesh. A translucent linen sleeve
+  // follows its tapered drum and leaves the brass cap, rim and stem visible.
+  const linen=new T.MeshBasicMaterial({color:'#ffc78a',transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+  const shade=new T.CylinderGeometry(.108,.125,.131,18);
+  const shades=new T.InstancedMesh(shade,linen,rooms.length);
+  const placement=new T.Object3D();shades.name='Lit linen shades';fixtures.add(shades);
+  rooms.forEach((room,i)=>{
+    const {lamp}=getSuiteLayout(room);
+    // Props stand 32 mm above the cutaway floor; the socket sits just behind center.
+    const z=lamp.z-.035,bulbHeight=.845;
+    light('Bedside '+room.id,lamp.x,bulbHeight,z,2.90,5.45,'#ffd098',1.12);
+    bulb(lamp.x,bulbHeight,z,.56);
+    placement.position.set(lamp.x,bulbHeight,z);placement.scale.set(1,1,1.292);
+    placement.updateMatrix();shades.setMatrixAt(i,placement.matrix);
+  });
+  light('Dining room',-11.3,3.60,3.25,49,13.6,'#ffce98');
+  light('Reception',1.90,3.45,2.2,37,12.8,'#ffe0af');
+  light('Lounge',11.65,3.15,4.1,27,10.6,'#ffcf98');
+
+  // The streetlights cast broad pools on the paving in one draw. Reserve the
+  // real point lights for rooms, where the light must wrap around furniture.
+  const spill=new T.MeshBasicMaterial({map,color:'#efbd84',transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+  const paving=new T.PlaneGeometry(),street=[-15,5.5,15];
+  const pools=new T.InstancedMesh(paving,spill,street.length);
+  pools.name='Streetlight pools';
+  const glass=new T.CylinderGeometry(.199,.199,.386,12,1,true);
+  const lanterns=new T.InstancedMesh(glass,linen,street.length);
+  lanterns.name='Lit street lanterns';fixtures.add(pools,lanterns);
+  street.forEach((x,i)=>{
+    bulb(x,2.8,10.35,1.04);
+    placement.rotation.set(0,0,0);placement.scale.set(1,1,1);placement.position.set(x,2.8,10.35);
+    placement.updateMatrix();lanterns.setMatrixAt(i,placement.matrix);
+    placement.position.set(x,.031,10.0);placement.scale.set(5.15,3.10,1);
+    placement.rotation.x=-Math.PI/2;placement.updateMatrix();pools.setMatrixAt(i,placement.matrix);
+  });
+
+  const latitude=T.MathUtils.degToRad(43),declination=T.MathUtils.degToRad(14);
+  const cosLat=Math.cos(latitude),sinLat=Math.sin(latitude);
+  const cosDec=Math.cos(declination),sinDec=Math.sin(declination);
   let previous=null;
   function setTime(minute) {
     if(minute===previous)return;
     previous=minute;
-    const hour=T.MathUtils.euclideanModulo(minute,1440)/60;
-    const angle=(hour-5.65)*Math.PI/13.8;
-    const height=Math.sin(angle);
-    const day=T.MathUtils.smoothstep(height,-.10,.21);
-    const midday=Math.max(0,height);
-    sunlight.intensity=.29+day*(.85+1.58*midday);
-    sunlight.color.copy(nightSun).lerp(daySun,day);
-    sky.intensity=.45+day*.68+midday*.32;
-    sky.color.copy(nightSky).lerp(daylightColor,day);
-    sky.groundColor.copy(nightGround).lerp(warmGround,day);
-    scene.background.copy(nightHorizon).lerp(dayHorizon,day);
-    renderer.toneMappingExposure=.99+.055*midday;
-    const lamps=1-T.MathUtils.smoothstep(height,.015,.29);
-    for(const {lamp,power} of fixtures){lamp.intensity=power*lamps;lamp.visible=lamps>.01;}
-    glow.opacity=lamps*.88;
-    for(const s of glows)s.visible=lamps>.01;
+    const hour=T.MathUtils.euclideanModulo(minute,1440)/60,angle=(hour-12.6)*Math.PI/12;
+    const cosHour=Math.cos(angle),height=sinLat*sinDec+cosLat*cosDec*cosHour;
+    let i=1;while(i<atmosphere.length-1 && height>atmosphere[i].height)i++;
+    const a=atmosphere[i-1],b=atmosphere[i],t=T.MathUtils.smoothstep(height,a.height,b.height);
+    const mix=T.MathUtils.lerp;
+    sunlight.color.lerpColors(a.sun,b.sun,t);sunlight.intensity=mix(a.key,b.key,t);
+    sky.color.lerpColors(a.sky,b.sky,t);sky.groundColor.lerpColors(a.ground,b.ground,t);
+    sky.intensity=mix(a.fill,b.fill,t);scene.background.lerpColors(a.horizon,b.horizon,t);
+    scene.fog.color.copy(scene.background);
+    const night=1-T.MathUtils.smoothstep(height,-.20,.02);
+    sunlight.position.set(cosDec*Math.sin(angle),Math.max(.095,height)+night*.46,
+      sinLat*cosDec*cosHour-cosLat*sinDec).normalize().multiplyScalar(55);
+    renderer.toneMappingExposure=1.035+.04*night;
+
+    const on=1-T.MathUtils.smoothstep(height,.015,.40);
+    fixtures.visible=on>.001;
+    for(const {lamp,power} of points)lamp.intensity=power*on;
+    if(fixtures.visible){
+      glow.opacity=.55*on;linen.opacity=.74*on;spill.opacity=.48*on;
+    }
   }
   setTime(490);
-  return {setTime,dispose(){map.dispose();glow.dispose();sunlight.shadow.dispose();}};
+  return {setTime,dispose(){
+    fixtures.removeFromParent();sunlight.removeFromParent();sky.removeFromParent();
+    map.dispose();glow.dispose();linen.dispose();spill.dispose();shade.dispose();paving.dispose();
+    shades.dispose();pools.dispose();glass.dispose();lanterns.dispose();sunlight.shadow.dispose();
+  }};
 }

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { actorPose, loadModels, makeModel, poseModel, releaseModel } from './assets.js';
+import { dishModels } from './dining-menu.js';
 import { actorElevation } from './actor-floor.js';
 import { configureCameraControls, onCanvasTap } from './camera-controls.js';
 import { rooms } from './layout.js';
@@ -64,7 +65,7 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   sceneHost.append(overlay);let showLabels=true;
   const labelData=[
     ['Guest wing',-2.1,2.95,-12.1,'rooms'],
-    ['Dining room',-13.25,1.65,6.80,'restaurant'],
+    ['Dining room',-14.66,1.23,1.08,'restaurant'],
     ['Reception',2.40,2.15,.8,'lobby'],
     ['Housekeeping',12.15,1.83,-1.95,'laundry']
   ];
@@ -112,7 +113,7 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   function setView(id){if(!focus[id])return;view=id;previousView=id;fit(viewSpec(id));}
   resize();setView('overview');
   renderer.render(scene,camera);
-  const loadedIds=new Set([...props.map(p=>p.id),...actorModels,'silver-room-service-cloche','folded-linen-bundle','detachable-supply-crate','vintage-roadster-coupe']);
+  const loadedIds=new Set([...props.map(p=>p.id),...dishModels,...actorModels,'silver-room-service-cloche','folded-linen-bundle','detachable-supply-crate','vintage-roadster-coupe']);
   await loadModels(loadedIds,onProgress);
   if(closed)return;
   for(const p of props){const m=makeModel(p.id,p);m.position.set(p.x,p.y||.032,p.z);m.rotation.y=p.ry;scene.add(m);}
@@ -151,23 +152,12 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
         const pose=actorPose(a);
         poseModel(obj,pose,a.moving?obj.userData.phase:clock,a,snap?undefined:clock);
         const load=carriedProps[a.role];
-        const atRoomTable=a.state==='eating' && a.station?.endsWith('Chair');
-        const atDiningTable=a.state==='eating' && a.station?.startsWith('table');
-        const onTable=atRoomTable || atDiningTable;
-        if(load && (pose.includes('carry') || onTable) && !obj.userData.payload) {
+        if(load && pose.includes('carry') && !obj.userData.payload) {
           const payload=makeModel(load.id,{width:load.width});
           payload.position.set(0,load.y,load.z);
-          obj.add(payload);
-          obj.userData.payload=payload;
-          obj.userData.dome=payload.getObjectByName('ClocheDome');
+          obj.add(payload);obj.userData.payload=payload;
         }
-        if(obj.userData.payload){
-          obj.userData.payload.visible=pose.includes('carry') || onTable;
-          if(obj.userData.dome)obj.userData.dome.visible=!onTable;
-          if(atRoomTable)obj.userData.payload.position.set(.20,.637,.75);
-          else if(atDiningTable)obj.userData.payload.position.set(.02,.729,.50);
-          else obj.userData.payload.position.set(0,load.y,load.z);
-        }
+        if(obj.userData.payload)obj.userData.payload.visible=pose.includes('carry');
       }
       obj.userData.lastX=a.x;obj.userData.lastZ=a.z;
     }
@@ -192,6 +182,7 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
       drawAgents(snapshot.agents||[],people,false,dt,snapMotion);drawAgents(snapshot.vehicles||[],cars,true,dt,snapMotion);
       updateDoors(snapshot.agents||[],dt,snapMotion);
       lighting.setTime(snapshot.minute);
+      architecture.userData.writeMenu(snapshot.service.period);
       if(chosen?.type==='agent'&&people.has(chosen.id)){
         const p=people.get(chosen.id).position;selection.position.set(p.x,.09,p.z);selection.scale.setScalar(1);selection.visible=true;
       }else if(chosen?.type==='room'){

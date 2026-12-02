@@ -51,14 +51,21 @@ export async function checkCamera(page, capture) {
   assert.ok(pan.travel>25 && pan.shapeError<1 && Math.abs(pan.scale-1)<.004, 'Primary drag must translate the hotel: '+JSON.stringify(pan));
   await page.screenshot({path:resolve(capture,'camera-pan.png')});
 
-  for (const [dx,dy] of [[48,0],[0,38],[32,-22]]) {
+  for (const [dx,dy] of [[48,0],[32,-22]]) {
     const before = await reset();
     await page.mouse.move(700,520);
     await page.mouse.wheel(dx,dy);
     const change = compare(before,await landmarks(page));
-    assert.ok(change.shapeError>2, 'Two-finger motion on each axis must orbit: '+JSON.stringify({dx,dy,change}));
+    assert.ok(change.shapeError>2, 'Horizontal two-finger movement must orbit: '+JSON.stringify({dx,dy,change}));
   }
   await page.screenshot({path:resolve(capture,'camera-orbit.png')});
+  for (const [dx,dy] of [[0,38],[5,-42],[-6,51]]) {
+    const before = await reset();
+    await page.mouse.move(700,520); await page.mouse.wheel(dx,dy);
+    const change = compare(before,await landmarks(page));
+    assert.ok(change.shapeError<1 && Math.sign(change.scale-1)===-Math.sign(dy) && Math.abs(change.scale-1)>.02,
+      'Vertical swipes zoom without orbiting: '+JSON.stringify({dx,dy,change}));
+  }
   const beforeSecondary = await reset();
   await page.mouse.move(700,520);
   await page.mouse.down({button:'right'});await page.mouse.move(755,525,{steps:5});await page.mouse.up({button:'right'});
@@ -88,6 +95,12 @@ export async function checkCamera(page, capture) {
     await dispatch('touchEnd',[]);
     const two = compare(beforeTwo,await landmarks(page));
     assert.ok(two.shapeError>2,'Two contacts rotate: '+JSON.stringify(two));
+    const beforeVertical = await reset();
+    await dispatch('touchStart',[[1,630,500],[2,750,500]]);
+    for (const dy of [-10,-20,-30,-40]) await dispatch('touchMove',[[1,632,500+dy],[2,752,500+dy]]);
+    await dispatch('touchEnd',[]);
+    const vertical = compare(beforeVertical,await landmarks(page));
+    assert.ok(vertical.scale>1.02 && vertical.shapeError<1,'Two-contact vertical swipe zooms without orbiting: '+JSON.stringify(vertical));
     const beforeSpread = await reset();
     await dispatch('touchStart',[[1,630,500],[2,750,500]]);
     for (const dx of [5,10,15,20]) await dispatch('touchMove',[[1,630-dx,500],[2,750+dx,500]]);

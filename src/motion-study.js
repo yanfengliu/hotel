@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { dishModels } from './dining-menu.js';
 import { actorPose, loadModels, poseModel, releaseModel } from './assets.js';
 import { configureCameraControls } from './camera-controls.js';
 import { makeStage, showSample } from './motion-study-stage.js';
@@ -29,7 +30,7 @@ function makeFloorMap(renderer) {
 async function openStudy() {
   const samples = collectMotionSamples();
   const ids = Object.values(samples).flat().flatMap(({ person, props }) => [person.model, ...props.map(p => p.id)]);
-  await loadModels(ids);
+  await loadModels([...ids,...dishModels]);
   const canvas = byId('motion-world');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));

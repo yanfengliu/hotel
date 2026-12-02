@@ -1,7 +1,11 @@
 import { rooms } from './layout.js';
+import { getSuiteLayout } from './suite-design.js';
 
 const rugs = [
-  ...rooms.map(r=>[r.x-.44,-8.8,2.75,3.64]),
+  ...rooms.map(room=>{
+    const {x,z,width,length}=getSuiteLayout(room).rug;
+    return [x,z,width,length];
+  }),
   [2.7,.66,4.23,2.42], [10.4,4.5,7.65,4.85], [0,8.48,2.63,1.25],
 ];
 

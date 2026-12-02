@@ -71,6 +71,8 @@ function loungeSeat(s) {
 
 export function dropIn(s,kind) {
   const a=guest(s,'streetExit');
+  // Neighbors at breakfast and evening walk-ins have their own wardrobe rotation.
+  a.model=guestModels[(a.number+2)%guestModels.length];
   a.role='Diner';a.visitKind=kind;a.waitAt=s.now;
   send(a,'diningEntry','walkIn','Arriving for '+kind.toLowerCase());
 }

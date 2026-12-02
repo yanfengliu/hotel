@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { Raycaster, Vector3 } from 'three';
 import { actorPose, loadModels, poseModel, releaseModel } from '../src/assets.js';
+import { dishModels } from '../src/dining-menu.js';
 import { collectMotionSamples } from '../src/motion-study-samples.js';
 import { makeStage, showSample } from '../src/motion-study-stage.js';
 
@@ -16,6 +17,7 @@ test('both deformed shoes meet the rendered motion-study floor throughout each s
     return fetchRemote(url, ...args);
   });
   const samples = Object.values(collectMotionSamples()).flat();
+  await loadModels(dishModels);
   await loadModels(samples.flatMap(({ person, props }) => [person.model, ...props.map(p => p.id)]));
   const stage = makeStage(null);
   const down = new Vector3(0, -1, 0), vertex = new Vector3(), ray = new Raycaster();

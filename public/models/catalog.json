@@ -3,6 +3,47 @@
   "revision": "eef001e5b78282ccaa37ac0219dd761afa23aa2b",
   "license": "MIT",
   "models": {
+    "arched-floor-mirror": {
+      "title": "Arched Brass Cheval Floor Mirror",
+      "code": "HR-14",
+      "tags": [
+        "arched",
+        "bedroom",
+        "brass",
+        "cheval",
+        "dressing",
+        "furniture",
+        "glass",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "marble",
+        "metal",
+        "mirror",
+        "prop",
+        "residential",
+        "stone",
+        "suite"
+      ],
+      "pack": "hotel-rooms",
+      "triangles": 856,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.3919999897480011,
+          1.1920928133513087e-10,
+          -0.31299999356269836
+        ],
+        [
+          0.3919999897480011,
+          1.8509999513626099,
+          0.31299999356269836
+        ]
+      ],
+      "bytes": 12682,
+      "sha256": "2ffc540ecdb2e2f139b9a50936001177e8400e49e65a2625e76b037798c5c4f9"
+    },
     "architectural-wine-cabinet": {
       "title": "Illuminated Wine Display Cabinet",
       "code": "HD-11",
@@ -203,6 +244,83 @@
       "bytes": 44359,
       "sha256": "8063364ba99fd22e7b8660f60f86e8b42be249db2f5259fc15b528bbf3a83aba"
     },
+    "berry-tart": {
+      "title": "Berry Tart",
+      "code": "AS-10",
+      "sourceModel": "airport-pastry-vitrine",
+      "sourcePart": "PastryVitrine",
+      "sourceRegion": [
+        -0.45,
+        0.84,
+        0.05,
+        -0.43,
+        0.9,
+        0.07
+      ],
+      "tags": [
+        "bakery",
+        "breakfast",
+        "dessert",
+        "food"
+      ],
+      "pack": "airport-store-retail",
+      "triangles": 1036,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.530350387096405,
+          0.828000009059906,
+          -0.03500000014901161
+        ],
+        [
+          -0.3496496379375458,
+          0.9200000166893005,
+          0.1550000011920929
+        ]
+      ],
+      "bytes": 15304,
+      "sha256": "d73fa74a885983b21e572d414a89d52806596f301d3d31fc1212b2365f231a0d"
+    },
+    "brass-arc-floor-lamp": {
+      "title": "Sculptural Brass Arc Floor Lamp",
+      "code": "HR-18",
+      "tags": [
+        "brass",
+        "floor-lamp",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "lamp",
+        "lighting",
+        "living-room",
+        "lounge",
+        "metal",
+        "office",
+        "prop",
+        "residential",
+        "stone",
+        "suite",
+        "travertine"
+      ],
+      "pack": "hotel-rooms",
+      "triangles": 672,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.5682535767555237,
+          -7.599592066753758e-10,
+          -0.3799999952316284
+        ],
+        [
+          0.7419999837875366,
+          2.13720440864563,
+          0.4050000011920929
+        ]
+      ],
+      "bytes": 11469,
+      "sha256": "4f3cbae12beb077c27939e036330de5d2fe0cca9a65b868d5aec8e72afd2047c"
+    },
     "brass-bellman-cart": {
       "title": "Brass Birdcage Luggage Cart",
       "code": "HL-03",
@@ -238,6 +356,43 @@
       ],
       "bytes": 22224,
       "sha256": "106d49bb3f95d8d1fb8a6d65579a6e95c855657ed0efeac2cc76196fb223d268"
+    },
+    "breakfast-cup": {
+      "title": "Ceramic Tea Cup",
+      "code": "HP-13",
+      "sourceModel": "terry-bathrobe-lounger",
+      "sourcePart": "HerbalTeaCup",
+      "sourceRegion": [
+        -0.07,
+        0,
+        0,
+        0.07,
+        0.1,
+        0.1
+      ],
+      "tags": [
+        "breakfast",
+        "cup",
+        "drink",
+        "tableware"
+      ],
+      "pack": "hotel-people",
+      "triangles": 888,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.09700000286102295,
+          -0.015000001527369022,
+          -0.02921988070011139
+        ],
+        [
+          0.07100000232458115,
+          0.09179423004388809,
+          0.10921987891197205
+        ]
+      ],
+      "bytes": 8505,
+      "sha256": "b565efee0e53669bdcfd1143bbf29ec49cf63928c1fbbd2bc1de66eadbb26018"
     },
     "business-flyer": {
       "title": "Business Flyer",
@@ -316,6 +471,43 @@
       ],
       "bytes": 46665,
       "sha256": "6224bb5eaf59093bccecc6bcc33c859236c050a485bdb5581f91632999f7e502"
+    },
+    "butter-croissant": {
+      "title": "Butter Croissant",
+      "code": "AS-10",
+      "sourceModel": "airport-pastry-vitrine",
+      "sourcePart": "PastryPlatters",
+      "sourceRegion": [
+        -0.55,
+        0.05,
+        -0.01,
+        -0.41,
+        0.07,
+        0.04
+      ],
+      "tags": [
+        "bakery",
+        "breakfast",
+        "food",
+        "pastry"
+      ],
+      "pack": "airport-store-retail",
+      "triangles": 668,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.5849999785423279,
+          0.00899999774992466,
+          -0.05900000035762787
+        ],
+        [
+          -0.375,
+          0.10899999737739563,
+          0.06897114217281342
+        ]
+      ],
+      "bytes": 13898,
+      "sha256": "d1434ac22d67dc8ea58a385ee163b39fb4a23b8cf8375ae54843879d3b770391"
     },
     "cast-iron-gas-range": {
       "title": "Cast-Iron Gas Range",
@@ -424,6 +616,42 @@
       "bytes": 1568,
       "sha256": "4932f39c4f974d7ade0681cd172274e66326054844d68ea795fc1ad3b357de6d"
     },
+    "chocolate-muffin": {
+      "title": "Chocolate Muffin",
+      "code": "AS-10",
+      "sourceModel": "airport-pastry-vitrine",
+      "sourcePart": "PastryVitrine",
+      "sourceRegion": [
+        -0.49,
+        1.3,
+        0.01,
+        -0.47,
+        1.39,
+        0.03
+      ],
+      "tags": [
+        "bakery",
+        "breakfast",
+        "food"
+      ],
+      "pack": "airport-store-retail",
+      "triangles": 1032,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.5519999861717224,
+          1.284999966621399,
+          -0.04389910027384758
+        ],
+        [
+          -0.40799999237060547,
+          1.4270000457763672,
+          0.08800000697374344
+        ]
+      ],
+      "bytes": 14645,
+      "sha256": "f06ad7c7dc8bcd6b6213f7628c5df054dd5ca3081244a5d77dc8c9191b868f1d"
+    },
     "cocktail-shaker": {
       "title": "Cobbler Cocktail Shaker",
       "code": "HP-08",
@@ -487,6 +715,49 @@
       ],
       "bytes": 14917,
       "sha256": "451f90b47c1741893a4fa2eed36949ada7749cb81dabe37e0d2a460b1b3bdede"
+    },
+    "compact-minibar-fridge": {
+      "title": "Glass-Door Minibar Cooler",
+      "code": "HR-06",
+      "tags": [
+        "appliance",
+        "beverage",
+        "brass",
+        "cooler",
+        "door",
+        "fridge",
+        "glass",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "metal",
+        "minibar",
+        "office",
+        "prop",
+        "residential",
+        "shelf",
+        "suite",
+        "walnut",
+        "wood"
+      ],
+      "pack": "hotel-rooms",
+      "triangles": 896,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.3019999861717224,
+          -1.7881393032936899e-9,
+          -0.27000001072883606
+        ],
+        [
+          0.3019999861717224,
+          0.878000020980835,
+          0.3160000145435333
+        ]
+      ],
+      "bytes": 12638,
+      "sha256": "caa38f75194336759ff5a7ccf04b1b73eb7ad82ac5e62b78ab619207fcedf494"
     },
     "concierge-key-cabinet": {
       "title": "Pigeonhole Key & Mail Cabinet",
@@ -602,6 +873,42 @@
       ],
       "bytes": 13002,
       "sha256": "e746a667e37abb50141ad56e92feef35d3fbc8bc65e23d2bfc8926a623a96126"
+    },
+    "deli-sandwich": {
+      "title": "Deli Sandwich",
+      "code": "AS-04",
+      "sourceModel": "grab-and-go-cooler",
+      "sourcePart": "SandwichTrays",
+      "sourceRegion": [
+        -0.22,
+        0.07,
+        -0.01,
+        -0.2,
+        0.08,
+        0.01
+      ],
+      "tags": [
+        "food",
+        "lunch",
+        "sandwich"
+      ],
+      "pack": "airport-store-retail",
+      "triangles": 12,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.25999999046325684,
+          0.03999999910593033,
+          -0.060621779412031174
+        ],
+        [
+          -0.1599999964237213,
+          0.14499999582767487,
+          0.060621779412031174
+        ]
+      ],
+      "bytes": 834,
+      "sha256": "9dc4cc56a44d7f0bea74ec15c894f7132b9b3fd022a6c422f7e2bf5f81748977"
     },
     "detachable-supply-crate": {
       "title": "Strapped Supply Crate",
@@ -938,6 +1245,49 @@
       "bytes": 1549,
       "sha256": "264f2a26eb80df2ecaa150e1c11c8cc823ab578a7ddb13416e123cf1feb7988b"
     },
+    "folding-luggage-rack": {
+      "title": "Folding Wood Luggage Rack",
+      "code": "HR-05",
+      "tags": [
+        "bedroom",
+        "brass",
+        "folding",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "leather",
+        "luggage",
+        "metal",
+        "prop",
+        "rack",
+        "residential",
+        "stand",
+        "suitcase",
+        "suite",
+        "travel",
+        "walnut",
+        "wood"
+      ],
+      "pack": "hotel-rooms",
+      "triangles": 764,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.3425166606903076,
+          -1.19209286886246e-9,
+          -0.2619999945163727
+        ],
+        [
+          0.3425166606903076,
+          0.8119999766349792,
+          0.2759999930858612
+        ]
+      ],
+      "bytes": 11388,
+      "sha256": "bbab43e4d20fcd6147b0b3013493bc2f042409ca96a101604085dab9e1d239b0"
+    },
     "folding-teak-bistro-chair": {
       "title": "Folding Teak Garden Chair",
       "code": "GP-15",
@@ -1137,6 +1487,44 @@
       "bytes": 46799,
       "sha256": "609b84d983fc92beb1dd3fa4cf193fb2218642df780a3db9275ed15068e73993"
     },
+    "freestanding-soaking-tub": {
+      "title": "Freestanding Sculpted Soaking Tub",
+      "code": "HB-01",
+      "tags": [
+        "bathroom",
+        "bathtub",
+        "brass",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "limestone",
+        "metal",
+        "prop",
+        "residential",
+        "stone",
+        "teak",
+        "water",
+        "wood"
+      ],
+      "pack": "hotel-bath-spa",
+      "triangles": 1572,
+      "joints": 0,
+      "bounds": [
+        [
+          -1.0299999713897705,
+          0,
+          -0.44999998807907104
+        ],
+        [
+          1.0299999713897705,
+          1.030857801437378,
+          0.44999998807907104
+        ]
+      ],
+      "bytes": 26529,
+      "sha256": "cd457de8e7ae846c096cad58572a7b0f6321005221494282cbe8763d98b0cd0a"
+    },
     "front-desk-receptionist": {
       "title": "Front Desk Receptionist",
       "code": "HP-16",
@@ -1216,6 +1604,43 @@
       ],
       "bytes": 46668,
       "sha256": "216834552d4f8e4e965afdb725f0d4ecef2fb539a4c256d1bdde0036aa1f4e0b"
+    },
+    "greens-bite": {
+      "title": "Forkful of Market Greens",
+      "code": "AS-04",
+      "sourceModel": "grab-and-go-cooler",
+      "sourcePart": "GrabCooler",
+      "sourceRegion": [
+        -0.49,
+        0.94,
+        0.01,
+        -0.47,
+        0.96,
+        0.03
+      ],
+      "tags": [
+        "bite",
+        "food",
+        "greens",
+        "salad"
+      ],
+      "pack": "airport-store-retail",
+      "triangles": 108,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.016499999910593033,
+          1.9081958235744878e-17,
+          -0.01778930239379406
+        ],
+        [
+          0.016499999910593033,
+          0.010499417781829834,
+          0.01778930239379406
+        ]
+      ],
+      "bytes": 2396,
+      "sha256": "cde6cc47e4bc1ed02942e33742fec1f998bbab5580c79849fe48472971794e49"
     },
     "guest-reading-book": {
       "title": "Open Clothbound Book",
@@ -1635,6 +2060,46 @@
       "bytes": 44821,
       "sha256": "6a858cb389abc608da6618703ddebd94a6e101d1246933b4d8867d5301884846"
     },
+    "market-salad": {
+      "title": "Market Greens Bowl",
+      "code": "AS-04",
+      "sourceModel": "grab-and-go-cooler",
+      "sourcePart": "GrabCooler",
+      "sourceRegion": [
+        -0.49,
+        0.88,
+        0.01,
+        -0.47,
+        0.96,
+        0.03
+      ],
+      "movableParts": [
+        "EdiblePortion"
+      ],
+      "tags": [
+        "bowl",
+        "food",
+        "lunch",
+        "salad"
+      ],
+      "pack": "airport-store-retail",
+      "triangles": 856,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.5799999833106995,
+          0.8399999737739563,
+          -0.07999999821186066
+        ],
+        [
+          -0.3799999952316284,
+          0.9707760214805603,
+          0.12000000476837158
+        ]
+      ],
+      "bytes": 12367,
+      "sha256": "b24516dbb1b823464c6f6b50363ebe64a418f212d8f87e7f37bfa7f6a3054d21"
+    },
     "mediterranean-olive-urn": {
       "title": "Potted Mediterranean Olive Tree",
       "code": "GF-07",
@@ -1705,6 +2170,170 @@
       "bytes": 10531,
       "sha256": "f7f1e764465e3bb7d58448b945ba13c09a5e32634cc5bb0616d780aeb8a7ce1b"
     },
+    "modern-canopy-bed": {
+      "title": "Modern Four-Poster Canopy Bed",
+      "code": "HR-02",
+      "tags": [
+        "bed",
+        "bedroom",
+        "brass",
+        "canopy",
+        "canopy-bed",
+        "curtain",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "linen",
+        "metal",
+        "modern",
+        "prop",
+        "residential",
+        "sliding",
+        "suite",
+        "walnut",
+        "wood"
+      ],
+      "pack": "hotel-rooms",
+      "triangles": 588,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.9829999804496765,
+          2.98023217215615e-10,
+          -1.1030000448226929
+        ],
+        [
+          0.9829999804496765,
+          2.171999931335449,
+          1.1030000448226929
+        ]
+      ],
+      "bytes": 7995,
+      "sha256": "9ced054ce6d827f9158c6fc6b543d24c466969f97aa43a1f6c7c338d3cf5640b"
+    },
+    "modern-writing-desk": {
+      "title": "Architectural Writing Desk",
+      "code": "HR-07",
+      "tags": [
+        "brass",
+        "desk",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "lamp",
+        "leather",
+        "metal",
+        "modern",
+        "office",
+        "prop",
+        "residential",
+        "stone",
+        "study",
+        "suite",
+        "table",
+        "travertine",
+        "walnut",
+        "wood"
+      ],
+      "pack": "hotel-rooms",
+      "triangles": 656,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.7400000095367432,
+          1.490116086078075e-10,
+          -0.3400000035762787
+        ],
+        [
+          0.7400000095367432,
+          1.1899999380111694,
+          0.3400000035762787
+        ]
+      ],
+      "bytes": 9839,
+      "sha256": "baa40b265bc2ee67129fbbe8aee90a2e80db7bd7935cc4a2159222ee09249c65"
+    },
+    "nigiri-bite": {
+      "title": "Salmon and Rice Bite",
+      "code": "CM-03",
+      "sourceModel": "sushi-conveyor-counter",
+      "sourcePart": "NigiriPlates",
+      "sourceRegion": [
+        -0.76,
+        0.05,
+        -0.13,
+        -0.72,
+        0.11,
+        -0.11
+      ],
+      "tags": [
+        "bite",
+        "food",
+        "seafood",
+        "sushi"
+      ],
+      "pack": "culinary-market",
+      "triangles": 480,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.01850000023841858,
+          -1.734723475976807e-18,
+          -0.01171666570007801
+        ],
+        [
+          0.01850000023841858,
+          0.01762433350086212,
+          0.01171666570007801
+        ]
+      ],
+      "bytes": 5465,
+      "sha256": "61f3bedccb3036d770ac87a87ec845e55c0d61e7e4c0ce2bf091eef6dd7ffb95"
+    },
+    "nigiri-board": {
+      "title": "Nigiri on Cedar",
+      "code": "CM-03",
+      "sourceModel": "sushi-conveyor-counter",
+      "sourcePart": "NigiriPlates",
+      "sourceRegion": [
+        -0.76,
+        0,
+        -0.13,
+        -0.72,
+        0.11,
+        0.13
+      ],
+      "movableParts": [
+        "EdiblePortion"
+      ],
+      "tags": [
+        "dinner",
+        "food",
+        "seafood",
+        "sushi"
+      ],
+      "pack": "culinary-market",
+      "triangles": 972,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.8799999952316284,
+          0.0020000007934868336,
+          -0.23000000417232513
+        ],
+        [
+          -0.6000000238418579,
+          0.10894999653100967,
+          0.23000000417232513
+        ]
+      ],
+      "bytes": 9641,
+      "sha256": "9cc5ff7d0b10dfb95d4cbeb7d305567b603e7aab9d5ebc4b6e23d0da4a0dcf45"
+    },
     "open-wardrobe-closet": {
       "title": "Boutique Wardrobe Armoire",
       "code": "HR-10",
@@ -1745,6 +2374,42 @@
       ],
       "bytes": 10916,
       "sha256": "31032c66871321daa74039f9c0b1e5e2461004ab7d1c43492cabb91b70be3c26"
+    },
+    "orange-juice": {
+      "title": "Fresh Orange Juice",
+      "code": "AS-04",
+      "sourceModel": "grab-and-go-cooler",
+      "sourcePart": "GrabCooler",
+      "sourceRegion": [
+        -0.18,
+        1.55,
+        0.01,
+        -0.14,
+        1.57,
+        0.03
+      ],
+      "tags": [
+        "breakfast",
+        "drink",
+        "juice"
+      ],
+      "pack": "airport-store-retail",
+      "triangles": 756,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.20809999108314514,
+          1.472000002861023,
+          -0.028099998831748962
+        ],
+        [
+          -0.11190000176429749,
+          1.6538186073303223,
+          0.06809999793767929
+        ]
+      ],
+      "bytes": 6636,
+      "sha256": "ef3204a6ea1045119a37c5baea6ce6825b421aef79873c70b754a3d1988397ff"
     },
     "panel-twin-bed": {
       "title": "Paneled Wood Twin Bed",
@@ -1875,6 +2540,39 @@
       "bytes": 8925,
       "sha256": "9383329f0ed12dfa8e64e7c387246a81bea46b2059aee11ae0425089d9d87a61"
     },
+    "roast-bite": {
+      "title": "House Roast Bite",
+      "code": "HO-12",
+      "sourceModel": "silver-room-service-cloche",
+      "sourcePart": "Asset/StaticMatte",
+      "sourceVertices": [
+        240,
+        480
+      ],
+      "tags": [
+        "bite",
+        "dinner",
+        "food",
+        "roast"
+      ],
+      "pack": "hotel-architecture-ops",
+      "triangles": 80,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.01600000075995922,
+          0,
+          -0.013000000268220901
+        ],
+        [
+          0.01600000075995922,
+          0.020999999716877937,
+          0.013000000268220901
+        ]
+      ],
+      "bytes": 2496,
+      "sha256": "9856e61e4c20171454a3cec4bf3271ec93a93f3f965303d36be67f8157ac8e27"
+    },
     "rolling-laundry-hamper": {
       "title": "Canvas Rolling Linen Hamper",
       "code": "HO-08",
@@ -1978,11 +2676,48 @@
       "bytes": 55402,
       "sha256": "496527e48e50a4a741bc07f8f9461c2274e6e122841d7e1a788b715d2932c282"
     },
+    "side-plate": {
+      "title": "Ivory Side Plate",
+      "code": "HP-13",
+      "sourceModel": "terry-bathrobe-lounger",
+      "sourcePart": "HerbalTeaCup",
+      "sourceRegion": [
+        -0.01,
+        -0.03,
+        0.03,
+        0.01,
+        -0.02,
+        0.05
+      ],
+      "tags": [
+        "ceramic",
+        "plate",
+        "tableware"
+      ],
+      "pack": "hotel-people",
+      "triangles": 64,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.0949999988079071,
+          -0.03099999949336052,
+          -0.054999999701976776
+        ],
+        [
+          0.0949999988079071,
+          -0.013000000268220901,
+          0.13500000536441803
+        ]
+      ],
+      "bytes": 1399,
+      "sha256": "fdbcad4a906c0d376e474d49062c99ba41c65c0c756435a41b19867eaf8f4858"
+    },
     "silver-room-service-cloche": {
       "title": "Silver Domed Service Cloche",
       "code": "HO-12",
       "movableParts": [
-        "ClocheDome"
+        "ClocheDome",
+        "EdiblePortion"
       ],
       "tags": [
         "brass",
@@ -2013,8 +2748,8 @@
           0.22100000083446503
         ]
       ],
-      "bytes": 31336,
-      "sha256": "deb6368ad7aa67367efc3e6b1ab769d9a5d2ba28c460f10d8f4048b9063febd1"
+      "bytes": 31058,
+      "sha256": "07a9e9765ebc9d2c5bb349af598c9cbb6373574edf6aa0092ebac5fa7b68ec78"
     },
     "slatted-teak-garden-bench": {
       "title": "Lutyens Teak Garden Bench",
@@ -2050,6 +2785,35 @@
       ],
       "bytes": 12448,
       "sha256": "27ed7d8f29720bed82f5951c8b4fffff5ebfd1cc7e592d6338b25af9f8c52a39"
+    },
+    "stemmed-flute": {
+      "title": "Champagne Flute",
+      "code": "HP-15",
+      "sourceModel": "formal-evening-gala-guest",
+      "sourcePart": "ChampagneFlute",
+      "tags": [
+        "bar",
+        "drink",
+        "glass",
+        "tableware"
+      ],
+      "pack": "hotel-people",
+      "triangles": 412,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.050696250051259995,
+          -0.07586536556482315,
+          -0.021724456921219826
+        ],
+        [
+          0.050696250051259995,
+          0.2663746178150177,
+          0.12774792313575745
+        ]
+      ],
+      "bytes": 5389,
+      "sha256": "abf058bc50bf90a134445be996b836da9a3bf0180d1431ec442eea5c066be28c"
     },
     "summer-resort-vacationer": {
       "title": "Resort Summer Vacationer",
@@ -2130,6 +2894,36 @@
       "bytes": 45886,
       "sha256": "23437c4b5747a9d9b9b69c0810f654985bb269100b5f9433b126e5d3f08f90e4"
     },
+    "table-fork": {
+      "title": "Walnut Dinner Fork",
+      "code": "CC-13",
+      "sourceModel": "harvest-farmer",
+      "sourcePart": "HarvestTool",
+      "tags": [
+        "cutlery",
+        "dining",
+        "fork",
+        "tableware",
+        "utensil"
+      ],
+      "pack": "characters-civilian",
+      "triangles": 816,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.012000000104308128,
+          0,
+          -0.007000000216066837
+        ],
+        [
+          0.012000000104308128,
+          0.18000000715255737,
+          0.007000000216066837
+        ]
+      ],
+      "bytes": 12127,
+      "sha256": "0b0cf21157705d736917a679c663868bc1171e3166efb683bd63de8ca368b696"
+    },
     "travertine-coffee-table": {
       "title": "Travertine Coffee Table",
       "code": "HL-09",
@@ -2170,6 +2964,47 @@
       ],
       "bytes": 18134,
       "sha256": "ccf91136f01a468c634c219118f43917a11c42cf41ba6ca8675353718a76f4bf"
+    },
+    "tufted-foot-bench": {
+      "title": "Tufted Leather End-of-Bed Bench",
+      "code": "HR-12",
+      "tags": [
+        "bedroom",
+        "bench",
+        "brass",
+        "entryway",
+        "furniture",
+        "home",
+        "hospitality",
+        "hotel",
+        "interior",
+        "leather",
+        "metal",
+        "ottoman",
+        "prop",
+        "residential",
+        "storage",
+        "suite",
+        "walnut",
+        "wood"
+      ],
+      "pack": "hotel-rooms",
+      "triangles": 540,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.7099999785423279,
+          7.152557435219364e-10,
+          -0.2750000059604645
+        ],
+        [
+          0.7099999785423279,
+          0.5649999976158142,
+          0.2880000174045563
+        ]
+      ],
+      "bytes": 7263,
+      "sha256": "f52cebdfd885189e17eeeb0f88d3b7ea98f8a0772817581df53477edd17af9ad"
     },
     "upholstered-king-bed": {
       "title": "Upholstered Wingback King Bed",
@@ -2340,7 +3175,7 @@
         "tea"
       ],
       "pack": "garden-patio",
-      "triangles": 2938,
+      "triangles": 2380,
       "joints": 0,
       "bounds": [
         [
@@ -2350,12 +3185,12 @@
         ],
         [
           0.7826598286628723,
-          0.902999997138977,
+          0.8822770714759827,
           0.3799999952316284
         ]
       ],
-      "bytes": 46658,
-      "sha256": "89c3b0e9e590b7214353e47c25a71b7600f64b842b079322c06f50a9257e474b"
+      "bytes": 37378,
+      "sha256": "274e16bc7407ecbc53635b162ef15805c70485d38338174c8083731ae56dfe4c"
     }
   }
 }

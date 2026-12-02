@@ -1,0 +1,141 @@
+import { Box3, Group, MathUtils, Vector3 } from 'three';
+import { suiteDesigns } from './suite-design.js';
+import { dishes } from './dining-menu.js';
+import { reach, rotate } from './character-pose.js';
+
+// All locations are relative to the seated actor, facing +Z. Tabletops are
+// measured on the actual dining, bar and guest-room furniture.
+function surface(person) {
+  if(person.meal.kind==='Bar')return {y:.712,z:.57};
+  if(person.meal.kind==='Room service'){
+    return suiteDesigns[person.room]?.chair==='desk'
+      ? {y:.6346,z:.675,plateX:.032,glassX:-.266,glassY:.6228,glassZ:.553}
+      : {y:.6372,z:.747,plateX:-.230,glassX:.120,glassZ:.548};
+  }
+  return {y:.765,z:.53};
+}
+function assemble(actor,dish,make) {
+  const group=new Group();
+  function add(id,width) {
+    if(!id)return null;
+    const p=make(id,{width});group.add(p);return p;
+  }
+  const plate=dish.plate?add('side-plate',.284):null;
+  const food=add(dish.food,dish.width);
+  if(dish.food==='silver-room-service-cloche')food.getObjectByName('ClocheDome').visible=false;
+  const drink=add(dish.drink,dish.drink==='breakfast-cup'?.142:dish.drink==='orange-juice'?.09:.08);
+  food?.updateMatrixWorld(true);
+  const edible=food?.getObjectByName('EdiblePortion');
+  const foodHeight=edible?new Box3().setFromObject(edible).max.y:0;
+  const fork=dish.bite?make('table-fork',{width:.024,height:.18,depth:.014}):null;
+  const bite=add(dish.bite,dish.bite==='nigiri-bite'?.044:.033);
+  if(fork)group.add(fork);
+  const drinkSize=new Box3().setFromObject(drink).getSize(new Vector3());
+  actor.object.add(group);
+  return {group,plate,food,drink,dish,edible,foodHeight,fork,bite,drinkHeight:drinkSize.y,drinkRadius:drinkSize.z*.42};
+}
+
+function smooth(t,from,to){return MathUtils.smootherstep(t,from,to);}
+
+// The hand reaches the object, closes around it, lifts, pauses, replaces it,
+// and then releases it. Drinking and eating use different hands and tempos.
+export function diningBeat(seconds,variation,bar=false) {
+  const period=11.7+variation*5.8;
+  const tick=seconds+variation*71;
+  const turn=Math.floor(tick/period);
+  const sip=bar || MathUtils.euclideanModulo(turn+Math.floor(variation*7),3)===1;
+  const t=MathUtils.euclideanModulo(tick,period);
+  const hold=sip?1.55:.80;
+  const grip=smooth(t,.12,1.04)*(1-smooth(t,4.22+hold,5.45+hold));
+  const lift=smooth(t,1.16,2.65)*(1-smooth(t,2.71+hold,4.18+hold));
+  return {sip,lift,grip,turn:t/period,loaded:t>=1.12 && t<2.83};
+}
+
+export function updateDining(actor,pose,seconds,person,make) {
+  if(pose!=='sit' || !person.meal) {
+    if(actor.place){actor.place.group.removeFromParent();actor.place=null;}
+    return;
+  }
+  const dish=dishes[person.meal.dish];
+  if(!actor.place || actor.place.dish!==dish) {
+    actor.place?.group.removeFromParent();
+    actor.place=assemble(actor,dish,make);
+  }
+  const {plate,food,drink,fork,bite,edible,foodHeight}=actor.place;
+  const top=surface(person),v=actor.variation;
+  const hasFood=Boolean(food),handheld=Boolean(dish.handheld);
+  const {sip,lift,grip,turn,loaded}=diningBeat(seconds,v,!hasFood);
+  const foodX=top.plateX??(.038+(v-.5)*.065),drinkX=top.glassX??(hasFood?-.202:-.085);
+  const drinkZ=top.glassZ??(top.z+(hasFood?.119:0));
+  if(plate)plate.position.set(foodX,top.y,top.z);
+  if(food){
+    food.position.set(foodX,top.y+(plate?.026:0),top.z);
+    food.rotation.y=(v-.5)*1.4;
+    // A consumed pastry leaves its original full-size plate behind.
+    const portion=handheld?1-.38*Math.floor(Math.min(.99,person.meal.progress)*4)/3:1;
+    food.scale.setScalar(portion);
+    if(edible){
+      const remaining=1-.80*Math.floor(Math.min(.999,person.meal.progress)*6)/5;
+      edible.scale.set(Math.sqrt(remaining),remaining,Math.sqrt(remaining));
+    }
+  }
+  drink.position.set(drinkX,top.glassY??top.y,drinkZ);
+  drink.rotation.set(0,-.65,0);
+  const prop=sip?drink:fork??food;
+  const sign=(sip?drinkX:foodX)<0?-1:1,side=sign<0?'Right':'Left';
+
+  const far=MathUtils.smoothstep(sip?drinkZ:top.z,.49,.77);
+  // Lean from the waist while the item is on the table, and sit back as it
+  // comes toward the mouth. This keeps longer room-service pickups in reach.
+  const forward=grip*(1-lift);
+  const lean=.10+(.25+.91*far)*forward+.045*Math.sin(turn*Math.PI*2);
+  rotate(actor,'Spine',lean,sign*.07*grip);
+  rotate(actor,'Chest',.06*(1-lift)+.16*far*forward,sign*.09*grip);
+  rotate(actor,'Neck',.13-.23*lift-.55*far*forward);
+  const listening=person.companion?smooth(turn,.43,.60)*(1-smooth(turn,.89,.99)):0;
+  rotate(actor,'Head',.17+.13*grip-.36*lift-listening*(.39+.056*Math.sin(turn*39)),
+    (1-listening)*(sign*(.16-.19*grip)+.10*Math.sin(turn*6.28)));
+  // The skull location varies with the catalog rig's stature and the lean.
+  const mouth=actor.bones.get('Head').bone;
+  const contact=actor.mouthPoint??=mouth.position.clone();
+  contact.set(0,.043,.104);
+  mouth.localToWorld(contact);
+  actor.object.worldToLocal(contact);
+
+  let grabX,grabY,grabZ;
+  if(fork) {
+    // Place the tines on the serving and keep a rigid handle-to-tine length
+    // as the wrist rolls the loaded fork toward the lips.
+    const up=sip?0:lift;
+    const tip=actor.tipPoint??=new Vector3();
+    tip.set(foodX,top.y+foodHeight*(.35+.59*edible.scale.y),top.z-.025);
+    tip.lerp(contact,up);
+    fork.rotation.set(1.36-2.24*up,sign*.13*(1-up),0,'YXZ');
+    const along=actor.forkAxis??=new Vector3();
+    along.set(0,1,0).applyQuaternion(fork.quaternion);
+    fork.position.copy(tip).addScaledVector(along,-.18);
+    bite.position.copy(tip);bite.quaternion.copy(fork.quaternion);
+    bite.visible=!sip && loaded;
+    if(!sip){
+      grabX=fork.position.x+.058*along.x;
+      grabY=fork.position.y+.058*along.y;
+      grabZ=fork.position.z+.058*along.z;
+    }
+  }
+  if(sip || !fork) {
+    prop.rotation.x=(sip?-.55:-.18)*lift;
+    const edge=actor.rimPoint??=new Vector3();
+    edge.set(0,sip?actor.place.drinkHeight:.038,sip?-actor.place.drinkRadius:-.035*prop.scale.z)
+      .applyQuaternion(prop.quaternion);
+    prop.position.x=MathUtils.lerp(prop.position.x,contact.x-edge.x,lift);
+    prop.position.y=MathUtils.lerp(prop.position.y,contact.y-edge.y,lift);
+    prop.position.z=MathUtils.lerp(prop.position.z,contact.z-edge.z,lift);
+    grabX=prop.position.x+sign*(sip?.041:.052);
+    grabY=prop.position.y+(sip?.045:.038);
+    grabZ=prop.position.z-.018;
+  }
+  reach(actor,side,MathUtils.lerp(sign*.165,grabX,grip),MathUtils.lerp(.565,grabY,grip),
+    MathUtils.lerp(.235,grabZ,grip),-.91-.30*grip,sign*.23);
+  const other=side==='Right'?'Left':'Right';
+  if(v>.46)reach(actor,other,-sign*.177,top.y+.024,top.z-.18,-1.34,-sign*.15);
+}

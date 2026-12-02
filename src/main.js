@@ -1,4 +1,5 @@
 import './game.css';
+import { suiteDesigns } from './suite-design.js';
 import { bindFullscreen } from './display-mode.js';
 import { createSimulation } from './sim.js';
 import { createWorld } from './world.js';
@@ -46,14 +47,23 @@ if(visit){
   } catch { visit=null;sim=createSimulation(); }
 }
 let data = sim.snapshot(), world, picked = null, panel = null, paused = false, labels = true, hudVisible = true;
+const suiteOptions = byId('suite-views');
+for (const room of data.rooms) {
+  suiteOptions.append(new Option(room.id+' · '+suiteDesigns[room.id].name, 'room'+room.id));
+}
 let speed = Number(byId('speed').value);
 const cashAmount = n => Math.abs(n-Math.round(n))<0.004 ? money(n) : n.toLocaleString('en-US',{style:'currency',currency:'USD'});
 function roomButton(room, compact) {
   const btn = el('button'); btn.dataset.room = room.id;
-  btn.title='Room '+room.id+' · '+upper(room.status)+(room.guest?' · '+room.guest:'');
+  btn.title='Room '+room.id+' · '+suiteDesigns[room.id].name+' · '+upper(room.status)+(room.guest?' · '+room.guest:'');
   btn.setAttribute('aria-label',btn.title);
   if (compact) { btn.textContent=room.id; btn.className=room.status; }
-  else btn.append(el('span',room.id,'room-key '+room.status),el('small',upper(room.status)));
+  else {
+    const details = el('span',undefined,'room-details');
+    details.append(el('span',suiteDesigns[room.id].name,'room-name'));
+    if (room.guest) details.append(el('small',room.guest,'room-guest'));
+    btn.append(el('strong',room.id,'room-key'), details, el('small',upper(room.status),'room-status '+room.status));
+  }
   return btn;
 }
 function selection() {
@@ -62,14 +72,21 @@ function selection() {
   const room = picked.type==='room' && data.rooms.find(r => r.id===picked.id);
   const person = picked.type==='agent' && data.agents.find(a => a.id===picked.id);
   if (!room && !person) { box.hidden=true; return; }
-  const title = room ? 'Room '+room.id+' · '+upper(room.status) : person.name+' · '+person.role;
+  const title = room ? 'Room '+room.id+' · '+suiteDesigns[room.id].name+' · '+upper(room.status) : person.name+' · '+person.role;
   const detail = room ? [room.guest,room.activity,room.guest?'Folio '+cashAmount(room.folio):null].filter(Boolean).join(' · ') : person.activity;
   replace('picked',title+detail,()=>[el('strong',title),el('span',detail)]);
   box.hidden=false;
 }
 function render() {
   const {metrics:m,finance:f,service,stock} = data;
-  set('day',day(data.minute));set('clock',time(data.minute));
+  const clock = time(data.minute);
+  if (byId('clock').textContent !== clock || !byId('hour-hand').hasAttribute('transform')) {
+    const minute = Math.floor(data.minute + 1e-7);
+    byId('hour-hand').setAttribute('transform','rotate('+((minute%720)/2)+' 20 20)');
+    byId('minute-hand').setAttribute('transform','rotate('+((minute%60)*6)+' 20 20)');
+    set('clock',clock);
+  }
+  set('day',day(data.minute));
   set('occupancy',Number(m.occupancy.toFixed(1))+'%');set('occupied-count',m.occupied+' of 8 rooms occupied');
   set('ready',m.available);set('ready-label',m.available===1?'room ready':'rooms ready');set('turnover',m.dirty+' dirty · '+m.cleaning+' being cleaned');
   set('covers',m.meals-m.drinks);set('drinks',m.drinks+' drinks served separately');set('cash',cashAmount(f.cash));set('orders-count',service.orders.length);
@@ -91,7 +108,11 @@ function render() {
     return [el('strong',name),el('span',hours,'service-clock')];
   });
   const orders=service.orders.filter(o=>!['Eating','Complete'].includes(o.status)).slice(0,3);
-  replace('orders',JSON.stringify(orders),()=> orders.map(o=>el('div',(o.room?'Rm '+o.room:o.guest)+' · '+o.kind+' · '+o.status,'order-detail')));
+  replace('orders',JSON.stringify(orders),()=> orders.map(o=>{
+    const row=el('div',undefined,'order-detail');
+    row.append(el('strong',o.dishName || o.kind),el('small',(o.room?'Rm '+o.room:o.guest)+' · '+o.status));
+    return row;
+  }));
   set('housekeeping-state',m.roomsCleaned+' turned over');set('stock-food',stock.food);set('stock-linen',stock.linen);
   set('supply-state',stock.onOrder?(stock.deliveryStatus+' · '+stock.onOrder+' portions'):'');
   const roomsKey=data.rooms.map(r=>r.status+r.guest).join();
@@ -118,6 +139,11 @@ function render() {
 }
 function advance(minutes){sim.advance(minutes);data=sim.snapshot();render();world?.update(data,0);}
 function changeView(value){byId('view').value=value;world?.setView(value);world?.update(data,0);}
+function chooseView(value){
+  changeView(value);
+  const roomId=value.slice(4);
+  if(value.startsWith('room') && suiteDesigns[roomId])pick({type:'room',id:roomId});
+}
 function pick(hit){picked=hit;world?.setSelection(hudVisible ? hit : null);selection();}
 const commands = [...document.querySelectorAll('.command-dock [data-panel]')];
 function showPanel(name) {
@@ -186,14 +212,14 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();togglePause();
   }
 });
-byId('view').onchange=e=>changeView(e.target.value);
+byId('view').onchange=e=>chooseView(e.target.value);
 byId('zoom-in').onclick=()=>world?.zoom(1.22);byId('zoom-out').onclick=()=>world?.zoom(1/1.22);
 byId('reset-view').onclick=()=>changeView(byId('view').value);
 byId('labels').onclick=()=>{labels=!labels;world?.setLabels(hudVisible && labels);byId('labels').setAttribute('aria-pressed',String(labels));};
 commands.forEach(b=>b.onclick=()=>showPanel(panel===b.dataset.panel ? null : b.dataset.panel));
 for(const id of ['room-list','room-strip']) byId(id).onclick=e=>{
   const b=e.target.closest('[data-room]');if(!b)return;
-  changeView('rooms');pick({type:'room',id:b.dataset.room});
+  chooseView('room'+b.dataset.room);
 };
 byId('room-service').onclick=()=>action('requestRoomService');
 byId('order-stock').onclick=()=>action('orderSupplies');
@@ -222,7 +248,7 @@ async function openHotel(){
   const loading=byId('loading');
   try {
     world=await createWorld(byId('world'),{onSelect:pick,onProgress:({loaded,total})=>{loading.textContent='Opening the hotel · '+loaded+' / '+total;}});
-    world.setView(byId('view').value);world.setLabels(hudVisible && labels);world.update(data,0);loading.hidden=true;window.__hotelReady=true;
+    world.setLabels(hudVisible && labels);chooseView(byId('view').value);loading.hidden=true;window.__hotelReady=true;
   } catch(error) {
     console.error(error);loading.textContent='The 3D floor could not open. Check WebGL and reload.';loading.classList.add('failed');
   }

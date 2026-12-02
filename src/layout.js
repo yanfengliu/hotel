@@ -1,5 +1,7 @@
 // Coordinates are metres, +Y up, +Z towards the street. Each public station is a
 // stopping point; the graph threads door openings and the aisles between furnishings.
+import { getSuiteLayout } from './suite-design.js';
+
 const graph = new Map();
 const links = new Map();
 export const stations = {};
@@ -18,20 +20,21 @@ function connect(...ids) {
 }
 export const rooms = Array.from({ length: 8 }, (_, i) => ({ id: String(101+i), x: -14 + i*4, z: -8.6 }));
 export const tables = [
-  { id: 'table1', x: -13.95, z: 2.65 }, { id: 'table2', x: -9.05, z: 2.65 },
-  { id: 'table3', x: -13.95, z: 5.85 }, { id: 'table4', x: -9.05, z: 5.85 },
+  { id: 'table1', x: -13.66, z: 2.66, angle: 2.26 }, { id: 'table2', x: -9.05, z: 2.65, angle: 0 },
+  { id: 'table3', x: -13.71, z: 5.77, angle: .94 }, { id: 'table4', x: -9.05, z: 5.83, angle: -1.92 },
 ];
 
 for (const r of rooms) {
   const pre = 'room'+r.id;
+  const {bed,chair,bedside,mattressTop,sleepAt}=getSuiteLayout(r);
   point(pre+'Hall',r.x-.72,-3.9);
   point(pre+'Door',r.x-.72,-5.13,{ facing: Math.PI });
   point(pre,r.x-.72,-6.32,{ facing: Math.PI });
   point(pre+'Aisle',r.x-.72,-7.43);
-  point(pre+'Chair',r.x-1.47,-7.68,{facing:0});
+  point(pre+'Chair',chair.x,chair.z,{facing:chair.ry});
   connect(pre+'Aisle',pre+'Chair');
-  point(pre+'Bedside',r.x+.58,-8.58);
-  point(pre+'Bed',r.x+.58,-9.72,{ y:.66, facing:-Math.PI/2, sleepAt:{x:r.x-.63,z:-9.72} });
+  point(pre+'Bedside',bedside.x,bed.z+1.60);
+  point(pre+'Bed',bedside.x,bedside.z,{ y:mattressTop-.04, facing:bedside.facing, sleepAt });
   connect(pre+'Hall',pre+'Door',pre,pre+'Aisle',pre+'Bedside',pre+'Bed');
 }
 point('streetExit',23.4,10.7); point('sidewalkPass',15.9,10.7);
@@ -81,9 +84,24 @@ point('diningFrontAisle',-11.3,tables[2].z+.78);
 connect('dining','diningBackAisle','diningCross','diningFrontAisle','diningFront');
 for(const [i,t] of tables.entries()){
   const aisle=i<2?'diningBackAisle':'diningFrontAisle';
-  point(t.id+'Serve',t.x+(i%2===0?1:-1)*.95,t.z+.78,{facing:i%2===0?-Math.PI/2:Math.PI/2});
-  point(t.id,t.x,t.z+.78,{facing:Math.PI,y:.46});
+  const x=t.x+Math.sin(t.angle)*.78, z=t.z+Math.cos(t.angle)*.78;
+  const direction=i%2===0?1:-1;
+  const serveX=t.x+direction*1.03, serveZ=i===1?z:t.z+Math.cos(t.angle)*.88;
+  point(t.id+'Serve',serveX,serveZ,{facing:Math.atan2(x-serveX,z-serveZ)});
+  point(t.id,x,z,{facing:Math.atan2(t.x-x,t.z-z)});
   connect(aisle,t.id+'Serve',t.id);
+  const opposite=t.id+'Opposite',dx=Math.sin(t.angle),dz=Math.cos(t.angle);
+  const ox=t.x-dx*.78,oz=t.z-dz*.78;
+  const side=Math.sign(direction*dz)||1;
+  const sx=ox+side*dz*.69,sz=oz-side*dx*.69;
+  // Approach each companion from the clear side of the chair. The outer turn
+  // keeps the route around the tabletop even for the diagonally placed tables.
+  const turnZ=t.z+(Math.sign(sz-t.z)||1)*1.34;
+  const companionAisle=['diningCross','dining','diningCross','diningFront'][i];
+  point(opposite+'Turn',sx,turnZ);
+  point(opposite+'Serve',sx,sz,{facing:Math.atan2(ox-sx,oz-sz)});
+  point(opposite,ox,oz,{facing:Math.atan2(t.x-ox,t.z-oz)});
+  connect(companionAisle,opposite+'Turn',opposite+'Serve',opposite);
 }
 
 const streets = (rows)=>rows.map(([x,z])=>({x,z}));

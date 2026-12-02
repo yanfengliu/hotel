@@ -13,7 +13,7 @@ const cast = {
   porter:['hotel-bellhop-porter','loading'], server:['formal-dining-waiter','table2Serve'],
   guest:['business-flyer','curbWait1'],
 };
-const fixtureIds=['cast-iron-gas-range','fluted-cocktail-bar-counter','panel-twin-bed','upholstered-king-bed'];
+const fixtureIds=['cast-iron-gas-range','fluted-cocktail-bar-counter','panel-twin-bed','upholstered-king-bed','modern-canopy-bed'];
 
 before(async () => {
   const old = globalThis.fetch;
@@ -119,10 +119,10 @@ test('the skillet bowl rests on its actual burner, shaker on the worktop, and ha
 });
 
 test('housekeeping braces one hand against each actual mattress and sweeps the other, with a lifted return',()=>{
-  for(const [station,fixtureId] of [['room107Bed','panel-twin-bed'],['room102Bed','upholstered-king-bed']]) {
+  for(const [station,fixtureId] of [['room107Bed','panel-twin-bed'],['room102Bed','upholstered-king-bed'],['room103Bed','modern-canopy-bed'],['room108Bed','modern-canopy-bed']]) {
     const {object,ctx,sample}=specimen('cleaner',station),bed=furnishing(fixtureId,ctx);
     sample(0);const brace=palm(object,'Left'),leftHand=boneVertices(object,'LeftHand');
-    const surfaceTop=surface(bed,brace);
+    const surfaceTop=surface(bed,brace,1.075);
     near(Math.min(...leftHand().map(p=>p.y)),surfaceTop,.004,station+' palm touches duvet');
     const first=palm(object,'Right'),rightY=[];let stroke=0;
     for(let i=0;i<60;i++){

@@ -95,7 +95,7 @@ try{
   await page.locator('#jump').click();assert.equal(await text('clock'),'08:25');
   await page.locator('#order-stock').click();assert.match(await text('feedback'),/portions ordered/);
   await page.getByRole('button',{name:'Rooms',exact:true}).click();await page.locator('#room-list [data-room="104"]').click();
-  assert.match(await text('picked'),/Room 104.*Occupied/s);assert.equal(await page.locator('#view').inputValue(),'rooms');
+  assert.match(await text('picked'),/Room 104.*Occupied/s);assert.equal(await page.locator('#view').inputValue(),'room104');
   await page.locator('#labels').click();assert.equal(await page.locator('#labels').getAttribute('aria-pressed'),'false');
   await page.locator('#zoom-in').click();await page.locator('#zoom-out').click();await page.locator('#reset-view').click();
   await page.getByRole('button',{name:'Finance',exact:true}).click();await page.locator('#rate-input').fill('189');await page.getByRole('button',{name:'Set rate'}).click();
@@ -131,12 +131,12 @@ try{
   if(await page.locator('#motion-play').getAttribute('aria-pressed')==='true')await page.locator('#motion-play').click();
   await page.locator('#motion-scrub').fill('5.5');
   const still=await text('motion-clock');assert.match(still,/5\.5/);
-  for(const [station,title] of [['bar','Mixing a drink'],['housekeeping','Making the bed'],['guests','Waiting for the shuttle'],['reception','Settling a folio']]){
+  for(const [station,title] of [['bar','Mixing a drink'],['housekeeping','Making the bed'],['guests','Waiting for the shuttle'],['breakfast','Berry tart and juice'],['dinner','Roast and sparkling wine'],['reception','Settling a folio']]){
     await page.locator('#motion-station').selectOption(station);
     await page.getByRole('heading',{name:title,exact:true}).waitFor();
   }
   await checkImage('motion-reception','#motion-world');
-  console.log('Verified the five paired character motion scenes in the production build.');
+  console.log('Verified the seven paired character motion scenes in the production build.');
   await page.locator('#motion-play').click();
   await page.waitForFunction(t=>document.querySelector('#motion-clock').textContent!==t,await text('motion-clock'));
   await page.locator('#motion-reset').click();

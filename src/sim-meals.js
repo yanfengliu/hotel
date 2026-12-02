@@ -1,3 +1,5 @@
+import { chooseDish, dishes } from './dining-menu.js';
+import { tables } from './layout.js';
 import { dropIn } from './sim-stays.js';
 import { STEP, DAY, minuteOfDay, send, hold, restInRoom, roomStation, charge, note, post } from './sim-motion.js';
 
@@ -16,20 +18,36 @@ export function period(now) {
   return windows.find(w=>t>=w.start && t<w.end)?.name ?? 'Between services';
 }
 
-function seatFor(s,kind) {
+// These returning neighbors meet at the later booking time. Each arrives on
+// their existing schedule and has a separate ticket and check.
+const meetings=new Map([[501,528],[528,528],[725,738],[738,738],[1090,1105],[1105,1105]]);
+const tableOf=seat=>seat?.replace(/Opposite$/,'');
+function availableTable(s,table) {
+  return !s.guests.some(g=>tableOf(g.seat)===table) && (s.tableClear[table]??0)<=s.now;
+}
+function seatFor(s,kind,meeting) {
   if(kind==='Room service')return null;
-  const seats=kind==='Bar'?['barSeat']:['table1','table2','table3','table4'];
-  return seats.find(id=>!s.guests.some(g=>g.seat===id) && (s.tableClear[id]??0)<=s.now);
+  if(kind==='Bar')return availableTable(s,'barSeat')?'barSeat':null;
+  if(meeting!=null){
+    const friend=s.orders.find(o=>o.meeting===meeting && o.kind===kind);
+    if(friend){
+      const seat=tableOf(friend.seat)+'Opposite';
+      return s.guests.some(g=>g.seat===seat)?null:seat;
+    }
+  }
+  return tables.find(t=>availableTable(s,t.id))?.id;
 }
 
 function begin(s,a,kind) {
   if(a.order || !['inRoom','walkIn'].includes(a.state) || a.moving)return false;
-  const seat=seatFor(s,kind);
+  const scheduled=a.role==='Diner'?meetings.get(minuteOfDay(a.waitAt)):null;
+  const meeting=scheduled!=null?Math.floor(a.waitAt/DAY)*DAY+scheduled:null;
+  const seat=seatFor(s,kind,meeting);
   if(kind!=='Room service' && !seat)return false;
   const reserved=s.orders.filter(o=>!o.consumed).length;
   if(s.stock.food<=reserved)return false;
-  const order={id:++s.orderId,guestId:a.id,guest:a.name,room:a.room,kind,seat,
-    minute:s.now,status:kind==='Room service'?'Ordered':'Taking seat',consumed:false,amount:menu[kind].price};
+  const order={id:++s.orderId,guestId:a.id,guest:a.name,room:a.room,kind,seat,meeting,
+    dish:chooseDish(kind,a.number,Math.floor(s.now/DAY)),minute:s.now,status:kind==='Room service'?'Ordered':'Taking seat',consumed:false,amount:menu[kind].price};
   s.orders.push(order);a.order=order.id;a.seat=seat??null;
   if(seat)send(a,seat,'toMeal',kind==='Bar'?'Walking to the bar':'Walking to '+kind.toLowerCase());
   else hold(a,'waitingRoom','Awaiting room service',0,'sit');
@@ -64,6 +82,7 @@ export function offerMeal(s,a) {
 function serve(s,o,g) {
   o.servedAt=s.now;
   const roomDelivery=o.kind==='Room service';
+  g.meal={dish:o.dish,kind:o.kind,duration:menu[o.kind].eat};
   charge(s,g,'food',o.kind,o.amount);
   if(roomDelivery) {
     o.status='Delivered';
@@ -117,6 +136,12 @@ export function advanceMeals(s) {
     if(g.moving || !g.order)continue;
     const o=s.orders.find(x=>x.id===g.order);
     if(g.state==='toMeal') {
+      if(o.meeting!=null && s.now<o.meeting){
+        o.status='Waiting for companion';hold(g,'atMeal','Waiting for a friend',0,'sit');
+      } else {
+        o.status='Ordered';hold(g,'atMeal','Waiting for '+o.kind.toLowerCase(),0,'sit');
+      }
+    } else if(g.state==='atMeal' && o.status==='Waiting for companion' && s.now>=o.meeting){
       o.status='Ordered';hold(g,'atMeal','Waiting for '+o.kind.toLowerCase(),0,'sit');
     } else if(g.state==='toRoomMeal') {
       o.status='Eating';
@@ -124,8 +149,9 @@ export function advanceMeals(s) {
     } else if(g.state==='eating') {
       g.remaining-=STEP;
       if(g.remaining>1e-6)continue;
-      if(g.seat)s.tableClear[g.seat]=s.now+3;
-      g.seat=null;g.order=null;g.lastServed=s.now;o.status='Complete';
+      const table=tableOf(g.seat);
+      if(table && !s.guests.some(other=>other!==g && tableOf(other.seat)===table))s.tableClear[table]=s.now+3;
+      g.seat=null;g.order=null;g.meal=null;g.lastServed=s.now;o.status='Complete';
       s.completedOrders.unshift({...o,completedAt:s.now});if(s.completedOrders.length>25)s.completedOrders.pop();
       s.orders=s.orders.filter(x=>x!==o);
       if(g.role==='Diner') {
@@ -168,8 +194,8 @@ export function advanceMeals(s) {
 }
 
 export function serviceSnapshot(s) {
-  const clean=o=>({id:o.id,guest:o.guest,kind:o.kind,room:o.room,status:o.status,minute:o.minute,amount:o.amount});
+  const clean=o=>({id:o.id,guest:o.guest,kind:o.kind,dishName:dishes[o.dish].name,room:o.room,status:o.status,minute:o.minute,amount:o.amount});
   return {period:period(s.now),windows:windows.map(w=>({...w})), roomService:{start:420,end:1290},
     orders:s.orders.map(clean),recent:s.completedOrders.slice(0,9).map(clean),
-    tables:4,freeTables:['table1','table2','table3','table4'].filter(t=>!s.guests.some(g=>g.seat===t)&&(s.tableClear[t]??0)<=s.now).length};
+    tables:tables.length,freeTables:tables.filter(t=>availableTable(s,t.id)).length};
 }

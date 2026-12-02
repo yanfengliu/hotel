@@ -1,5 +1,6 @@
 import { MathUtils } from 'three';
 import { grip, plantStance, reach, rotate, sides, toolAt } from './character-pose.js';
+import { suiteDesigns, pillowFit } from './suite-design.js';
 import { groundHeight } from './actor-floor.js';
 
 export const workTools = {
@@ -11,7 +12,7 @@ export const workTools = {
     'backpacker-traveller','luxury-first-class-guest'].map(model=>[model,['guest-reading-book',.23]])),
 };
 
-export const reading = (pose,context) => pose==='sit' && (context.state==='inRoom' || context.state==='outing');
+export const reading = (pose,context) => pose==='sit' && (context.state==='inRoom' || context.state==='outing' || (context.state==='atMeal' && context.station?.startsWith('table')));
 
 export function worktopOffset(context) {
   return Number.isFinite(context.x) && Number.isFinite(context.z) ? .04-groundHeight(context.x,context.z) : 0;
@@ -107,12 +108,39 @@ function checkIn(actor,t) {
   rotate(actor,'LeftHand',.08,-.09);
 }
 
+function backSupportHeight(actor) {
+  const skin=actor.object.getObjectByProperty('isSkinnedMesh',true);
+  // A bun or hat may extend behind the body. Align the back of the torso
+  // with the duvet, and let the neck follow the height of the real pillow.
+  const a=skin.geometry.attributes;
+  const spine=skin.skeleton.bones.findIndex(b=>b.name==='Spine');
+  const chest=skin.skeleton.bones.findIndex(b=>b.name==='Chest');
+  let rear=Infinity;
+  for(let i=0;i<a.position.count;i++){
+    const joint=a.skinIndex.getX(i);
+    if(joint===spine||joint===chest)rear=Math.min(rear,a.position.getZ(i));
+  }
+  return -(actor.pivot.children[0].position.z+rear)*actor.pivot.scale.z;
+}
+
+function restOnPillow(actor,station) {
+  const design=suiteDesigns[/room(\d+)Bed/.exec(station)?.[1]];
+  if(!design)return;
+  actor.pivot.position.y=actor.backSupportHeight??=backSupportHeight(actor);
+  const incline=pillowFit[design.bed].incline;
+  rotate(actor,'Spine',.035);rotate(actor,'Chest',incline);rotate(actor,'Neck',.12+incline*.45);
+  // Loosen the arms and allow the far knee to open slightly against the quilt.
+  rotate(actor,'LeftArm',-.09,.012,-.08);rotate(actor,'LeftForeArm',-.24,-.06);
+  rotate(actor,'RightArm',-.16,-.02,.13);rotate(actor,'RightForeArm',-.54,.20);
+  rotate(actor,'LeftUpLeg',-.11,-.08,.045);rotate(actor,'LeftLeg',.17);
+}
+
 function clean(actor,t,station) {
   const p = cycle(t,5.8);
   const stroke = accent(p,.48,.99,.12,1.05) + .88*accent(p,3.05,.83,.08,.84);
   const lift = accent(p,1.6,.32,.31,.45) + accent(p,3.96,.29,.25,.46);
   const room = Number(/room(\d+)/.exec(station)?.[1] ?? 101);
-  const lowBed = (room-101)%3!==0;
+  const lowBed = suiteDesigns[room]?.bed==='upholstered-king-bed';
   const top = (lowBed?.531:.678)+actor.surfaceOffset;
   plantStance(actor,-.022+.043*stroke,lowBed?.158:.098,lowBed?.78:.64,
     -.072*stroke,.016);
@@ -175,6 +203,7 @@ export function characterMotion(actor,pose,seconds,context) {
     actor.stagger = actor.variation<.5 ? -.035 : .035;
   }
   const t = seconds + actor.variation*47;
+  if (pose==='sleep') return restOnPillow(actor,context.station);
   if (reading(pose,context) && actor.tool?.name==='guest-reading-book') return readBook(actor,t);
   if (pose==='carry' && context.state==='handoff') return offerTray(actor,t,false);
   if (pose==='idle' && context.state==='receivingTray') return offerTray(actor,t,true);

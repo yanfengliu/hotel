@@ -11,3 +11,11 @@ The primary drag orbited, and two-finger trackpad motion zoomed. The 3D views no
 ## Stationary characters moved without contact or task intent
 
 Staff raised their arms into empty space and the housekeeper cleaned from the room entrance. Idle people shared a repetitive pose. The hotel now uses individual idle timing, role-specific reaches, original work props and a bedside turnaround station. The motion study renders real idle and active snapshots with the same rig and furniture as the game. Its clock can freeze an instant of contact and reproduce it from another angle.
+
+## The breakfast service looked copied across four tables
+
+Every occupied place showed the same baked tea set and covered entrée, regardless of its order. All four guests sat on the same side and used the seated idle pose. Ticket-based service now controls food and drink visibility. Physical chair orientation controls seating, and a shared hand-and-prop action gives each guest a distinct cadence. The 08:13 regression and paired breakfast study cover the reported scene.
+
+## The guest wing repeated one room and vertical trackpad swipes orbited
+
+The eight suites now have authored windows, furniture arrangements, linens and lamp placement. The game camera and room register reach individual suites. A two-finger swipe follows its dominant axis; browser checks measure vertical zoom and horizontal orbit on real projected landmarks.

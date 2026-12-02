@@ -2,6 +2,8 @@ import { createSimulation, DEFAULT_SEED } from './sim.js';
 import { rooms, tables, route, stations } from './layout.js';
 import { drawClearanceWalks } from './route-clearance.js';
 
+import { getSuiteLayout } from './suite-design.js';
+
 const separation = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const checkpoints = [
   ['Table 2','table2'], ['Dining room exit','diningEntry'], ['Lobby','lobby'],
@@ -77,16 +79,17 @@ function decoratePlan(svg,trip) {
   // The six rooms in this west-wing crop share dimensions and furnishings with the scene.
   for (const r of rooms.filter(r=>r.x<8)) {
     const active=r.id==='104';
+    const {bed,chair,storage,table}=getSuiteLayout(r);
     rect(r.x-2,-12.04,4,6.89,active?'#e6eccc':'#efeddf');
-    roundRect(r.x-1.51,-11.04,1.8,2.48,active?'#afc19f':'#d0d6c4',{stroke:'#a3b09b','stroke-width':.052});
-    roundRect(r.x-1.39,-10.93,1.55,.49,'#fcfaef');
-    rect(r.x-1.5,-10.09,1.78,.09,'#f3f0da');
-    roundRect(r.x+.96,-11.76,.78,.56,'#c8bba4');
+    roundRect(bed.x-.9,bed.z-1.26,1.8,2.48,active?'#afc19f':'#d0d6c4',{stroke:'#a3b09b','stroke-width':.052});
+    roundRect(bed.x-.78,bed.z-1.15,1.55,.49,'#fcfaef');
+    rect(bed.x-.89,bed.z-.31,1.78,.09,'#f3f0da');
+    roundRect(storage.x-.39,storage.z-.28,.78,.56,'#c8bba4');
     rect(r.x+.77,-8.02,1.23,2.86,'#dce3db');
     wall(r.x+.77,-8.02,r.x+1.94,-8.02,.06);
     wall(r.x+.77,-5.2,r.x+.77,-6.36,.06);
-    roundRect(r.x-1.82,-7.19,.68,.52,'#c6ab8b');
-    roundRect(stations['room'+r.id+'Chair'].x-.17,-7.88,.34,.37,'#b6906a');
+    roundRect(table.x-.34,table.z-.26,.68,.52,'#c6ab8b');
+    roundRect(chair.x-.17,chair.z-.19,.34,.37,'#b6906a');
     wall(r.x-2,-12.04,r.x-2,-5.15);
     wall(r.x-2,-5.15,r.x-1.36,-5.15);
     wall(r.x-.06,-5.15,r.x+2,-5.15);
@@ -98,7 +101,10 @@ function decoratePlan(svg,trip) {
   wall(-16,.58,-12.02,.58);wall(-10.6,.58,-10.25,.58);wall(-10.25,-2.55,-10.25,.58);
   wall(-16,7.55,-.93,7.55);wall(.93,7.55,8,7.55);
   for(const t of tables) {
-    for(const side of [-1,1])roundRect(t.x-.33,t.z+side*.78-.24,.66,.48,'#aa8663');
+    for(const side of [-1,1]) {
+      const x=t.x+Math.sin(t.angle)*side*.78,z=t.z+Math.cos(t.angle)*side*.78;
+      draw(floor,'rect',{x:x-.33,y:z-.24,width:.66,height:.48,rx:.07,fill:'#aa8663',transform:'rotate('+(-t.angle*180/Math.PI)+' '+x+' '+z+')'});
+    }
     draw(floor,'circle',{cx:t.x,cy:t.z,r:.53,fill:'#faf6e6',stroke:'#b89970','stroke-width':.075});
     draw(floor,'circle',{cx:t.x-.13,cy:t.z-.05,r:.12,fill:'#cfb587'});
   }

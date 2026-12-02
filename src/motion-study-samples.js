@@ -18,6 +18,14 @@ const stations = {
     { id: 'cleaner', pose: 'idle', title: 'At the laundry' },
     { id: 'cleaner', pose: 'work', title: 'Making the bed' },
   ],
+  dinner: [
+    { id:'g21',state:'eating',minute:1128,title:'Roast and sparkling wine' },
+    { id:'g26',state:'eating',minute:1128,title:'Market greens at a shared table' },
+  ],
+  breakfast: [
+    { id:'g4',state:'eating',minute:493,title:'Berry tart and juice' },
+    { id:'g9',state:'eating',minute:493,title:'Croissant and coffee' },
+  ],
   guests: [
     { id: 'g1', state: 'waitShuttle', title: 'Waiting for the shuttle' },
     { id: 'g1', state: 'inRoom', title: 'Reading in the room' },
@@ -38,8 +46,9 @@ function stationFurniture(props, person) {
     case 'reception': return [one('curved-reception-desk')];
     case 'laundry': return [one('commercial-front-load-washer')];
   }
+  if (person.station?.startsWith('table')) return [one('wrought-iron-bistro-table')];
   if (person.state === 'cleaning') return [near(p => p.id.endsWith('-bed'))];
-  if (person.state === 'inRoom') return [one('folding-teak-bistro-chair'), one('travertine-coffee-table')];
+  if (person.state === 'inRoom') return [one('folding-teak-bistro-chair'), near(p => p.suite && (p.id==='travertine-coffee-table' || p.id==='modern-writing-desk'))];
   return [];
 }
 
@@ -54,6 +63,7 @@ export function collectMotionSamples() {
     const { agents } = simulation.snapshot();
     for (let i = pending.length - 1; i >= 0; i--) {
       const request = pending[i];
+      if(request.minute && minute<request.minute)continue;
       const person = agents.find(a => a.id === request.id && !a.moving &&
         (!request.pose || a.pose === request.pose) && (!request.state || a.state === request.state));
       if (!person) continue;

@@ -3,12 +3,15 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { finishServing, prepareDiningGeometry } from './culinary-finishes.mjs';
+import { diningParts } from './dining-parts.mjs';
 import { gzipSync } from 'node:zlib';
 import * as T from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 
 export const REVISION = 'eef001e5b78282ccaa37ac0219dd761afa23aa2b';
 const ids = `
+  freestanding-soaking-tub modern-canopy-bed folding-luggage-rack modern-writing-desk arched-floor-mirror brass-arc-floor-lamp tufted-foot-bench compact-minibar-fridge
   upholstered-king-bed panel-twin-bed fluted-nightstand-lamp open-wardrobe-closet
   walk-in-rain-shower folded-linen-bundle modern-bidet-toilet double-marble-vanity curved-reception-desk concierge-key-cabinet
   curved-velvet-sofa travertine-coffee-table fluted-palm-planter brass-bellman-cart
@@ -23,6 +26,7 @@ const ids = `
 `.trim().split(/\s+/).sort();
 
 const parts = {
+  ...diningParts,
   'chef-skillet': { model:'induction-chef-island', node:'PotRackHook', title:'Copper Skillet', tags:['cookware','kitchen','skillet'] },
   'cocktail-shaker': { model:'lounge-mixologist-bartender', node:'CocktailShaker', title:'Cobbler Cocktail Shaker', tags:['bar','shaker'] },
   'room-key-folio': { model:'front-desk-receptionist', node:'RoomKeyFolio', title:'Room Key Folio', tags:['folio','reception'] },
@@ -230,24 +234,56 @@ export async function bakeModels(source, output) {
     const original = createAsset({ ...entry.recipe, ...appearance, quality: 'standard', detail: true });
     let model = original;
     if (part) {
-      const component = original.getObjectByName(part.node);
+      const [node, ...path] = part.node.split('/');
+      const component = path.reduce((parent,name)=>parent?.children.find(c=>c.name===name),original.getObjectByName(node));
       assert.ok(component, 'Missing published detachable: ' + part.node);
       model = component.clone(true);
       model.position.set(0, 0, 0);
+      if (part.pick) {
+        const [x,y,z,right,top,back]=part.pick;
+        for (const child of [...model.children]) {
+          const p=child.position;
+          if (p.x<x || p.y<y || p.z<z || p.x>right || p.y>top || p.z>back) model.remove(child);
+        }
+        assert.equal(model.children.length,part.count,'Expected complete source pieces for '+id);
+      }
+      if(diningParts[id])finishServing(model,id);
       if (id==='guest-reading-book') model.getObjectByName('LedgerCover').rotation.y=1.13;
     }
-    const lid = id === 'silver-room-service-cloche' ? model.getObjectByName('ClocheDome') : null;
-    if (lid) { model.attach(lid); model.remove(lid); }
-    const body = flattenedModel(model);
-    const { root, bounds, joints } = body;
-    let triangles = body.triangles;
-    if (lid) {
-      const cover = flattenedModel(lid);
-      cover.root.name = lid.name;
-      root.add(cover.root);
-      bounds.union(cover.bounds);
-      triangles += cover.triangles;
+    // The hotel writing desk doubles as the room-service dining surface.
+    if(id==='modern-writing-desk')model.getObjectByName('DeskStationery').removeFromParent();
+    if (id==='wrought-iron-bistro-table') {
+      // Dress each table from real orders. The catalog original includes a tea service and parasol fitting.
+      for(const name of ['CeramicTeaSet','ParasolHub'])model.getObjectByName(name).removeFromParent();
     }
+    model = prepareDiningGeometry(model,id,part);
+    const moving = [];
+    if (id==='silver-room-service-cloche') moving.push(model.getObjectByName('ClocheDome'));
+    if (['market-salad','nigiri-board','silver-room-service-cloche'].includes(id)) moving.push(model.getObjectByName('EdiblePortion'));
+    const fullBounds = new T.Box3().setFromObject(model,true);
+    for (const piece of moving) {
+      assert.ok(piece,'Missing movable piece of '+id);
+      model.attach(piece); model.remove(piece);
+    }
+    const body = flattenedModel(model);
+    const { root, joints } = body;
+    const bounds = body.bounds.clone();
+    let triangles = body.triangles;
+    for (const piece of moving) {
+      const baked = flattenedModel(piece);
+      bounds.union(baked.bounds);
+      triangles += baked.triangles;
+      baked.root.name = piece.name;
+      if (piece.name === 'EdiblePortion') {
+        const pivot = baked.bounds.getCenter(new T.Vector3());
+        pivot.y = baked.bounds.min.y;
+        baked.root.children[0].geometry.translate(-pivot.x,-pivot.y,-pivot.z);
+        baked.root.position.copy(pivot);
+      }
+      root.add(baked.root);
+    }
+    assert.ok(bounds.min.distanceTo(fullBounds.min)<.002 && bounds.max.distanceTo(fullBounds.max)<.002,
+      'Separating tableware and food changed the bounds for '+id);
     const clips = joints ? original.animations.filter(clip => ['Idle','Walk'].includes(clip.name)) : [];
     assert.ok(!joints || (entry.tags.includes('human') && clips.length === 2));
     const walk = clips.find(clip => clip.name === 'Walk');
@@ -257,9 +293,9 @@ export async function bakeModels(source, output) {
     assert.ok(packed.length <= 512 * 1024, 'File budget: ' + id);
     await writeFile(join(output, id + '.glb.gz'), packed);
     records[id] = { title: wardrobe?.recipe.name ?? part?.title ?? entry.recipe.name, code: entry.code,
-      ...(part ? { sourceModel: sourceId, sourcePart: part.node } : {}),
+      ...(part ? { sourceModel: sourceId, sourcePart: part.node, ...(part.pick ? {sourceRegion:part.pick}: {}), ...(part.sourceVertices ? {sourceVertices:part.sourceVertices}: {}) } : {}),
       ...(role ? { sourceModel: sourceId, roleTemplate: id, appearance } : {}),
-      ...(lid ? { movableParts: [lid.name] } : {}),
+      ...(moving.length ? { movableParts: moving.map(piece => piece.name) } : {}),
       tags: role ? ['character', 'hotel', 'hospitality', 'human', 'humanoid', ...uniforms[role[0]].split(' ')].sort()
         : part?.tags ?? entry.tags, pack: entry.pack, triangles, joints,
       bounds: [bounds.min.toArray(), bounds.max.toArray()], ...(walkGround ? { walkGround } : {}), bytes: packed.length,

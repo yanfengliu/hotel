@@ -53,7 +53,7 @@ test('beds, writing nooks and bistro seat markers coincide with the furnished su
     const nearby=publicPath(id,id+'Bed');
     const foot=stations[id+'Bed'];
     assert(Math.abs(foot.x-bed.x)>bed.width/2+.20);
-    assert(foot.sleepAt.x===bed.x && Math.abs(foot.sleepAt.z-bed.z)<.12);
+    assert(Math.abs(foot.sleepAt.x-bed.x)<=bed.width/4 && Math.abs(foot.sleepAt.z-bed.z)<.12);
     for(const p of nearby) {
       assert(Math.abs(p.x-bed.x)>bed.width/2+.20 || Math.abs(p.z-bed.z)>bed.depth/2+.20);
     }
@@ -63,8 +63,10 @@ test('beds, writing nooks and bistro seat markers coincide with the furnished su
   for(const t of tables) {
     const furniture=props.find(p=>p.id==='wrought-iron-bistro-table'&&p.x===t.x&&p.z===t.z);
     assert(furniture);
-    assert.equal(stations[t.id].x,t.x);
-    assert(Math.abs(stations[t.id].z-t.z-.78)<1e-5);
+    const seat=stations[t.id], dx=seat.x-t.x,dz=seat.z-t.z;
+    assert(Math.abs(Math.hypot(dx,dz)-.78)<1e-5);
+    assert(Math.abs(dx+.78*Math.sin(seat.facing))<1e-5 && Math.abs(dz+.78*Math.cos(seat.facing))<1e-5);
+    assert(Math.abs(dx*Math.sin(furniture.ry)+dz*Math.cos(furniture.ry))<1e-5);
     assert(Math.abs(stations[t.id+'Serve'].x-t.x)>.85);
   }
 });

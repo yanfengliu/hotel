@@ -54,6 +54,12 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
   function snapshot() {
     const residual=Math.max(0,s.target-s.now);
     const active=[...Object.values(s.staff).filter(a=>a.duty),...s.guests.filter(a=>!a.left)];
+    const agents=active.map(a=>renderPerson(a,residual));
+    const diners=new Map(agents.filter(a=>a.pose==='sit' && a.station?.startsWith('table')).map(a=>[a.station,a]));
+    for(const [seat,guest] of diners){
+      const opposite=seat.endsWith('Opposite')?seat.slice(0,-8):seat+'Opposite';
+      if(diners.has(opposite))guest.companion=diners.get(opposite).name;
+    }
     const rooms=s.rooms.map(r=>{
       const g=s.guests.find(a=>a.id===r.guestId);
       return {id:r.id,status:r.status,guest:g?.name??null,guestId:r.guestId,rate:g?.quotedRate??s.rate,
@@ -64,7 +70,7 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     const revenue=s.finance.roomRevenue+s.finance.foodRevenue;
     return {
       minute:s.target,day:Math.floor(s.target/DAY)+1,rate:s.rate,rooms,
-      agents:active.map(a=>renderPerson(a,residual)),
+      agents,
       vehicles:s.vehicles.map(a=>{
         const v={...a,path:[...a.path]};if(v.moving&&residual>0)advancePath(v,v.speed*residual);
         return {id:v.id,model:v.model,kind:v.kind,x:v.x,z:v.z,facing:v.facing,moving:v.moving,state:v.state};
