@@ -1,6 +1,6 @@
 # Give Juniper House a lived-in atmosphere
 
-Status: active
+Status: complete
 Owner: Codex
 Created: 2026-12-02
 Updated: 2026-12-02
@@ -33,4 +33,4 @@ Use the pinned originals for furniture, food and cast. Anchor each served place 
 
 ## Outcome
 
-The final product tree is `a3c9ad7adf9a0bfb9cde093944b2cfa8dfd8b31b`. All 47 tests, the production build and the Chrome gate passed locally. The three review rounds document the repairs, independent remeasurement, and final model inspection. The game used the requested fullscreen and gesture controls in browser tests; a physical touchpad was unavailable. Final push and hosted checks are pending.
+The final product tree is `a3c9ad7adf9a0bfb9cde093944b2cfa8dfd8b31b`. All 47 tests, the production build and the Chrome gate passed locally. The three review rounds document the repairs, independent remeasurement, and final model inspection. The game used the requested fullscreen and gesture controls in browser tests; a physical touchpad was unavailable. The delivered product commit is `021e77224edb20baf18cb8291983c61ff3158700` on main. The hosted tests, production build and Chrome gate passed in [hotel checks run 46933831028](https://github.com/yanfengliu/hotel/actions/runs/46933831028). The live local preview was also inspected at 08:13 on the restaurant camera.
