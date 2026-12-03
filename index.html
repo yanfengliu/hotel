@@ -38,21 +38,21 @@
               <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-chevron"/></svg>
             </summary>
             <div class="tool-menu time-menu ui-surface">
-              <label class="tool-row" for="speed">Speed <select id="speed" aria-label="Simulation speed" title="Simulation speed"><option value="1">1×</option><option value="5" selected>5×</option><option value="30">30×</option><option value="120">120×</option><option value="480">480×</option></select></label>
+              <label class="tool-row" for="speed">Speed <select id="speed" aria-label="Simulation speed" aria-keyshortcuts="1 2 3" title="1 for 1×, 2 for 2×, 3 for 4×"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="5" selected>5×</option><option value="30">30×</option><option value="120">120×</option><option value="480">480×</option></select></label>
               <button id="jump" type="button" aria-label="Advance 15 minutes">Advance 15 minutes</button>
               <label class="tool-row" for="jump-service">Shift <select id="jump-service" aria-label="Jump to a shift"><option value="">Jump to shift</option><option value="490">08:10 · Breakfast</option><option value="655">10:55 · Checkouts</option><option value="750">12:30 · Lunch</option><option value="930">15:30 · Arrivals</option><option value="1125">18:45 · Dinner</option><option value="1280">21:20 · Bar</option><option value="15">00:15 · Night audit</option></select></label>
             </div>
           </details>
-          <button id="pause" class="icon-button playback" type="button" title="Pause simulation (Space)" aria-label="Pause simulation">Ⅱ</button>
+          <button id="pause" aria-keyshortcuts="Space" class="icon-button playback" type="button" title="Pause simulation (Space)" aria-label="Pause simulation">Ⅱ</button>
           <span id="live" class="sr-only">Running</span>
         </div>
       </header>
       <div id="picked" hidden></div>
       <div class="bottom-tools ui-surface">
         <nav class="command-dock" aria-label="Hotel commands">
-          <button type="button" data-panel="operations" aria-controls="operations-panel" aria-expanded="false" aria-keyshortcuts="1" title="Operations (1)">Operations</button>
-          <button type="button" data-panel="rooms" aria-controls="rooms-panel" aria-expanded="false" aria-keyshortcuts="2" title="Rooms (2)">Rooms</button>
-          <button type="button" data-panel="finance" aria-controls="finance-panel" aria-expanded="false" aria-keyshortcuts="3" title="Finance (3)">Finance</button>
+          <button type="button" data-panel="operations" aria-controls="operations-panel" aria-expanded="false">Operations</button>
+          <button type="button" data-panel="rooms" aria-controls="rooms-panel" aria-expanded="false">Rooms</button>
+          <button type="button" data-panel="finance" aria-controls="finance-panel" aria-expanded="false">Finance</button>
           <button type="button" data-panel="journal" aria-controls="journal-panel" aria-expanded="false" aria-keyshortcuts="4" title="Journal (4)">Journal</button>
           <button type="button" data-panel="studies" aria-controls="studies-panel" aria-expanded="false" aria-keyshortcuts="5" title="Studies (5)">Studies</button>
         </nav>

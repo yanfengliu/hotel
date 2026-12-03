@@ -153,14 +153,27 @@ async function checkBrowser() {
   await page.setViewportSize({width:1460,height:990});await fillsViewport('#world');
   await nativeFullscreen('#fullscreen');
   await page.keyboard.press('h');assert.equal(await page.locator('#game-hud').isVisible(),false);
+  await page.keyboard.press('3');assert.equal(await page.locator('#speed').inputValue(),'4');
+  await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.up('Space');
+  assert.equal(await text('live'),'Running');assert.ok(await page.locator('#show-hud').isVisible());
+  await page.keyboard.press('Space');assert.equal(await text('live'),'Paused');
   await page.locator('#show-hud').click();assert.equal(await page.locator('#game-hud').isVisible(),true);
   await page.setViewportSize({width:1024,height:768});await fillsViewport('#world');
-  await page.keyboard.press('1');assert.ok(await page.locator('#operations-panel').isVisible());
+  for(const [key,rate] of [['1','1'],['2','2'],['3','4']]){
+    await page.keyboard.press(key);assert.equal(await page.locator('#speed').inputValue(),rate);
+    assert.ok(await page.locator('#drawer').isHidden());assert.equal(await text('live'),'Paused');
+  }
+  await page.getByRole('button',{name:'Operations',exact:true}).click();
+  assert.ok(await page.locator('#operations-panel').isVisible());
   await page.keyboard.press('Escape');assert.equal(await page.locator('#drawer').isVisible(),false);
   await page.getByRole('button',{name:'Rooms',exact:true}).click();
   assert.equal(await text('occupancy'),'75%');
   await page.getByRole('button',{name:'Finance',exact:true}).click();
   assert.equal(await text('cash'),'$4,429');
+  const rate=page.locator('#rate-input'),originalRate=await rate.inputValue();
+  await rate.fill('');await rate.press('2');assert.equal(await rate.inputValue(),'2');
+  assert.equal(await page.locator('#speed').inputValue(),'4');
+  await rate.press('Space');assert.equal(await text('live'),'Paused');await rate.fill(originalRate);
   await page.getByRole('button',{name:'Operations',exact:true}).click();
   await fillsViewport('#world');
   await page.locator('#room-service').click();assert.match(await text('feedback'),/Room \d+ ordered/);

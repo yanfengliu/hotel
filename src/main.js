@@ -52,7 +52,8 @@ const suiteOptions = byId('suite-views');
 for (const room of data.rooms) {
   suiteOptions.append(new Option(room.id+' · '+suiteDesigns[room.id].name, 'room'+room.id));
 }
-let speed = Number(byId('speed').value);
+const speedControl=byId('speed');
+const speedShortcuts={'1':'1','2':'2','3':'4'};
 const cashAmount = n => Math.abs(n-Math.round(n))<0.004 ? money(n) : n.toLocaleString('en-US',{style:'currency',currency:'USD'});
 const whereabouts = {
   planned:'At hotel', outbound:'Heading out', away:'In town', returning:'Returning',
@@ -243,31 +244,36 @@ function action(name,value) {
   data=sim.snapshot();set('feedback',result.message);render();world?.update(data,0);
 }
 byId('pause').onclick=togglePause;
-byId('speed').onchange=e=>{speed=Number(e.target.value);};
 bindFullscreen(byId('fullscreen'));
 byId('close-panel').onclick=()=>showPanel(null);
 byId('hide-hud').onclick=toggleHud;
 byId('show-hud').onclick=toggleHud;
 
 window.addEventListener('keydown',e=>{
-  if(e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   if(e.key==='Escape') {
+    if(e.repeat)return;
     if(closeTools(true)) { e.preventDefault(); return; }
     if(!hudVisible)toggleHud();
     else if(panel)showPanel(null);
     else if(picked)pick(null);
     return;
   }
-  if(e.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
+  if(e.target.isContentEditable || e.target.closest?.('input,textarea,select')) return;
+  if(e.code==='Space' || e.key===' ') {
+    e.preventDefault();
+    if(!e.repeat)togglePause();
+    return;
+  }
+  if(e.repeat)return;
   const key=e.key.toLowerCase();
-  if(key==='f') { e.preventDefault();byId('fullscreen').click(); }
+  if(Object.hasOwn(speedShortcuts,key)) { e.preventDefault();speedControl.value=speedShortcuts[key]; }
+  else if(key==='f') { e.preventDefault();byId('fullscreen').click(); }
   else if(key==='h') { e.preventDefault();toggleHud(); }
-  else if(hudVisible && /^[1-5]$/.test(key)) {
+  else if(hudVisible && (key==='4' || key==='5')) {
     e.preventDefault();
     const name=commands[Number(key)-1].dataset.panel;
     showPanel(panel===name ? null : name);
-  } else if(e.code==='Space' && (e.target===document.body || e.target===byId('world'))) {
-    e.preventDefault();togglePause();
   }
 });
 byId('view').onchange=e=>chooseView(e.target.value);
@@ -291,14 +297,14 @@ byId('jump-service').onchange=e=>{
 };
 if(visit) {
   if(visit.paused)togglePause();
-  byId('speed').value=String(visit.speed);speed=Number(byId('speed').value)||5;
+  if([...speedControl.options].some(option=>option.value===String(visit.speed)))speedControl.value=String(visit.speed);
   byId('view').value=visit.view;labels=visit.labels;
   byId('labels').setAttribute('aria-pressed',String(labels));
   showPanel(visit.panel);
 }
 for(const link of document.querySelectorAll('#studies-panel a'))link.addEventListener('click',e=>{
   if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
-  try{sessionStorage.setItem(visitKey,JSON.stringify({minute:data.minute,decisions,paused,speed,view:byId('view').value,labels,panel}));}catch{}
+  try{sessionStorage.setItem(visitKey,JSON.stringify({minute:data.minute,decisions,paused,speed:Number(speedControl.value),view:byId('view').value,labels,panel}));}catch{}
 });
 window.addEventListener('pageshow',e=>{if(e.persisted){try{sessionStorage.removeItem(visitKey);}catch{}}});
 render();
@@ -314,7 +320,7 @@ async function openHotel(){
   function frame(now){
     const dt=Math.max(0,Math.min((now-last)/1000,.25));last=now;
     if(!document.hidden) {
-      if(!paused){sim.advance(dt*speed/60);data=sim.snapshot();}
+      if(!paused){sim.advance(dt*Number(speedControl.value)/60);data=sim.snapshot();}
       world?.update(data,paused?0:dt);
       if(now-painted>=300){render();painted=now;}
     }
