@@ -1144,6 +1144,36 @@
       "bytes": 13696,
       "sha256": "269ec53253cc3fb8d97eab2c64346091876e470120b834d1078c672b83717893"
     },
+    "culinary-spoon": {
+      "title": "Chef’s Basting & Plating Spoon",
+      "tags": [
+        "chef",
+        "cutlery",
+        "kitchen",
+        "plating",
+        "prep",
+        "spoon",
+        "tool",
+        "utensil"
+      ],
+      "pack": "hotel-culinary",
+      "triangles": 180,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.029999999329447746,
+          0,
+          -0.13600000739097595
+        ],
+        [
+          0.029999999329447746,
+          0.028999999165534973,
+          0.13600000739097595
+        ]
+      ],
+      "bytes": 4521,
+      "sha256": "7189a225e91789385f3a09f3ab1142ab254e846249dab101a2672880c44d4ae3"
+    },
     "curved-reception-desk": {
       "title": "Curved Reception Desk",
       "code": "HL-01",
@@ -2662,6 +2692,47 @@
       "bytes": 40249,
       "sha256": "94bdd1e3c400590615a04295f137f53c5f71bd42249d6c5b908c6c4b0820f7ec"
     },
+    "milk-steaming-pitcher-4757b5": {
+      "title": "Milk Steaming Pitcher",
+      "tags": [
+        "barista",
+        "coffee",
+        "hotel",
+        "kitchen",
+        "pitcher",
+        "prep",
+        "prop",
+        "restaurant"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 264,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.052000001072883606,
+          0,
+          -0.09262126684188843
+        ],
+        [
+          0.052000001072883606,
+          0.15800000727176666,
+          0.055987998843193054
+        ]
+      ],
+      "bytes": 5738,
+      "sha256": "20db0f3f26c1de74271f7a0c8d4d3dcf1916364806db3c7dadf5a2e4388047a9",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "milk-steaming-pitcher-4757b5",
+        "title": "Milk Steaming Pitcher",
+        "page": "https://polyfork.dev/asset/milk-steaming-pitcher-4757b5",
+        "download": "https://polyfork.dev/cdn/milk-steaming-pitcher-4757b5.glb",
+        "sha256": "6731e687d06d4fc991dd63d3d275bd614bdb5e24d7c7f53e75be891b0041cefe",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
     "moat-bridge-4fbcd9": {
       "title": "Moat Bridge",
       "tags": [
@@ -3246,6 +3317,46 @@
       "bytes": 55402,
       "sha256": "496527e48e50a4a741bc07f8f9461c2274e6e122841d7e1a788b715d2932c282"
     },
+    "serving-tray-a1cf27": {
+      "title": "Serving Tray",
+      "tags": [
+        "baking",
+        "hotel",
+        "kitchen",
+        "prep",
+        "prop",
+        "restaurant",
+        "tray"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 264,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.23000000417232513,
+          0,
+          -0.14949999749660492
+        ],
+        [
+          0.23000000417232513,
+          0.03999999910593033,
+          0.14949999749660492
+        ]
+      ],
+      "bytes": 4403,
+      "sha256": "b7dff74ddec002dad9a3de7a3aec709dfa88b8c9be8c6afd2afd65fa0b09aa9e",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "serving-tray-a1cf27",
+        "title": "Serving Tray",
+        "page": "https://polyfork.dev/asset/serving-tray-a1cf27",
+        "download": "https://polyfork.dev/cdn/serving-tray-a1cf27.glb",
+        "sha256": "2c0c9864182bd95e8d36957d0181cfeea84ed11e392eb7be9abdb32a45a8bb3e",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
     "side-plate": {
       "title": "Ivory Side Plate",
       "code": "HP-13",
@@ -3492,6 +3603,48 @@
       ],
       "bytes": 5389,
       "sha256": "abf058bc50bf90a134445be996b836da9a3bf0180d1431ec442eea5c066be28c"
+    },
+    "stemmed-wine-glass-a4f002": {
+      "title": "Stemmed Wine Glass",
+      "tags": [
+        "bar",
+        "dining",
+        "drink",
+        "glass",
+        "hotel",
+        "prop",
+        "restaurant",
+        "tableware",
+        "wine"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 400,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.04065069928765297,
+          0,
+          -0.04065069928765297
+        ],
+        [
+          0.04065069928765297,
+          0.20999999344348907,
+          0.04065069928765297
+        ]
+      ],
+      "bytes": 6988,
+      "sha256": "42a7569aa55030beeec345704131d26d38a7b239386db716f2ba258e3da11d97",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "stemmed-wine-glass-a4f002",
+        "title": "Stemmed Wine Glass",
+        "page": "https://polyfork.dev/asset/stemmed-wine-glass-a4f002",
+        "download": "https://polyfork.dev/cdn/stemmed-wine-glass-a4f002.glb",
+        "sha256": "b415623f4cdfcf0c779c37676af6b617c8861d9cd23e565cf6c78c141d51abbc",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
     },
     "suitcase-6c392f": {
       "title": "Suitcase",
@@ -3919,6 +4072,89 @@
       ],
       "bytes": 10366,
       "sha256": "97d4e3f807f8e9c69d3ae4c7e8ec6a3750fb2b8d75a8a619e992071a2bbc2a2e"
+    },
+    "water-carafe-6f1774": {
+      "title": "Water Carafe",
+      "tags": [
+        "bar",
+        "carafe",
+        "dining",
+        "drink",
+        "hotel",
+        "kitchen",
+        "prep",
+        "prop",
+        "restaurant"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 264,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.05550000071525574,
+          0,
+          -0.04806441068649292
+        ],
+        [
+          0.05550000071525574,
+          0.30000001192092896,
+          0.04806441068649292
+        ]
+      ],
+      "bytes": 5261,
+      "sha256": "33d8a6cb796b644cca38e7984ee010ed9e136c2f0d3d696851797f8a9586bd73",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "water-carafe-6f1774",
+        "title": "Water Carafe",
+        "page": "https://polyfork.dev/asset/water-carafe-6f1774",
+        "download": "https://polyfork.dev/cdn/water-carafe-6f1774.glb",
+        "sha256": "3687579656f5a7ed1f784f2f3557c75c260ee438d1cf2340ef0af5a8fb2a8b3e",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
+    "wine-bottle-75a822": {
+      "title": "Wine Bottle",
+      "tags": [
+        "bar",
+        "bottle",
+        "dining",
+        "drink",
+        "hotel",
+        "prop",
+        "restaurant",
+        "wine"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 214,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.03830000013113022,
+          0,
+          -0.03316877409815788
+        ],
+        [
+          0.03830000013113022,
+          0.30000001192092896,
+          0.034919578582048416
+        ]
+      ],
+      "bytes": 4591,
+      "sha256": "14eb7309d0df4500eb349b31776428b3a94dac3003257b4f78923569435114e8",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "wine-bottle-75a822",
+        "title": "Wine Bottle",
+        "page": "https://polyfork.dev/asset/wine-bottle-75a822",
+        "download": "https://polyfork.dev/cdn/wine-bottle-75a822.glb",
+        "sha256": "88743c94d3cfd54e49b3dd41e9959ae93cafaa3522ead9574589be9e95087910",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
     },
     "wire-shelving-rack-799aec": {
       "title": "Wire Shelving Rack",

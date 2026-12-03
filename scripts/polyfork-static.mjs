@@ -61,6 +61,21 @@ const models = [
   { id: 'illuminated-bollard-9af752', title: 'Illuminated Bollard', kit: 'hospital-kit-2ebfcb',
     sha256: '95bd783ecd376220df0a4360f3a2323a6a8f85fb8adddf1f3eae9e48155b8ade',
     tags: ['bollard', 'exterior', 'garden', 'lamp', 'lighting', 'path', 'prop'] },
+  { id: 'wine-bottle-75a822', title: 'Wine Bottle', kit: 'modern-restaurant-cafe-01ea4c',
+    sha256: '88743c94d3cfd54e49b3dd41e9959ae93cafaa3522ead9574589be9e95087910',
+    tags: ['bar', 'bottle', 'dining', 'drink', 'hotel', 'prop', 'restaurant', 'wine'] },
+  { id: 'stemmed-wine-glass-a4f002', title: 'Stemmed Wine Glass', kit: 'modern-restaurant-cafe-01ea4c',
+    sha256: 'b415623f4cdfcf0c779c37676af6b617c8861d9cd23e565cf6c78c141d51abbc',
+    tags: ['bar', 'dining', 'drink', 'glass', 'hotel', 'prop', 'restaurant', 'tableware', 'wine'] },
+  { id: 'milk-steaming-pitcher-4757b5', title: 'Milk Steaming Pitcher', kit: 'modern-restaurant-cafe-01ea4c',
+    sha256: '6731e687d06d4fc991dd63d3d275bd614bdb5e24d7c7f53e75be891b0041cefe',
+    tags: ['barista', 'coffee', 'hotel', 'kitchen', 'pitcher', 'prep', 'prop', 'restaurant'] },
+  { id: 'water-carafe-6f1774', title: 'Water Carafe', kit: 'modern-restaurant-cafe-01ea4c',
+    sha256: '3687579656f5a7ed1f784f2f3557c75c260ee438d1cf2340ef0af5a8fb2a8b3e',
+    tags: ['bar', 'carafe', 'dining', 'drink', 'hotel', 'kitchen', 'prep', 'prop', 'restaurant'] },
+  { id: 'serving-tray-a1cf27', title: 'Serving Tray', kit: 'modern-restaurant-cafe-01ea4c',
+    sha256: '2c0c9864182bd95e8d36957d0181cfeea84ed11e392eb7be9abdb32a45a8bb3e',
+    tags: ['baking', 'hotel', 'kitchen', 'prep', 'prop', 'restaurant', 'tray'] },
 ];
 
 const chefKnifeSource = {
@@ -222,6 +237,115 @@ export async function bakeChefKnife(output) {
   };
 }
 
+// Parametric low-poly chef's basting & plating spoon built in PolyFork's
+// faceted loftClosed + chamfered-section craft (+Z handle->bowl, y>=0).
+export async function bakeCulinarySpoon(output) {
+  globalThis.FileReader ??= class {
+    readAsArrayBuffer(blob) {
+      blob.arrayBuffer().then(bytes => {
+        this.result = bytes;
+        this.onloadend?.();
+      });
+    }
+  };
+  const rect = (rx, ry, c) => [
+    [rx - c, ry], [rx, ry - c], [rx, -(ry - c)], [rx - c, -ry],
+    [-(rx - c), -ry], [-rx, -(ry - c)], [-rx, ry - c], [-(rx - c), ry],
+  ];
+  const loftZ = (rings, outPos, outCol, rgb) => {
+    const pushTri = (a, b, c) => {
+      outPos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      for (let k = 0; k < 3; k++) outCol.push(rgb[0], rgb[1], rgb[2]);
+    };
+    const ring3 = r => r.pts.map(([x, y]) => [x, y + (r.yOff ?? 0), r.z]);
+    const list = rings.map(ring3);
+    const n = list[0].length;
+    for (let i = 0; i < list.length - 1; i++) {
+      const P = list[i], Q = list[i + 1];
+      for (let j = 0; j < n; j++) {
+        const j2 = (j + 1) % n;
+        pushTri(P[j], Q[j], Q[j2]);
+        pushTri(P[j], Q[j2], P[j2]);
+      }
+    }
+    const first = list[0], last = list[list.length - 1];
+    for (let j = 1; j < n - 1; j++) {
+      pushTri(first[0], first[j + 1], first[j]);
+      pushTri(last[0], last[j], last[j + 1]);
+    }
+  };
+
+  // Bowl + neck (brushed stainless steel) and ergonomic handle (warm walnut).
+  const steelPos = [], steelCol = [], woodPos = [], woodCol = [];
+  const steelRgb = [0.84, 0.87, 0.90];
+  const woodRgb = [0.42, 0.24, 0.12];
+
+  // Scooped oval spoon bowl (8-point concave U cross-section lofted along +Z).
+  const scoop = (hw, depth, th) => [
+    [-hw, depth], [-hw * 0.52, th], [0, 0], [hw * 0.52, th], [hw, depth],
+    [hw * 0.52, th + 0.003], [0, 0.0035], [-hw * 0.52, th + 0.003],
+  ];
+  loftZ([
+    { z: 0.032, yOff: 0.015, pts: scoop(0.007, 0.004, 0.001) },
+    { z: 0.056, yOff: 0.006, pts: scoop(0.022, 0.014, 0.003) },
+    { z: 0.092, yOff: 0.000, pts: scoop(0.030, 0.017, 0.004) },
+    { z: 0.122, yOff: 0.004, pts: scoop(0.022, 0.013, 0.003) },
+    { z: 0.136, yOff: 0.012, pts: scoop(0.008, 0.004, 0.001) },
+  ], steelPos, steelCol, steelRgb);
+  // Forged steel neck & bolster connecting handle to bowl.
+  loftZ([
+    { z: -0.028, yOff: 0.020, pts: rect(0.0075, 0.0055, 0.0022) },
+    { z: 0.015, yOff: 0.019, pts: rect(0.0062, 0.0045, 0.0018) },
+    { z: 0.036, yOff: 0.017, pts: rect(0.0068, 0.0042, 0.0016) },
+  ], steelPos, steelCol, steelRgb);
+  // Warm walnut grip handle along -Z.
+  loftZ([
+    { z: -0.136, yOff: 0.021, pts: rect(0.0085, 0.0065, 0.0030) },
+    { z: -0.126, yOff: 0.021, pts: rect(0.0108, 0.0080, 0.0036) },
+    { z: -0.042, yOff: 0.020, pts: rect(0.0098, 0.0074, 0.0032) },
+    { z: -0.024, yOff: 0.020, pts: rect(0.0082, 0.0062, 0.0026) },
+  ], woodPos, woodCol, woodRgb);
+
+  const positions = [...steelPos, ...woodPos];
+  const colors = [...steelCol, ...woodCol];
+  const outGeo = new T.BufferGeometry();
+  outGeo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  outGeo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  outGeo.computeVertexNormals();
+  const steelVerts = steelPos.length / 3;
+  outGeo.addGroup(0, steelVerts, 0);
+  outGeo.addGroup(steelVerts, woodPos.length / 3, 1);
+  outGeo.computeBoundingBox();
+
+  const materials = [
+    new T.MeshStandardMaterial({ name: 'Brushed steel', vertexColors: true, roughness: 0.26, metalness: 0.48 }),
+    new T.MeshStandardMaterial({ name: 'Walnut handle', vertexColors: true, roughness: 0.76, metalness: 0.04 }),
+  ];
+  const mesh = new T.Mesh(outGeo, materials);
+  mesh.name = 'CulinarySpoon';
+  const root = new T.Group();
+  root.name = 'culinary-spoon';
+  root.add(mesh);
+
+  const bytes = Buffer.from(await new GLTFExporter().parseAsync(root, { binary: true }));
+  const packed = gzipSync(bytes, { level: 9 });
+  const id = 'culinary-spoon';
+  await writeFile(join(output, id + '.glb.gz'), packed);
+  const bounds = outGeo.boundingBox;
+  return {
+    [id]: {
+      title: 'Chef’s Basting & Plating Spoon',
+      tags: ['chef', 'cutlery', 'kitchen', 'plating', 'prep', 'spoon', 'tool', 'utensil'],
+      pack: 'hotel-culinary',
+      triangles: positions.length / 9,
+      joints: 0,
+      bounds: [bounds.min.toArray(), bounds.max.toArray()],
+      bytes: packed.length,
+      sha256: createHash('sha256').update(packed).digest('hex'),
+    },
+  };
+}
+
 // The game can load these publisher scenes as delivered. Keep their authored
 // vertex colors, material response and complete glTF hierarchy in the release.
 export async function bakeStaticModels(output) {
@@ -244,6 +368,6 @@ export async function bakeStaticModels(output) {
       publisherSource: polyforkCredit({...spec, modifications: 'Original standard GLB, repackaged with gzip'}),
     };
   }
-  Object.assign(records, await bakeChefKnife(output));
+  Object.assign(records, await bakeChefKnife(output), await bakeCulinarySpoon(output));
   return records;
 }

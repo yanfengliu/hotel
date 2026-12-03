@@ -81,13 +81,13 @@ export function renderPerson(a, residual) {
   const center = sleeping ?? sitting ?? p;
   return {
     ...(p.state==='returnStaff' && p.pose==='carry' && p.usedDishes ? {usedDishes:[...p.usedDishes]} : {}),
-    ...(p.state==='cooking' && p.workMethod ? {workMethod:p.workMethod} : {}),
+    ...(['cooking','startBatch','portionDish'].includes(p.state) && p.workMethod ? {workMethod:p.workMethod} : {}),
     ticket:p.task??null, id: p.id, name: p.name, role: p.role, model: p.model,
     ...(p.breakItem ? {breakItem:p.breakItem} : {}),
     ...(p.visitReason ? {localId:p.localId,visitReason:p.visitReason,visitDeadline:p.visitDeadline} : {}), x: center.x, z: center.z, facing: sleeping ? 0 : p.facing,
     ...(p.state==='eating' && p.meal ? {meal:{dish:p.meal.dish,kind:p.meal.kind,
       progress:Math.min(1,Math.max(0,1-(p.remaining-residual)/p.meal.duration))}} : {}),
-    ...(['setDownCrate','stockSpareLinen','stockShelves'].includes(p.state) && p.duration>0
+    ...(['setDownCrate','stockSpareLinen','stockShelves','portionDish','portionBatch','startBatch','cooking','dressPlate'].includes(p.state) && p.duration>0
       ? {actionProgress:Math.min(1,Math.max(0,1-(p.remaining-residual)/p.duration))} : {}),
     y: sleeping ? stations[p.station].y : sitting?.y ?? 0, moving: p.moving, state: p.state,
     pose: p.pose==='walk'&&!p.moving?'idle':p.pose, activity: p.activity, station: p.station, destination: p.dest, room: p.room || null,

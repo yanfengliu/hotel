@@ -386,15 +386,16 @@ export function createLivingProps(scene, makeModel, staticFurnishings = []) {
       }
     }
     const skilletHot = chef?.state === 'cooking' && chef.workMethod === 'skillet';
-    const ovenHot = beefBaking || (chef?.state === 'cooking' && chef.workMethod === 'oven');
+    const ovenHot = beefBaking || ((chef?.state === 'cooking' || chef?.state === 'startBatch') && chef.workMethod === 'oven');
+    const stockpotLoading = chef?.state === 'startBatch' && chef.workMethod === 'stockpot';
     const espressoHot = chef?.state === 'portionDish' && /coffee|tea|grinding/i.test(chef.activity || '');
 
     const ovenPot = riceCooking ? ensureDutchOven() : dutchOven;
     if (ovenPot) ovenPot.visible = riceCooking;
     burnerSkillet.visible = skilletHot;
     if (skilletHot) burnerMat.opacity = 0.62 + 0.14 * Math.sin(clock * 14);
-    burnerBatch.visible = riceCooking;
-    if (riceCooking) burnerBatchMat.opacity = 0.55 + 0.12 * Math.sin(clock * 11 + 1.2);
+    burnerBatch.visible = riceCooking || stockpotLoading;
+    if (burnerBatch.visible) burnerBatchMat.opacity = 0.55 + 0.12 * Math.sin(clock * 11 + 1.2);
     ovenGlow.visible = ovenHot;
     if (ovenHot) ovenGlowMat.opacity = 0.36 + 0.06 * Math.sin(clock * 4.2);
 

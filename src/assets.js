@@ -47,7 +47,15 @@ async function fetchModel(id) {
   templates.set(id, { scene: gltf.scene, clips: gltf.animations, entry });
 }
 
-const extraTools = { 'artisan-chef': ['chef-knife'] };
+const extraTools = {
+  'artisan-chef': [
+    'chef-knife', 'culinary-spoon', 'milk-steaming-pitcher-4757b5',
+    'serving-tray-a1cf27', 'breakfast-cup', 'water-carafe-6f1774', 'camp-dutch-oven-843dda',
+  ],
+  'lounge-mixologist-bartender': [
+    'wine-bottle-75a822', 'stemmed-wine-glass-a4f002', 'water-carafe-6f1774',
+  ],
+};
 
 export async function loadModels(ids, onProgress) {
   const unique = [...new Set(Array.from(ids).flatMap(id => [
@@ -250,8 +258,9 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
   }
   if (actor.tool) {
     const atRange = context.station==='kitchen', atBar = context.station==='bar';
+    const noPrimaryTool = ['oven','stockpot','pour','winePrep'].includes(context.workMethod) || context.state==='wipeTable';
     actor.tool.visible = actor.tool.name==='guest-reading-book' ? reading(pose,context) :
-      atToolStation(actor.object.name,context.station) && !['oven','pour'].includes(context.workMethod) && (pose==='work' || (pose==='idle' && (atRange || atBar)));
+      atToolStation(actor.object.name,context.station) && !noPrimaryTool && (pose==='work' || (pose==='idle' && (atRange || atBar)));
   }
   actor.surfaceOffset=(pose==='work' || pose==='idle') ? worktopOffset(context) : 0;
   if (actor.tool?.visible && pose==='idle' && context.station==='kitchen') toolAt(actor,-.120,.901+actor.surfaceOffset,.826,-Math.PI/2);

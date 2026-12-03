@@ -44,11 +44,13 @@ export function advanceBatch(s,chef,hasTicket) {
       break;
     }
     case 'loadBatch':
+      chef.workMethod = batch.raw === 'beef' ? 'oven' : 'stockpot';
       hold(chef,'startBatch',method.load,1.2,'work');
       break;
     case 'startBatch':
       chef.remaining-=STEP;
       if(chef.remaining>1e-6)break;
+      chef.workMethod=null;
       batch.stage='Cooking';batch.readyAt=s.now+method.minutes;
       recordKitchen(s,chef,'batch-started',method.load,{lot:source});
       chef.batch=null;hold(chef,'idle','Checking kitchen tickets while the batch cooks',0);

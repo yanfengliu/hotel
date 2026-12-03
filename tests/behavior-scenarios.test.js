@@ -295,3 +295,51 @@ test('Scenario F: chef uses the carving knife during slicing/carving prep and un
   assert.equal(prepRoast.getObjectByName('ClocheDome').visible, false, 'Prep roast must be uncovered for carving');
   assert.equal(passRoast.getObjectByName('ClocheDome').visible, true, 'Pass roast stays covered under cloche');
 });
+
+test('Scenario G: every menu dish and prep batch uses accurate workMethod and multi-phase progress without tool mismatches', () => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  const seen = {
+    stockpot: false, batchOven: false, dishOven: false, skillet: false,
+    winePrep: false, winePour: false, fizzMeasure: false, fizzShake: false,
+    greensDress: false, nigiriShape: false, sandwichLayer: false,
+  };
+  for (let i = 0; i < 4200; i++) {
+    const snap = sim.snapshot({ details: false });
+    const chef = snap.agents.find(a => a.role === 'Chef');
+    const bar = snap.agents.find(a => a.role === 'Bartender');
+    if (chef?.state === 'startBatch') {
+      assert.ok(chef.workMethod === 'stockpot' || chef.workMethod === 'oven', 'startBatch must declare stockpot or oven, not skillet');
+      if (chef.workMethod === 'stockpot') seen.stockpot = true;
+      if (chef.workMethod === 'oven') seen.batchOven = true;
+    }
+    if (chef?.state === 'cooking') {
+      if (chef.workMethod === 'oven') seen.dishOven = true;
+      if (chef.workMethod === 'skillet') seen.skillet = true;
+    }
+    if (chef?.state === 'portionDish' && chef.station === 'prepBench' && Number.isFinite(chef.actionProgress)) {
+      if (/greens/i.test(chef.activity) && chef.actionProgress >= 0.65) {
+        assert.equal(cuttingAtBench(chef.model, 'work', chef), false, 'greens must finish cutting before dressing');
+        seen.greensDress = true;
+      }
+      if (/fish/i.test(chef.activity) && chef.actionProgress >= 0.60) {
+        assert.equal(cuttingAtBench(chef.model, 'work', chef), false, 'nigiri must finish cutting before hand shaping');
+        seen.nigiriShape = true;
+      }
+      if (/Slicing the bread/i.test(chef.activity) && chef.actionProgress >= 0.65) {
+        assert.equal(cuttingAtBench(chef.model, 'work', chef), false, 'sandwich must finish cutting before layering');
+        seen.sandwichLayer = true;
+      }
+    }
+    if (bar?.state === 'portionDish') {
+      assert.ok(bar.workMethod === 'winePrep' || bar.workMethod === 'measure', 'bar prep must declare winePrep or measure');
+      if (bar.workMethod === 'winePrep') seen.winePrep = true;
+      if (bar.workMethod === 'measure') seen.fizzMeasure = true;
+    }
+    if (bar?.state === 'cooking') {
+      if (bar.workMethod === 'pour') seen.winePour = true;
+      if (bar.workMethod === 'shake') seen.fizzShake = true;
+    }
+    sim.advance(0.2);
+  }
+  for (const [k, ok] of Object.entries(seen)) assert.ok(ok, 'Missing full-day culinary/bar phase: ' + k);
+});

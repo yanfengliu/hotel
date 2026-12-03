@@ -103,6 +103,7 @@ export function advanceCook(s,worker,isBar,menu,serve) {
       s.stock.food--;order.consumed=true;
       post(s,'ingredients',dishes[order.dish].name+' · ingredients',-menu[order.kind].cost);
       recordKitchen(s,worker,'prepping',prep,{order});
+      worker.workMethod=isBar?(order.dish==='wine'?'winePrep':'measure'):null;
       const remaining=Math.max(.4,order.readyAt-s.now-.7);
       hold(worker,'portionDish',prep,finish?remaining*.35:remaining,'work');
       break;
@@ -110,6 +111,7 @@ export function advanceCook(s,worker,isBar,menu,serve) {
     case 'portionDish':
       worker.remaining-=STEP;
       if(worker.remaining>1e-6)break;
+      worker.workMethod=null;
       if(finish)send(worker,isBar?barServeStation(order.seat):'kitchen','finishDish',isBar?'Setting the drink on the bar':'Taking the portion to the range','carry');
       else send(worker,'passShelf','plateDish','Taking the prepared dish to the pass','carry');
       break;
@@ -121,6 +123,7 @@ export function advanceCook(s,worker,isBar,menu,serve) {
     case 'cooking':
       worker.remaining-=STEP;
       if(worker.remaining>1e-6)break;
+      worker.workMethod=null;
       if(isBar) {
         serve(s,order,s.guests.find(g=>g.id===order.guestId));
         worker.task=null;hold(worker,'idle','Checking glassware at the bar',0);

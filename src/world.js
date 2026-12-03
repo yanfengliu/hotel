@@ -288,7 +288,8 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
         obj.userData.phase+=Math.min(4,moved)*.74;
         const pose=actorPose(a);
         const order=a.ticket ? orders?.get(a.ticket) : null;
-        const context=a.role==='Server' && order ? {...a,serviceOrder:order} : a;
+        const context=a.role==='Server' && order ? {...a,serviceOrder:order}
+          : a.role==='Chef' && order ? {...a,passPlace:order.passPlace} : a;
         poseModel(obj,pose,a.moving?obj.userData.phase:clock,context,snap?undefined:clock);
         livingProps.syncAgentLuggage(obj,a);
         const load=carriedLoad(a,order);

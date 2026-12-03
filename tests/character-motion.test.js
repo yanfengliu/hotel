@@ -243,3 +243,81 @@ test('the chef grips the carving knife over the prep bench while cutting and sto
     assert.equal(knife.visible, false, 'knife should be hidden for ' + overrides.activity);
   }
 });
+
+test('every remaining kitchen, batch, plating, and bar step equips the right props with locked grips and clean stow', () => {
+  const bar = specimen('bar', 'bar');
+  const shaker = bar.object.getObjectByName('cocktail-shaker');
+  // 1. Opening house white (no shaker!)
+  bar.sample(0.6, 'work', { state: 'portionDish', workMethod: 'winePrep', activity: 'Choosing a glass and opening the house white' });
+  assert.equal(shaker.visible, false, 'shaker must stay hidden while opening wine');
+  const wineBottle = bar.object.getObjectByName('wine-bottle-75a822');
+  const wineGlass = bar.object.getObjectByName('stemmed-wine-glass-a4f002');
+  assert.ok(wineBottle?.visible && wineGlass?.visible);
+  near(palm(bar.object, 'Left').distanceTo(wineBottle.localToWorld(new T.Vector3(0.032, 0.125, -0.008))), 0, 0.006, 'wine open left grip');
+  // 2. Pouring house white (tilted bottle + filling golden wine mesh!)
+  bar.sample(1.2, 'work', { station: 'barNorth', state: 'cooking', workMethod: 'pour', activity: 'Pouring the house white', actionProgress: 0.7 });
+  assert.equal(shaker.visible, false, 'shaker must stay hidden while pouring wine');
+  assert.equal(wineGlass.getObjectByName('wine').visible, true, 'wine liquid must fill during pour');
+  near(palm(bar.object, 'Right').distanceTo(wineBottle.localToWorld(new T.Vector3(0.020, 0.115, -0.008))), 0, 0.006, 'wine pour bottle grip');
+  near(palm(bar.object, 'Left').distanceTo(wineGlass.localToWorld(new T.Vector3(0.018, 0.058, -0.006))), 0, 0.006, 'wine pour glass grip');
+  // 3. Measuring citrus fizz into shaker
+  bar.sample(1.1, 'work', { state: 'portionDish', workMethod: 'measure', activity: 'Measuring pressed juice and adding soda' });
+  const carafe = bar.object.getObjectByName('water-carafe-6f1774');
+  assert.ok(shaker.visible && carafe?.visible, 'shaker and citrus carafe both visible during fizz measure');
+  near(palm(bar.object, 'Right').distanceTo(carafe.localToWorld(new T.Vector3(0.025, 0.110, -0.008))), 0, 0.006, 'fizz carafe grip');
+  // 4. Bar wipe stows shaker and holds rinsed glass
+  bar.sample(0.8, 'work', { state: 'wipeTable', activity: 'Washing the glass and wiping the bar' });
+  assert.equal(shaker.visible, false, 'shaker hidden while wiping bar');
+  assert.equal(wineGlass.visible, true);
+  bar.sample(0.2, 'walk');
+  assert.equal(wineBottle.visible, false);
+  assert.equal(wineGlass.visible, false);
+  assert.equal(carafe.visible, false);
+
+  // 5. Chef non-knife steps: espresso/tea, oven warming & loading, stockpot, rice batch, tart, greens dressing, nigiri shaping, pass plating, skillet sear
+  const chef = specimen('chef', 'prepBench');
+  const skillet = chef.object.getObjectByName('chef-skillet');
+
+  chef.sample(2.6, 'work', { state: 'portionDish', activity: 'Grinding coffee and setting out the croissant' });
+  const pitcher = chef.object.getObjectByName('milk-steaming-pitcher-4757b5');
+  assert.ok(pitcher?.visible && chef.object.getObjectByName('breakfast-cup')?.visible);
+  near(palm(chef.object, 'Right').distanceTo(pitcher.localToWorld(new T.Vector3(0, 0.088, -0.058))), 0, 0.006, 'espresso pitcher grip');
+
+  chef.sample(1.0, 'work', { state: 'portionDish', activity: 'Filling the tart shell with berries' });
+  const spoon = chef.object.getObjectByName('culinary-spoon');
+  assert.ok(spoon?.visible);
+  near(palm(chef.object, 'Right').distanceTo(spoon.localToWorld(new T.Vector3(0, 0.021, -0.082))), 0, 0.006, 'tart spoon grip');
+
+  chef.sample(1.0, 'work', { state: 'portionDish', activity: 'Washing, trimming and dressing market greens', actionProgress: 0.8 });
+  const oilCruet = chef.object.getObjectByName('water-carafe-6f1774');
+  assert.ok(oilCruet?.visible && !chef.object.getObjectByName('chef-knife')?.visible, 'late greens phase switches from knife to dressing cruet');
+  near(palm(chef.object, 'Right').distanceTo(oilCruet.localToWorld(new T.Vector3(0.022, 0.095, -0.006))), 0, 0.006, 'oil cruet grip');
+
+  chef.sample(1.0, 'work', { state: 'portionBatch', activity: 'Seasoning the rice and dividing it into shallow pans' });
+  const tray = chef.object.getObjectByName('serving-tray-a1cf27');
+  assert.ok(tray?.visible && tray.getObjectByName('SeasonedRiceMound'));
+
+  const chefRange = specimen('chef', 'kitchen');
+  chefRange.sample(1.4, 'work', { state: 'startBatch', workMethod: 'stockpot', activity: 'Rinsing rice and setting the stockpot', actionProgress: 0.5 });
+  assert.equal(chefRange.object.getObjectByName('chef-skillet').visible, false, 'skillet hidden while setting stockpot');
+  const pot = chefRange.object.getObjectByName('camp-dutch-oven-843dda');
+  assert.ok(pot?.visible);
+  near(palm(chefRange.object, 'Left').distanceTo(pot.localToWorld(new T.Vector3(0.142, 0.095, 0))), 0, 0.006, 'stockpot left handle');
+
+  chefRange.sample(1.4, 'work', { state: 'startBatch', workMethod: 'oven', activity: 'Seasoning the joint and loading the oven', actionProgress: 0.5 });
+  assert.equal(chefRange.object.getObjectByName('chef-skillet').visible, false, 'skillet hidden while loading oven');
+  const ovenTray = chefRange.object.getObjectByName('serving-tray-a1cf27');
+  assert.ok(ovenTray?.visible);
+  near(palm(chefRange.object, 'Right').distanceTo(ovenTray.localToWorld(new T.Vector3(-0.155, 0.022, -0.02))), 0, 0.006, 'oven tray grip');
+
+  chefRange.sample(3.8, 'work', { state: 'cooking', workMethod: 'skillet', activity: 'Finishing the roast and its jus' });
+  assert.ok(chefRange.object.getObjectByName('chef-skillet').visible && chefRange.object.getObjectByName('SkilletRoastSear')?.visible);
+  assert.ok(chefRange.object.getObjectByName('culinary-spoon')?.visible, 'basting spoon active during skillet sear');
+
+  const chefPass = specimen('chef', 'passShelf');
+  chefPass.sample(1.0, 'work', { state: 'dressPlate', passPlace: 1, activity: 'Plating House roast & sparkling wine' });
+  assert.ok(chefPass.object.getObjectByName('culinary-spoon')?.visible);
+  chefPass.sample(0.2, 'walk');
+  assert.equal(chefPass.object.getObjectByName('culinary-spoon').visible, false);
+  assert.equal(skillet.visible, false);
+});

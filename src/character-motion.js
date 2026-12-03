@@ -4,6 +4,12 @@ import { suiteDesigns } from './suite-design.js';
 import { groundHeight } from './actor-floor.js';
 import { settleSleeper } from './bed-contact.js';
 import { carriedLoadOffset } from './work-props.js';
+import {
+  brewAtBench, dressGreensAtBench, fillTartAtBench, hideCraftProps,
+  layerSandwichAtBench, loadOvenAtRange, measureFizzAtBar, openWineAtBar,
+  plateAtPass, pourWineAtBar, seasonRiceAtBench, setStockpotAtRange,
+  shapeNigiriAtBench, syncSkilletContents, wipeBarStation,
+} from './kitchen-craft.js';
 
 export const workTools = {
   'artisan-chef': ['chef-skillet', .46],
@@ -60,7 +66,7 @@ function quiet(actor, t, seated) {
   }
 }
 
-function cook(actor,t) {
+function cook(actor,t,context,make) {
   const p = cycle(t,5.6);
   const pull = accent(p,.65,.52,.10,.67) + .75*accent(p,2.05,.43,.05,.61);
   const inspect = accent(p,3.50,.54,.47,.64);
@@ -72,8 +78,14 @@ function cook(actor,t) {
   // Draw it toward the hip, lift its far rim, and let the iron settle back onto the burner.
   toolAt(actor,-.120,.901+actor.surfaceOffset+.068*pull,.826-.088*pull,-Math.PI/2-.20*pull,.045*pull);
   grip(actor,'Right',-.006,.404,0,-.40,.21,-.30);
-  rotate(actor,'LeftArm',-.22+inspect*.08, .12, .20);
-  rotate(actor,'LeftForeArm',-.94+.24*inspect); rotate(actor,'LeftHand',.07,.15);
+  const searing = context?.state === 'cooking' && context?.workMethod === 'skillet';
+  if (searing) {
+    syncSkilletContents(actor, true, t, inspect, make);
+  } else {
+    syncSkilletContents(actor, false, t, inspect, make);
+    rotate(actor,'LeftArm',-.22+inspect*.08, .12, .20);
+    rotate(actor,'LeftForeArm',-.94+.24*inspect); rotate(actor,'LeftHand',.07,.15);
+  }
 }
 
 function mix(actor,t) {
@@ -189,11 +201,19 @@ function handleAtStation(actor,t,context) {
 const KNIFE_PREP = /\b(slic|carv|trim|chop|cut|portion)/i;
 
 export function cuttingAtBench(model, pose, context) {
-  return model === 'artisan-chef' &&
-    pose === 'work' &&
-    context.station === 'prepBench' &&
-    (context.state === 'portionDish' || context.state === 'portionBatch') &&
-    KNIFE_PREP.test(context.activity || '');
+  if (model !== 'artisan-chef' || pose !== 'work' || context.station !== 'prepBench') return false;
+  if (context.state !== 'portionDish' && context.state !== 'portionBatch') return false;
+  const activity = context.activity || '';
+  if (!KNIFE_PREP.test(activity)) return false;
+  // Multi-phase prep dishes transition out of knife work in their final finishing phase
+  // (drizzling greens dressing, shaping nigiri rice by hand, or layering the sandwich).
+  const p = context.actionProgress;
+  if (Number.isFinite(p)) {
+    if (/greens|trim/i.test(activity) && p >= 0.65) return false;
+    if (/fish|nigiri/i.test(activity) && p >= 0.60) return false;
+    if (/slic|bread/i.test(activity) && p >= 0.65) return false;
+  }
+  return true;
 }
 
 function chopAtBench(actor, t, context, make) {
@@ -343,7 +363,7 @@ function setDownLoad(actor, t, context) {
 }
 
 export function characterMotion(actor,pose,seconds,context,make) {
-  if (actor.chefKnife) actor.chefKnife.visible = false;
+  hideCraftProps(actor);
   const id = context.id ?? actor.object.name;
   if (actor.motionId !== id) {
     actor.motionId = id;
@@ -369,10 +389,36 @@ export function characterMotion(actor,pose,seconds,context,make) {
   rotate(actor,'RightShoulder',0,0,.012);rotate(actor,'LeftShoulder',0,0,-.024);
   if(actor.object.name==='housekeeping-attendant' && /room\d+Bed$/.test(context.station))return clean(actor,t,context.station);
   if(cuttingAtBench(actor.object.name,pose,context) && chopAtBench(actor,t,context,make))return;
-  if(context.workMethod==='oven'||context.workMethod==='pour'){ handleAtStation(actor,t,context); applySocialGaze(actor,context); return; }
+  if(actor.object.name==='artisan-chef'){
+    const act = context.activity || '';
+    if(context.station==='prepBench'){
+      if(context.state==='portionDish'){
+        if(/coffee|tea|grinding|brewing/i.test(act) && brewAtBench(actor,t,context,make))return;
+        if(/tart|berr/i.test(act) && fillTartAtBench(actor,t,context,make))return;
+        if(/greens|trim/i.test(act) && dressGreensAtBench(actor,t,context,make))return;
+        if(/fish|nigiri/i.test(act) && shapeNigiriAtBench(actor,t))return;
+        if(/slic|bread/i.test(act) && layerSandwichAtBench(actor,t))return;
+      }
+      if(context.state==='portionBatch' && /rice|shallow/i.test(act) && seasonRiceAtBench(actor,t,context,make))return;
+    }
+    if(context.station==='kitchen'){
+      if(context.workMethod==='oven' && loadOvenAtRange(actor,t,context,make))return;
+      if(context.workMethod==='stockpot' && setStockpotAtRange(actor,t,context,make))return;
+    }
+    if(context.station==='passShelf' && context.state==='dressPlate' && plateAtPass(actor,t,context,make))return;
+  }
+  if(actor.object.name==='lounge-mixologist-bartender' && atToolStation(actor.object.name,context.station)){
+    if(context.workMethod==='winePrep' && openWineAtBar(actor,t,context,make)){ applySocialGaze(actor,context); return; }
+    if(context.workMethod==='pour' && pourWineAtBar(actor,t,context,make)){ applySocialGaze(actor,context); return; }
+    if(context.workMethod==='measure' && measureFizzAtBar(actor,t,context,make)){ applySocialGaze(actor,context); return; }
+    if(context.state==='wipeTable' && wipeBarStation(actor,t,context,make)){ applySocialGaze(actor,context); return; }
+  }
+  if(['oven','stockpot','pour','winePrep'].includes(context.workMethod) || (actor.object.name==='lounge-mixologist-bartender' && context.state==='wipeTable')){
+    handleAtStation(actor,t,context); applySocialGaze(actor,context); return;
+  }
   if(atToolStation(actor.object.name,context.station)){
     switch(actor.object.name){
-      case 'artisan-chef': cook(actor,t); break;
+      case 'artisan-chef': cook(actor,t,context,make); break;
       case 'lounge-mixologist-bartender': mix(actor,t); break;
       case 'front-desk-receptionist': checkIn(actor,t); break;
       case 'hotel-bellhop-porter': receive(actor,t); break;
