@@ -28,6 +28,10 @@
     {
       "id": 6,
       "theme": "quiet-hotel-interface"
+    },
+    {
+      "id": 7,
+      "theme": "personal-lives"
     }
   ]
 }
