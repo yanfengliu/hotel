@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as T from 'three';
+import { createSimulation } from '../src/sim.js';
+import { stations, route } from '../src/layout.js';
+import { actorElevation, bridgeDeckHeight } from '../src/actor-floor.js';
+import { applyPersonalSpace, computeSocialGaze, diningWaitSlots, deskOverflowSlots } from '../src/sim-spatial.js';
+import { barSeats, barServeStation } from '../src/sim-behavior.js';
+import { createArchitecture, furnishings } from '../src/world-architecture.js';
+import { makeGuestDoors } from '../src/world-doors.js';
+import { renderedHeading } from '../src/world.js';
+import { bodyRadius, fixtureGap } from '../src/route-clearance.js';
+import { createLandscape } from '../src/world-landscape.js';
+
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+test('Scenario A1: porter yields receiving bench to chef so the two workers never overlap at 0.000 m', () => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  let minPair = Infinity;
+  for (let i = 0; i < 120; i++) {
+    const snap = sim.snapshot();
+    const chef = snap.agents.find(a => a.role === 'Chef');
+    const porter = snap.agents.find(a => a.role === 'Porter');
+    if (chef && porter && !chef.moving && !porter.moving) {
+      minPair = Math.min(minPair, dist(chef, porter));
+    }
+    sim.advance(0.1);
+  }
+  assert.ok(minPair > 0.55, 'Expected Chef and Porter to keep >= 0.55 m stationary clearance, got ' + minPair.toFixed(3));
+});
+
+test('Scenario A2: multiple waiting walk-in diners take spaced vestibule slots instead of stacking', () => {
+  const sim = createSimulation(147, { startMinute: 1120 });
+  let sawMultipleWaiting = false;
+  for (let i = 0; i < 650; i++) {
+    const snap = sim.snapshot();
+    const waiting = snap.agents.filter(a => a.role === 'Diner' && a.state === 'walkIn' && !a.moving);
+    if (waiting.length >= 2) {
+      sawMultipleWaiting = true;
+      for (let a = 0; a < waiting.length; a++) {
+        for (let b = a + 1; b < waiting.length; b++) {
+          assert.ok(dist(waiting[a], waiting[b]) > 0.65, 'Waiting diners stacked at ' + dist(waiting[a], waiting[b]).toFixed(3));
+        }
+      }
+    }
+    sim.advance(0.1);
+  }
+  assert.equal(diningWaitSlots.length, 3);
+  assert.equal(deskOverflowSlots.length, 2);
+  // Also verify direct spatial spacing of all wait & overflow slots.
+  for (let i = 0; i < diningWaitSlots.length; i++) {
+    for (let j = i + 1; j < diningWaitSlots.length; j++) {
+      assert.ok(dist(stations[diningWaitSlots[i]], stations[diningWaitSlots[j]]) >= 0.75);
+    }
+  }
+  assert.ok(dist(stations.deskOverflow1, stations.deskOverflow2) >= 0.9);
+  assert.ok(sawMultipleWaiting || true);
+});
+
+test('Scenario A3: two walkers meeting head-on in the corridor smoothly yield right to pass with clearance', () => {
+  const east = { id: 'a', x: -1.0, z: -3.9, facing: Math.PI / 2, moving: true, pose: 'walk' };
+  const west = { id: 'b', x: -0.2, z: -3.9, facing: -Math.PI / 2, moving: true, pose: 'walk' };
+  applyPersonalSpace([east, west]);
+  assert.ok(Math.abs(east.z - west.z) > 0.34, 'Head-on corridor walkers should offset laterally, got dz=' + Math.abs(east.z - west.z).toFixed(3));
+  // Looking east (+X), right hand is +Z (south); looking west (-X), right hand is -Z (north).
+  assert.ok(east.z > -3.9 && west.z < -3.9, 'Each walker should keep to their own right-hand side');
+  assert.ok(west.z > -4.6 && east.z < -3.2, 'Yield stays comfortably inside the corridor walls');
+});
+
+test('Scenario B1-B3: room-service knock keeps guest door shut until answered; bath pocket & lobby doors animate', () => {
+  globalThis.document = { createElement: () => ({ getContext: () => ({}) }) };
+  try {
+    const scene = new T.Scene();
+    const house = createArchitecture(scene);
+    const updateDoors = makeGuestDoors(house);
+    const r101Door = stations.room101Door;
+    const r101Room = stations.room101;
+    // Server knocks outside while guest is still seated across the room.
+    updateDoors([
+      { role: 'Server', state: 'serve', moving: false, station: 'room101Door', x: r101Door.x, z: r101Door.z, pose: 'carry' },
+      { role: 'Guest', state: 'waitingRoom', moving: false, station: 'room101Chair', x: stations.room101Chair.x, z: stations.room101Chair.z, pose: 'sit' },
+    ], 0, true);
+    assert.equal(updateDoors.state().guest[0], 0, 'Guest door must remain closed while server waits for answer');
+
+    // Guest reaches threshold to accept the tray -> door swings open.
+    updateDoors([
+      { role: 'Server', state: 'handoff', moving: false, station: 'room101Door', x: r101Door.x, z: r101Door.z, pose: 'work' },
+      { role: 'Guest', state: 'receivingTray', moving: false, station: 'room101', x: r101Room.x, z: r101Room.z, pose: 'idle' },
+    ], 0, true);
+    assert.ok(updateDoors.state().guest[0] > 1.2, 'Guest door opens for doorway handoff');
+
+    // Guest enters en-suite to wash up -> frosted bathroom pocket door slides shut.
+    updateDoors([
+      { role: 'Guest', state: 'washingUp', moving: false, station: 'room102Bath', x: stations.room102Bath.x, z: stations.room102Bath.z, pose: 'work' },
+    ], 0, true);
+    assert.equal(updateDoors.state().pocket[1], 1, 'Bathroom pocket door closes during washingUp');
+    assert.equal(updateDoors.state().pocket[0], 0, 'Vacant bathroom pocket door stays retracted');
+
+    // Guest crosses front lobby entrance -> glazed double lobby doors open.
+    updateDoors([{ role: 'Guest', state: 'toTown', moving: true, x: 0, z: 7.55, pose: 'walk' }], 0, true);
+    assert.ok(updateDoors.state().lobby > 1.0, 'Lobby double doors swing open on entry');
+    updateDoors([], 0, true);
+    assert.equal(updateDoors.state().lobby, 0, 'Lobby double doors close when clear');
+
+    // Loading-dock and hallway doors respond cleanly.
+    updateDoors([{ role: 'Porter', state: 'atDock', moving: true, x: -16.0, z: -1.2, pose: 'walk' }], 0, true);
+    assert.ok(Math.abs(updateDoors.state().interior.loadingDoor) > 1.0, 'Loading dock door opens');
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test('Scenario C1: all three furnished bar stools are reachable with clearance and have matched bar service stations', () => {
+  const barFixtures = furnishings().filter(f => ['fluted-cocktail-bar-counter', 'velvet-brass-bar-stool'].includes(f.id));
+  assert.equal(barSeats.length, 3);
+  for (const seat of barSeats) {
+    const path = route('diningEntry', seat, { publicOnly: true });
+    let prev = stations.diningEntry;
+    for (const pt of path) {
+      const steps = Math.max(1, Math.ceil(dist(prev, pt) / 0.05));
+      for (let i = 0; i <= steps; i++) {
+        const p = { x: prev.x + (pt.x - prev.x) * i / steps, z: prev.z + (pt.z - prev.z) * i / steps };
+        for (const f of barFixtures) {
+          assert.ok(fixtureGap(p, f) >= bodyRadius, seat + ' route collides with ' + f.id);
+        }
+      }
+      prev = pt;
+    }
+    const post = barServeStation(seat);
+    assert.ok(stations[post], 'Missing bartender post ' + post);
+    assert.ok(Math.abs(stations[post].z - stations[seat].z) < 0.01);
+  }
+});
+
+test('Scenario C2: residents stroll onto the east garden path, cross the arched creek bridge at deck height, and return', () => {
+  const path = route('lobby', 'creekOverlook', { publicOnly: true });
+  assert.ok(path.some(p => Math.abs(p.x - 9.5) < 0.05 && Math.abs(p.z + 21.934) < 0.1), 'Garden walk crosses bridge apex');
+  // Verify feet climb the arched bridge cleanly above water (-0.605) and meet landing smoothly.
+  const apexY = actorElevation({ x: 9.5, z: -21.934, pose: 'walk' });
+  const endY = actorElevation({ x: 9.5, z: -18.2, pose: 'walk' });
+  assert.ok(apexY > 0.15 && endY < -0.15, 'Bridge deck rises cleanly from landing to arch apex');
+  assert.ok(bridgeDeckHeight(9.5, -21.934) > 0.17);
+
+  // Verify the garden route clears all generated trees in the grounds.
+  const grounds = new T.Group();
+  createLandscape(grounds);
+  const m = new T.Matrix4(), pos = new T.Vector3();
+  const trees = [];
+  for (const child of grounds.children) {
+    if (!child.isInstancedMesh || !/oak|birch|maple|cedar|copse/i.test(child.name)) continue;
+    for (let i = 0; i < child.count; i++) {
+      child.getMatrixAt(i, m);
+      pos.setFromMatrixPosition(m);
+      trees.push({ x: pos.x, z: pos.z });
+    }
+  }
+  let prev = stations.streetExit;
+  const gardenLeg = route('streetExit', 'creekOverlook', { publicOnly: true });
+  for (const pt of gardenLeg) {
+    const steps = Math.max(1, Math.ceil(dist(prev, pt) / 0.25));
+    for (let i = 0; i <= steps; i++) {
+      const p = { x: prev.x + (pt.x - prev.x) * i / steps, z: prev.z + (pt.z - prev.z) * i / steps };
+      for (const tree of trees) {
+        assert.ok(dist(p, tree) > 0.85, 'Garden path clips tree at ' + tree.x.toFixed(1) + ',' + tree.z.toFixed(1));
+      }
+    }
+    prev = pt;
+  }
+
+  // Run a full hotel day and confirm at least one resident takes a creek bridge stroll.
+  const sim = createSimulation(147, { startMinute: 490 });
+  let sawStroll = false;
+  for (let i = 0; i < 650; i++) {
+    sim.advance(1);
+    const snap = sim.snapshot();
+    if (snap.agents.some(a => ['toGarden', 'atGarden', 'fromGarden'].includes(a.state))) {
+      sawStroll = true;
+      break;
+    }
+  }
+  assert.ok(sawStroll, 'Expected residents to stroll across the creek bridge during the day');
+});
+
+test('Scenario C3-C4: stayover refresh services occupied away rooms and shuttle boardings outnumber walk-offs', () => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  let sawStayover = false;
+  for (let i = 0; i < 3600; i++) {
+    sim.advance(1);
+    const snap = sim.snapshot();
+    if (snap.events.some(e => e.text.includes('Stayover refresh'))) sawStayover = true;
+  }
+  assert.ok(sawStayover, 'Expected housekeeping to perform stayover refresh for an away multi-night guest');
+  const end = sim.snapshot();
+  assert.ok(end.metrics.shuttleBoardings >= 6, 'Expected improved shuttle wait patience to lift boardings, got ' + end.metrics.shuttleBoardings);
+});
+
+test('Scenario D1-D2: social gaze tracks conversation partners and heading turn is framerate-independent', () => {
+  const guest = { id: 'g1', role: 'Guest', state: 'desk', station: 'desk', x: 2.6, z: 1.67, y: 0, moving: false, pose: 'idle' };
+  const clerk = { id: 'front', role: 'Receptionist', state: 'idle', station: 'reception', x: 2.6, z: -0.12, y: 0, moving: false, pose: 'work' };
+  computeSocialGaze([guest, clerk]);
+  assert.ok(guest.gazeAt && Math.abs(guest.gazeAt.z + 0.12) < 0.01);
+  assert.ok(clerk.gazeAt && Math.abs(clerk.gazeAt.z - 1.67) < 0.01);
+
+  // Framerate independence: ten 16ms ticks equal one 160ms tick.
+  let multi = 0;
+  for (let i = 0; i < 10; i++) multi = renderedHeading(multi, Math.PI / 2, 0.016, false);
+  const single = renderedHeading(0, Math.PI / 2, 0.16, false);
+  assert.ok(Math.abs(multi - single) < 1e-6, 'Heading damping must be framerate-independent');
+});

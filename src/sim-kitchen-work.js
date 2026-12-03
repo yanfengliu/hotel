@@ -2,6 +2,7 @@ import { dishes } from './dining-menu.js';
 import { advanceBatch } from './sim-kitchen-batches.js';
 import { STEP, send, hold, post } from './sim-motion.js';
 import { storeDetails, pickIngredients, recordKitchen } from './sim-kitchen.js';
+import { barSeats, barServeStation } from './sim-behavior.js';
 
 const preparation = {
   croissant:['Grinding coffee and setting out the croissant','Warming the croissant'],
@@ -109,7 +110,7 @@ export function advanceCook(s,worker,isBar,menu,serve) {
     case 'portionDish':
       worker.remaining-=STEP;
       if(worker.remaining>1e-6)break;
-      if(finish)send(worker,isBar?'bar':'kitchen','finishDish',isBar?'Setting the drink on the bar':'Taking the portion to the range','carry');
+      if(finish)send(worker,isBar?barServeStation(order.seat):'kitchen','finishDish',isBar?'Setting the drink on the bar':'Taking the portion to the range','carry');
       else send(worker,'passShelf','plateDish','Taking the prepared dish to the pass','carry');
       break;
     case 'finishDish':
@@ -140,11 +141,11 @@ export function advanceCook(s,worker,isBar,menu,serve) {
 
 export function advanceClearing(s,worker,isBar) {
   if (worker.state==='idle') {
-    const due=Object.entries(s.tableClear).find(([seat,v])=>(seat==='barSeat')===isBar && v.start!=null && v.start+.65<=s.now);
+    const due=Object.entries(s.tableClear).find(([seat,v])=>barSeats.includes(seat)===isBar && v.start!=null && v.start+.65<=s.now);
     if(!due)return;
     const [seat]=due;
     worker.clearSeat=seat;
-    send(worker,isBar?'bar':seat+'Serve','busTable',isBar?'Collecting the empty glass':'Collecting the used place settings');
+    send(worker,isBar?barServeStation(seat):seat+'Serve','busTable',isBar?'Collecting the empty glass':'Collecting the used place settings');
   } else if(worker.state==='busTable') {
     // Give diners time to leave the aisle, clear and wipe it before offering the seat again.
     const job=s.tableClear[worker.clearSeat];

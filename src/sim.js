@@ -7,6 +7,8 @@ import { publicRoutine } from './sim-itinerary.js';
 import { seedResidents, advanceGuests, advanceDesk, nightAudit } from './sim-stays.js';
 import { offerMeal, requestRoomMeal, advanceMeals, serviceSnapshot } from './sim-meals.js';
 import { advanceTraffic, advanceLaundry, orderSupplies } from './sim-operations.js';
+import { applyPersonalSpace, computeSocialGaze } from './sim-spatial.js';
+import { createEconomics, dailyUtilityCost, economicsSnapshot, inspectPerishableStock, suiteTier } from './sim-economics.js';
 
 const INITIAL = 390;
 export const START_MINUTE = 490;
@@ -19,8 +21,9 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     rooms:Array.from({length:8},(_,i)=>({id:String(101+i),status:'ready',guestId:null,dirtySince:null})),
     guests:[],staff:{},guestId:0,orderId:0,tripId:0,events:[],ledger:[],orders:[],completedOrders:[],tableClear:{},
     finance:{cash:4250,roomRevenue:0,foodRevenue:0,expenses:0,receivables:0,supplierPayable:0},
+    economics:createEconomics(),
     openingReceivables:0,kitchen:createKitchen(),stock:{food:19,linen:6,soiledLinen:1},supply:null,washer:null,wages:0,
-    metrics:{checkIns:0,checkOuts:0,meals:0,roomDeliveries:0,drinks:0,walkInCovers:0,roomsCleaned:0,deliveries:0,declined:0,shuttleBoardings:0,
+    metrics:{checkIns:0,checkOuts:0,meals:0,roomDeliveries:0,drinks:0,walkInCovers:0,walkInDeclined:0,roomsCleaned:0,deliveries:0,declined:0,shuttleBoardings:0,
       covers:{Breakfast:0,Lunch:0,Dinner:0,Bar:0,'Room service':0}},
     deskQueue:[],vehicles:[],nextShuttle:409,nextThrough:397,
   };
@@ -38,9 +41,11 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     // Accrued pay is posted daily; stock and room folios keep their own accounts.
     if(t===0) {
       const wage=roundMoney(s.wages);post(s,'payroll','Daily staff payroll',-wage,-wage);s.wages=0;
-      post(s,'utilities','Daily utilities and operating overhead',-63,-63);
+      const util=dailyUtilityCost(s);
+      post(s,'utilities','Daily utilities and operating overhead',-util,-util);
       note(s,'finance','Daily payroll and operating costs posted');
     }
+    if(t===360)inspectPerishableStock(s);
     for(const a of [...s.guests,...s.employees]) {
       if(a.moving)advancePath(a,a.speed*STEP);
     }
@@ -55,18 +60,45 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     while(s.tick<end)step();
   }
 
-  function snapshot({details=true}={}) {
+  function snapshot({details=true, renderOnly=false}={}) {
     const residual=Math.max(0,s.target-s.now);
     const active=[...s.employees.filter(a=>a.onSite),...s.vehicles.filter(v=>v.driverOnFoot).map(v=>v.driverOnFoot),...s.guests.filter(a=>!a.left && a.state!=='inTown')];
     const agents=active.map(a=>renderPerson(a,residual));
+    applyPersonalSpace(agents);
     const diners=new Map(agents.filter(a=>a.pose==='sit' && a.station?.startsWith('table')).map(a=>[a.station,a]));
     for(const [seat,guest] of diners){
       const opposite=seat.endsWith('Opposite')?seat.slice(0,-8):seat+'Opposite';
       if(diners.has(opposite))guest.companion=diners.get(opposite).name;
     }
+    computeSocialGaze(agents);
+    const vehicles=s.vehicles.map(a=>{
+      const v={...a,path:[...a.path]};if(v.moving&&residual>0)advancePath(v,v.speed*residual);
+      return {id:v.id,model:v.model,kind:v.kind,driver:{...v.driver,activity:driverActivity(v),onFoot:!!v.driverOnFoot},x:v.x,z:v.z,facing:v.facing,moving:v.moving,state:v.state};
+    });
+    if (renderOnly) {
+      // Lightweight 60 Hz frame slice for the 3D viewport: skips cloning 120 events,
+      // 160 ledger postings, 160 kitchen trace records, and full staff schedules.
+      const dryLots=s.kitchen.lots.filter(l=>l.store==='dry' && l.location==='stored');
+      const dryUnits=dryLots.reduce((sum,l)=>sum+Object.values(l.items).reduce((a,b)=>a+b,0),0);
+      return {
+        minute:s.target,
+        rooms:s.rooms.map(r=>({id:r.id,status:r.status,guestId:r.guestId,turnoverStage:r.turnoverStage??null})),
+        agents,
+        vehicles,
+        kitchen:{
+          stores:[{id:'dry',portions:dryUnits/4,items:dryUnits>0?[true]:[]}],
+          receiving:s.kitchen.lots.filter(l=>l.location!=='stored').map(l=>({store:l.store,location:l.location})),
+          batches:Object.values(s.kitchen.batches).map(b=>({raw:b.raw,stage:b.stage})),
+        },
+        stock:{linen:s.stock.linen,soiledLinen:s.stock.soiledLinen,laundryStage:s.washer?.stage??null},
+        service:serviceSnapshot(s),
+      };
+    }
+    const guestById=new Map(s.guests.map(g=>[g.id,g]));
     const rooms=s.rooms.map(r=>{
-      const g=s.guests.find(a=>a.id===r.guestId);
-      return {id:r.id,status:r.status,guest:g?.name??null,guestId:r.guestId,rate:g?.quotedRate??s.rate,
+      const g=r.guestId?guestById.get(r.guestId):null;
+      const tier=suiteTier(r.id);
+      return {id:r.id,status:r.status,tier:tier.name,priority:s.economics.priorityRoom===r.id,guest:g?.name??null,guestId:r.guestId,rate:g?.quotedRate??(s.rate+tier.premium),
         turnoverStage:r.turnoverStage??null,routine:publicRoutine(g),folio:g?.folio??0,departure:g?.departAt??null,dirtySince:r.dirtySince,
         activity:g?.activity??r.turnoverStage??(r.status==='ready'?'Available for check-in':r.status==='dirty'?'Awaiting housekeeping':'Turnover in progress')};
     });
@@ -75,17 +107,15 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     return {
       minute:s.target,day:Math.floor(s.target/DAY)+1,rate:s.rate,rooms,
       agents,...(details?{staff:staffSnapshot(s),kitchen:kitchenSnapshot(s)}:{}),
-      vehicles:s.vehicles.map(a=>{
-        const v={...a,path:[...a.path]};if(v.moving&&residual>0)advancePath(v,v.speed*residual);
-        return {id:v.id,model:v.model,kind:v.kind,driver:{...v.driver,activity:driverActivity(v),onFoot:!!v.driverOnFoot},x:v.x,z:v.z,facing:v.facing,moving:v.moving,state:v.state};
-      }),
+      vehicles,
       events:s.events.map(e=>({...e})),ledger:s.ledger.map(e=>({...e})),
       finance:{...s.finance,revenue,accruedWages:roundMoney(s.wages),expenses:roundMoney(s.finance.expenses+s.wages),
-        profit:roundMoney(revenue-s.finance.expenses-s.wages),openingCash:4250,openingReceivables:s.openingReceivables},
+        profit:roundMoney(revenue-s.finance.expenses-s.wages),openingCash:4250,openingReceivables:s.openingReceivables,
+        ...economicsSnapshot(s)},
       stock:{...s.stock,laundryStage:s.washer?.stage??null,onOrder:s.supply?(s.supply.food-s.supply.receivedFood):0,orderEta:s.supply?.eta??null,deliveryStatus:s.supply?.stage??'No open delivery',laundryCycle:s.washer?.sets??0},
       metrics:{...s.metrics,covers:{...s.metrics.covers},...counts,available:counts.ready,occupancy:counts.occupied/rooms.length*100,
         waiting:s.deskQueue.length+s.guests.filter(g=>g.state==='waitRoom'||g.state==='deskOverflow').length},
-      service:serviceSnapshot(s),reservationQueue:s.deskQueue.map(id=>s.guests.find(g=>g.id===id)?.name),
+      service:serviceSnapshot(s),reservationQueue:s.deskQueue.map(id=>guestById.get(id)?.name),
     };
   }
 
@@ -97,6 +127,16 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     return {ok:true,message:'New bookings will be quoted $'+s.rate+'.'};
   }
 
+  function prioritizeRoom(roomId) {
+    const r = s.rooms.find(room => room.id === String(roomId));
+    if (!r) return { ok: false, message: 'Unknown room ' + roomId + '.' };
+    if (r.status !== 'dirty') return { ok: false, message: 'Room ' + r.id + ' is not awaiting housekeeping.' };
+    s.economics.priorityRoom = s.economics.priorityRoom === r.id ? null : r.id;
+    const active = s.economics.priorityRoom === r.id;
+    note(s, 'housekeeping', active ? 'Room ' + r.id + ' prioritized for next turnover' : 'Cleared housekeeping priority on room ' + r.id);
+    return { ok: true, message: active ? 'Room ' + r.id + ' prioritized for housekeeping.' : 'Housekeeping priority cleared.' };
+  }
+
   advance(startMinute-INITIAL);
-  return {advance,snapshot,life:lives.read,setRate,orderSupplies:()=>orderSupplies(s),requestRoomService:()=>requestRoomMeal(s)};
+  return {advance,snapshot,life:lives.read,setRate,prioritizeRoom,orderSupplies:()=>orderSupplies(s),requestRoomService:()=>requestRoomMeal(s)};
 }

@@ -103,7 +103,20 @@ export function post(s, kind, label, amount, cashChange = 0) {
   s.finance.cash = round(s.finance.cash + cashChange);
   s.ledger.unshift({ id: ++s.sequence, minute: s.now, kind, label, amount, cashChange });
   if (s.ledger.length > 160) s.ledger.pop();
-  if (amount < 0) s.finance.expenses = round(s.finance.expenses - amount);
+  if (amount < 0) {
+    s.finance.expenses = round(s.finance.expenses - amount);
+    const b = s.economics?.breakdown;
+    if (b) {
+      const abs = -amount;
+      if (kind === 'payroll') b.payroll = round(b.payroll + abs);
+      else if (kind === 'ingredients') b.ingredients = round(b.ingredients + abs);
+      else if (kind === 'utilities') b.utilities = round(b.utilities + abs);
+      else if (kind === 'laundry') b.laundry = round(b.laundry + abs);
+      else if (kind === 'amenities') b.amenities = round(b.amenities + abs);
+      else if (kind === 'spoilage') b.spoilage = round(b.spoilage + abs);
+      else if (kind === 'supplier') b.linen = round(b.linen + abs);
+    }
+  }
 }
 
 export function charge(s, a, kind, label, amount) {

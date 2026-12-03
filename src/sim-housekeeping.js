@@ -1,4 +1,5 @@
 import { STEP, hold, send, note, post } from './sim-motion.js';
+import { advanceStayover, findStayoverRoom } from './sim-behavior.js';
 
 const finish = worker => hold(worker, 'idle', 'Checking the housekeeping board', 0);
 const move = (worker, station, state, activity, carrying = false) =>
@@ -66,7 +67,9 @@ function cleanRoom(s, worker, room) {
       room.turnoverStage = null;
       room.dirtySince = null;
       worker.task = null;
+      if (s.economics?.priorityRoom === room.id) s.economics.priorityRoom = null;
       s.metrics.roomsCleaned++;
+      if (s.finance) post(s, 'amenities', 'Room ' + room.id + ' · housekeeping amenities & toiletries', -2.5, -2.5);
       note(s, 'housekeeping', 'Room '+room.id+' inspected and ready');
       move(worker, 'linenHamper', 'returnLinen', 'Taking the sealed linen bag back to the hamper', true);
       break;
@@ -123,7 +126,8 @@ function runLaundry(s, worker) {
     case 'foldingLinen':
       if (!timer(worker)) break;
       s.stock.linen += batch.sets;
-      post(s, 'laundry', 'Laundry · wash, dry and fold '+batch.sets+' sets', -batch.sets*1.25, -batch.sets*1.25);
+      const cycleCost = Math.round((0.75 + batch.sets * 1.0) * 100) / 100;
+      post(s, 'laundry', 'Laundry · wash, dry and fold '+batch.sets+' sets', -cycleCost, -cycleCost);
       note(s, 'housekeeping', batch.sets+' folded linen sets returned to stock');
       s.washer = null;
       finish(worker);
@@ -146,6 +150,13 @@ export function advanceLaundry(s) {
   if (!worker.duty || worker.moving) return;
   const room = worker.task && s.rooms.find(r=>r.id===worker.task);
   if (room) { cleanRoom(s, worker, room); return; }
+  if (worker.stayoverRoom) {
+    const stay = s.rooms.find(r=>r.id===worker.stayoverRoom);
+    if (stay && stay.status==='occupied' && advanceStayover(s, worker, stay)) return;
+    worker.stayoverRoom = null;
+    finish(worker);
+    return;
+  }
   if (worker.state !== 'idle') { runLaundry(s, worker); return; }
 
   // Wet linen should leave the washer promptly. Other machine time is free
@@ -155,12 +166,21 @@ export function advanceLaundry(s) {
   } else if (batch?.stage === 'Awaiting unload') {
     move(worker, 'dryer', 'openDryer', 'Collecting dry sheets');
   } else {
-    const dirty = s.rooms.filter(r=>r.status==='dirty').sort((a,b)=>a.dirtySince-b.dirtySince)[0];
+    const prio = s.economics?.priorityRoom;
+    const dirty = s.rooms.filter(r=>r.status==='dirty').sort((a,b)=>
+      (b.id===prio ? 1 : 0) - (a.id===prio ? 1 : 0) || a.dirtySince-b.dirtySince
+    )[0];
     if (dirty && s.stock.linen > 0) {
       worker.task = dirty.id;
       move(worker, 'linenCart', 'fetchSheets', 'Fetching a clean set for room '+dirty.id);
     } else if (!batch && (s.stock.soiledLinen >= 2 || (s.stock.linen === 0 && s.stock.soiledLinen > 0))) {
       move(worker, 'linenHamper', 'collectSoiled', 'Collecting soiled linen from the hamper');
+    } else {
+      const stayover = findStayoverRoom(s);
+      if (stayover) {
+        worker.stayoverRoom = stayover.id;
+        move(worker, 'room'+stayover.id+'Bed', 'toStayoverBed', 'Refreshing stayover room '+stayover.id);
+      }
     }
   }
 }

@@ -29,9 +29,10 @@ function quantities(mix) {
 }
 const rawItem={seasonedRice:'rice',roastBeef:'beef'};
 const par=Object.fromEntries(Object.entries(quantities(parMix)).map(([item,n])=>[rawItem[item]??item,n]));
-function crates(shipment, quantities, location) {
+function crates(shipment, quantities, location, receivedAt = 390) {
   return Object.keys(storeDetails).map(store=>({
-    id:shipment+'-'+store, shipment, store, location,
+    id:shipment+'-'+store, shipment, store, location, receivedAt,
+    expiresAt: receivedAt + (store === 'cold' ? 2880 : 14 * 1440),
     items:Object.fromEntries(Object.entries(quantities).filter(([id,count])=>ingredients[id][1]===store && count>0)),
   })).filter(lot=>Object.keys(lot.items).length);
 }
@@ -63,7 +64,7 @@ export function receiveCrate(s,worker,manifestCase) {
   if(worker.station!=='receiving' || manifestCase.location!=='carried')throw new Error('A carried case must reach receiving before acceptance');
   const units=total(manifestCase.items);
   manifestCase.location='received';
-  const lot={...manifestCase,location:'receiving',items:{...manifestCase.items}};
+  const lot={...manifestCase,location:'receiving',receivedAt:s.now,expiresAt:s.now+(manifestCase.store==='cold'?2880:14*1440),items:{...manifestCase.items}};
   s.kitchen.lots.push(lot);
   s.supply.receivedFood+=units/4;
   s.stock.food+=units/4;

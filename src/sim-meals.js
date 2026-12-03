@@ -4,6 +4,9 @@ import { dropIn } from './sim-stays.js';
 import { reservation, recordKitchen } from './sim-kitchen.js';
 import { advanceCook, advanceClearing } from './sim-kitchen-work.js';
 import { STEP, DAY, minuteOfDay, send, hold, restInRoom, roomStation, charge, note, post } from './sim-motion.js';
+import { barSeats } from './sim-behavior.js';
+import { releaseWaitSlot } from './sim-spatial.js';
+import { recordExperience } from './sim-economics.js';
 
 export const windows = [
   {name:'Breakfast', start:420, end:600}, {name:'Lunch',start:720,end:840},
@@ -29,7 +32,7 @@ function availableTable(s,table) {
 }
 function seatFor(s,kind,meeting) {
   if(kind==='Room service')return null;
-  if(kind==='Bar')return availableTable(s,'barSeat')?'barSeat':null;
+  if(kind==='Bar')return barSeats.find(seat=>availableTable(s,seat))??null;
   if(meeting!=null){
     const friend=s.orders.find(o=>o.meeting===meeting && o.kind===kind);
     if(friend){
@@ -52,6 +55,7 @@ function begin(s,a,kind) {
   const order={id:++s.orderId,guestId:a.id,guest:a.name,room:a.room,kind,seat,meeting,
     ...recipe,minute:s.now,status:kind==='Room service'?'Ordered':'Taking seat',consumed:false,amount:menu[kind].price};
   s.orders.push(order);a.order=order.id;a.seat=seat??null;
+  releaseWaitSlot(a,'diningWaitSlot');
   if(seat)send(a,seat,'toMeal',kind==='Bar'?'Walking to the bar':'Walking to '+kind.toLowerCase());
   else hold(a,'waitingRoom','Awaiting room service',0,'sit');
   if(kind==='Room service')note(s,'restaurant','Room '+a.room+' ordered room service');
@@ -99,6 +103,9 @@ function serve(s,o,g) {
   if(roomDelivery)s.metrics.roomDeliveries++;
   if(o.kind==='Bar')s.metrics.drinks++;
   s.metrics.covers[o.kind]++;
+  const wait = s.now - o.minute;
+  if (wait <= 15) recordExperience(s, 4.7);
+  else if (wait > 24) recordExperience(s, 3.5, o.kind + ' service took ' + Math.round(wait) + ' minutes');
   note(s,o.kind==='Bar'?'bar':'restaurant',o.kind+' served · '+(roomDelivery?'room '+g.room:g.name)+' · $'+o.amount);
 }
 
@@ -114,7 +121,12 @@ export function advanceMeals(s) {
   if(visit)dropIn(s,visit);
   for(const g of s.guests) {
     if(!g.moving && g.state==='walkIn') {
-      if(!begin(s,g,g.visitKind) && s.now-g.waitAt>(g.waitLimit??12))send(g,'streetExit','leftOnFoot',g.leaveReason??'Leaving the busy restaurant');
+      if(!begin(s,g,g.visitKind) && s.now-g.waitAt>(g.waitLimit??12)) {
+        releaseWaitSlot(g,'diningWaitSlot');
+        if (s.metrics.walkInDeclined != null) s.metrics.walkInDeclined++;
+        recordExperience(s, 2.9, g.name + ' left the full ' + g.visitKind.toLowerCase() + ' service');
+        send(g,'streetExit','leftOnFoot',g.leaveReason??'Leaving the busy restaurant');
+      }
     }
     if(g.moving || !g.order)continue;
     const o=s.orders.find(x=>x.id===g.order);

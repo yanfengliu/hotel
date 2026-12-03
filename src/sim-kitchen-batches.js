@@ -38,6 +38,7 @@ export function advanceBatch(s,chef,hasTicket) {
       const lot=kitchen.lots.find(l=>l.id===batch.source);
       batch.units=Math.min(12,lot.items[batch.raw]);
       lot.items[batch.raw]-=batch.units;
+      kitchen.lots=kitchen.lots.filter(l=>Object.values(l.items).some(n=>n>0));
       recordKitchen(s,chef,'batch-picked','Gathered ingredients for a batch of '+method.name,{lot:source});
       send(chef,'kitchen','loadBatch','Carrying the '+batch.raw+' to the range','carry');
       break;
@@ -63,7 +64,7 @@ export function advanceBatch(s,chef,hasTicket) {
       if(chef.remaining<=1e-6)send(chef,'coldStore','storeBatch','Putting dated pans into cold storage','carry');
       break;
     case 'storeBatch': {
-      const lot={id:batch.id,shipment:batch.shipment,store:'cold',location:'stored',items:{[method.output]:batch.units}};
+      const lot={id:batch.id,shipment:batch.shipment,store:'cold',location:'stored',receivedAt:s.now,expiresAt:s.now+2880,items:{[method.output]:batch.units}};
       kitchen.lots.push(lot);
       recordKitchen(s,chef,'batch-stored','Stored '+method.name+' from '+source.id,{lot});
       delete kitchen.batches[batch.raw];chef.batch=null;hold(chef,'idle','Checking the kitchen ticket rail',0);

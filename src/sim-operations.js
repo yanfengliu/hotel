@@ -23,9 +23,10 @@ export function orderSupplies(s,eta) {
   return {ok:true,message:'24 portions ordered for delivery.'};
 }
 
+const trafficModels = ['compact-hatchback-386417', 'city-taxi-eefa91', 'vintage-roadster-coupe'];
 function vehicle(s,kind,points) {
   const id=kind==='trafficEast'||kind==='trafficWest'?'traffic-'+(++s.tripId):kind;
-  const model=kind==='shuttle'?'executive-shuttle-minibus':kind==='supplier'?'parcel-delivery-van':'vintage-roadster-coupe';
+  const model=kind==='shuttle'?'executive-shuttle-minibus':kind==='supplier'?'parcel-delivery-van':trafficModels[s.tripId%trafficModels.length];
   const speed=kind.startsWith('traffic')?130:47;
   const v={id,kind,model,...points[0],path:points.slice(1),speed,facing:Math.atan2(points[1].x-points[0].x,points[1].z-points[0].z),moving:true,state:'inbound',dwell:0};
   assignDriver(v,s.now,s.tripId);
@@ -40,9 +41,9 @@ function deskTrips(s,t) {
   // A scheduled shuttle circulates every forty minutes. Reservations are spaced across
   // curb calls, with one early arrival and a busier check-in period after 14:00.
   if(s.now<s.nextShuttle)return;
-  if(s.vehicles.some(v=>v.kind==='trafficEast'||(v.kind==='supplier' && v.state==='inbound')))return;
+  if(s.vehicles.some(v=>(v.kind==='trafficEast' && Math.abs(v.x)<24.8)||(v.kind==='supplier' && v.state==='inbound')))return;
   s.nextShuttle+=40;
-  if(t<390||t>=1330||s.vehicles.some(v=>v.kind==='shuttle'))return;
+  if(t<390||t>=1330||s.vehicles.some(v=>v.kind==='shuttle' && v.x<24.8))return;
   const v=vehicle(s,'shuttle',vehicleRoutes.shuttleIn);
   const slot=Math.round((t-409)/40);
   v.drop=[2,11,13,14,16,18].includes(slot)?(slot===14?2:1):0;
@@ -92,13 +93,13 @@ export function advanceTraffic(s) {
   deskTrips(s,t);
   if(s.now>=s.nextThrough && t>=340 && t<1390) {
     const dir=s.tripId%2?'trafficEast':'trafficWest';
-    const clear=dir==='trafficWest' || (!s.vehicles.some(v=>v.kind==='shuttle'||(v.kind==='supplier'&&v.state==='inbound')) && s.nextShuttle-s.now>1.2);
+    const clear=dir==='trafficWest' || (!s.vehicles.some(v=>(v.kind==='shuttle' && v.x<24.8)||(v.kind==='supplier'&&v.state==='inbound')) && s.nextShuttle-s.now>1.2);
     if(clear && vehicleRoutes[dir]) {
       vehicle(s,dir,vehicleRoutes[dir]);s.nextThrough=s.now+3.5+s.random()*8;
     }
   }
   if(s.supply?.stage==='Ordered' && s.now>=s.supply.eta &&
-    !s.vehicles.some(v=>v.kind==='supplier' || v.kind==='trafficEast' || (v.kind==='shuttle' && v.state==='inbound')) &&
+    !s.vehicles.some(v=>v.kind==='supplier' || (v.kind==='trafficEast' && Math.abs(v.x)<24.8) || (v.kind==='shuttle' && v.state==='inbound')) &&
     !pedestriansAtDriveway(s.guests)) {
     vehicle(s,'supplier',vehicleRoutes.supplierIn);s.supply.stage='In transit';
   }

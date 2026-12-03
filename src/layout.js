@@ -51,16 +51,25 @@ point('hallDoor',0,-2.55); point('hall',0,-3.9);
 point('laundryHall',9.28,-3.9); point('laundryDoor',9.28,-2.55);
 point('laundry',10.6,-.85,{facing:Math.PI/2});
 point('service',-11.3,-1.2); point('kitchen',-12.6,-1.2,{facing:Math.PI}); point('kitchenAisle',-14.9,-1.2);
-point('receiving',-14.88,-.26,{facing:0}); point('kitchenExit',-16,-1.2); point('loading',-18.1,-1.2,{facing:-Math.PI/2});
+point('receiving',-14.88,-.26,{facing:0}); point('receivingLedger',-15.56,-.26,{facing:Math.PI/2}); point('kitchenExit',-16,-1.2); point('loading',-18.1,-1.2,{facing:-Math.PI/2});
 point('coldStore',-15.23,-1.18,{facing:Math.PI}); point('dryStore',-13.75,-.48,{facing:0});
 point('prepBench',-12.78,-.48,{facing:0}); point('passShelf',-12.07,-.48,{facing:0});
 point('passPickup',-11.53,-.30,{facing:-Math.PI/2});
 point('serviceHall',-11.3,-3.9); point('serviceDoor',-11.3,-2.55);
 point('kitchenPass',-11.3,.56); point('dining',-11.3,1.56);
-point('bar',-4.9,.02,{facing:-Math.PI/2}); point('barSeat',-7.09,.02,{facing:Math.PI/2,sitAt:{x:-6.5,z:.02,y:.29}});
+point('bar',-4.9,.02,{facing:-Math.PI/2}); point('barNorth',-4.9,-1.05,{facing:-Math.PI/2}); point('barSouth',-4.9,.99,{facing:-Math.PI/2});
+point('barSeat',-7.09,.02,{facing:Math.PI/2,sitAt:{x:-6.5,z:.02,y:.29}});
+point('barSeatNorth',-7.09,-1.05,{facing:Math.PI/2,sitAt:{x:-6.5,z:-1.05,y:.29}});
+point('barSeatSouth',-7.09,.99,{facing:Math.PI/2,sitAt:{x:-6.5,z:.99,y:.29}});
 point('barServe',-4.9,2.20); point('barEnd',-5.7,2.20);
 point('barFront',-7.42,2.20); point('barSeatAisle',-7.42,.02);
+point('barSeatAisleNorth',-7.42,-1.05); point('barSeatAisleSouth',-7.42,.99);
 point('diningEntry',-4.05,3.88); point('diningCross',-11.3,3.88); point('diningFront',-11.3,6.95);
+point('diningWait1',-5.15,3.88,{facing:-Math.PI/2});
+point('diningWait2',-5.15,4.68,{facing:-Math.PI/2});
+point('diningWait3',-5.15,3.08,{facing:-Math.PI/2});
+point('deskOverflow1',1.20,4.95,{facing:Math.atan2(1.4,-3.28)});
+point('deskOverflow2',1.20,3.88,{facing:Math.atan2(1.4,-2.21)});
 point('deskWest',-2.2,3.88); point('lounge',8.62,4.36,{facing:Math.PI/2}); point('lounge2',12.38,4.36,{facing:-Math.PI/2}); point('loungeAisle',10.49,6.4); point('loungeTurn',12.38,6.4);
 point('curbJunction',0,9.56);
 point('shuttleDoor',.70,11.10,{facing:0});
@@ -77,11 +86,23 @@ for(const [i,x] of [-1.2,-2.4,-3.6,-4.8,1.2,2.4].entries()) {
 connect('lobby','deskSide','hallDoor','hall');
 connect('deskSide','receptionBack','reception'); connect('lobby','queue3','queue2','queue1','desk');
 connect('lobby','queue2'); connect('desk','deskCorner','deskSide');
+connect('lobby','deskOverflow2','deskOverflow1','queue3');
 connect('lobby','deskWest','diningEntry','diningCross');
+connect('diningEntry','diningWait1','diningCross');
+connect('diningWait1','diningWait2'); connect('diningWait1','diningWait3');
 point('loungeWest',9.43,6.4);point('loungeWestSeat',9.43,4.36);point('loungeEastSeat',11.55,4.36);point('lobbyFront',0,6.3);
 connect('lobby','lobbyFront','entry');connect('lobbyFront','loungeWest','loungeAisle','loungeTurn');
 connect('loungeWest','loungeWestSeat','lounge');connect('loungeAisle','loungeEastSeat','lounge2');
 connect('curb','sidewalkPass','streetExit');
+
+// Scenic garden walk connecting the front promenade around the east clearing
+// to the rear creek path and across the arched wooden footbridge.
+point('gardenEntry',24.15,8.8); point('gardenEast',24.15,1.2); point('gardenBend',23.8,-4.5);
+point('gardenCorner',20.9,-7.8); point('gardenRearEast',20.5,-12.0); point('gardenRearMid',17.6,-13.6);
+point('gardenCreekEast',15.2,-15.3); point('gardenCreekMid',11.6,-16.8); point('creekLanding',8.65,-17.8);
+point('bridgeSouth',9.5,-18.15); point('bridgeApex',9.5,-21.934); point('bridgeNorth',9.5,-25.75);
+point('creekFarBend',10.0,-27.5); point('creekOverlook',12.7,-30.0,{facing:Math.PI*.78});
+connect('streetExit','gardenEntry','gardenEast','gardenBend','gardenCorner','gardenRearEast','gardenRearMid','gardenCreekEast','gardenCreekMid','creekLanding','bridgeSouth','bridgeApex','bridgeNorth','creekFarBend','creekOverlook');
 
 // Residents use the pedestrian aisle behind the shuttle queue, then follow
 // the near pavement. Their trips remain visible beyond the hotel frontage.
@@ -102,7 +123,11 @@ for (const [id,x,aisle,side] of [['staffEastBench',8.5,'eastTreeWalk',-1],['staf
 connect('dining','kitchenPass','service','kitchen','kitchenAisle','kitchenExit','loading');
 connect('kitchenAisle','coldStore'); connect('kitchen','dryStore'); connect('kitchen','prepBench','passShelf');
 connect('passShelf','passPickup','service'); connect('passPickup','kitchenPass');
-connect('kitchenAisle','receiving'); connect('service','serviceDoor','serviceHall'); connect('diningEntry','barEnd','barServe','bar'); connect('barEnd','barFront','barSeatAisle','barSeat');
+connect('kitchenAisle','receiving','receivingLedger'); connect('kitchenAisle','receivingLedger');
+connect('service','serviceDoor','serviceHall');
+connect('diningEntry','barEnd','barServe','barSouth','bar','barNorth');
+connect('barEnd','barFront','barSeatAisleSouth','barSeatAisle','barSeatAisleNorth');
+connect('barSeatAisle','barSeat'); connect('barSeatAisleNorth','barSeatNorth'); connect('barSeatAisleSouth','barSeatSouth');
 connect('laundryHall','laundryDoor','laundry');
 point('linenCart',13.52,-.48,{facing:0});
 point('washer',11.70,-.97,{facing:Math.PI}); point('dryer',13,-.97,{facing:Math.PI});
@@ -139,18 +164,18 @@ for(const [i,t] of tables.entries()){
 
 const streets = (rows)=>rows.map(([x,z])=>({x,z}));
 export const vehicleRoutes = {
-  trafficEast: streets([[-24.8,14.06],[24.8,14.06]]),
-  trafficWest: streets([[24.8,15.97],[-24.8,15.97]]),
+  trafficEast: streets([[-38,14.06],[38,14.06]]),
+  trafficWest: streets([[38,15.97],[-38,15.97]]),
   shuttleIn: streets([[-24.8,14.06],[-11,14.06],[-5.5,13.5],[-2.6,12.15],[.25,12.15]]),
-  shuttleOut: streets([[.25,12.15],[2.65,12.15],[5.5,13.46],[8.7,14.06],[24.8,14.06]]),
+  shuttleOut: streets([[.25,12.15],[2.65,12.15],[5.5,13.46],[8.7,14.06],[29.5,14.06]]),
   supplierIn: streets([[-24.8,14.06],[-22.35,14.06],[-21.03,13.75],[-20.28,13.01],[-20.02,11.75],[-20.02,4],[-20.02,-1.24]]),
-  supplierOut: streets([[-20.02,-1.24],[-20.02,-6.65],[-20.02,-11.5],[-20.6,-12.7],[-22,-13.15],[-23,-13.15]]),
+  supplierOut: streets([[-20.02,-1.24],[-20.02,-6.65],[-20.02,-11.5],[-20.6,-12.7],[-22,-13.15],[-38,-13.15]]),
 };
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const edges=[];
 for(const [id,adj] of links) for(const next of adj) if(id<next) edges.push([id,next]);
-const staffStations = new Set(['coldStore','dryStore','prepBench','passShelf','passPickup','kitchenPass','service','kitchen','kitchenAisle','receiving','kitchenExit','loading','serviceDoor','laundryDoor','laundry','bar','barServe','reception','receptionBack']);
+const staffStations = new Set(['coldStore','dryStore','prepBench','passShelf','passPickup','kitchenPass','service','kitchen','kitchenAisle','receiving','receivingLedger','kitchenExit','loading','serviceDoor','laundryDoor','laundry','bar','barNorth','barSouth','barServe','reception','receptionBack']);
 for(const id of ['washer','dryer','linenCart','linenHamper','laundryAisle'])staffStations.add(id);
 const publicEdges = edges.filter(([a,b]) => !staffStations.has(a) && !staffStations.has(b));
 

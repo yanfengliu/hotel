@@ -4,6 +4,9 @@ import { advanceTown, leaveForTown, roomActivity, updateDay } from './sim-itiner
 import { advanceRoomHabit, localVisit, offerRoomHabit } from './guest-habits.js';
 import { deskAvailable, deskWorker } from './sim-staff-life.js';
 import { curbPlaces } from './layout.js';
+import { advanceGardenStroll, offerGardenStroll, shuttleWaitExpired } from './sim-behavior.js';
+import { claimWaitSlot, deskOverflowSlots, diningWaitSlots, releaseWaitSlot } from './sim-spatial.js';
+import { bookingWillingness, maybeMinibarRefreshment, pickReadySuite, recordExperience, suiteTier } from './sim-economics.js';
 
 const names = ['Ada Hill','Remy Chen','Jules Hart','Maya Brooks','Luca Reyes','Isla Grant','Alex Lin','Robin Bell','Eli Finch','Amara James','Dara Holt','Imani Lloyd','Lena Orr','Tariq Hayes','June Daly','Anton King','Nico Dean','Alma Rowe','Max Tate','Clara Singh','Sam Wright','Tess Young','Ari Long','Nell West'];
 const guestModels = ['summer-resort-vacationer','business-flyer','backpacker-traveller','formal-evening-gala-guest','luxury-first-class-guest'];
@@ -49,9 +52,11 @@ export function seedResidents(s) {
 function joinDesk(s,a,purpose) {
   a.purpose=purpose;
   if (!s.deskQueue.includes(a.id) && s.deskQueue.length>=3) {
-    hold(a,'deskOverflow','Waiting for the reception queue to move',0);
+    const slot=claimWaitSlot(s.guests,a,deskOverflowSlots,'deskOverflowSlot');
+    send(a,slot,'deskOverflow','Waiting for the reception queue to move');
     return;
   }
+  releaseWaitSlot(a,'deskOverflowSlot');
   if (!s.deskQueue.includes(a.id)) s.deskQueue.push(a.id);
   const slot=Math.min(3,s.deskQueue.indexOf(a.id)+1);
   send(a,'queue'+slot,'queue',purpose==='out' ? 'Queuing to check out' : 'Queuing to check in');
@@ -60,7 +65,7 @@ function joinDesk(s,a,purpose) {
 export function arrive(s) {
   const active=s.guests.filter(a=>['queue','desk','waitRoom','toDesk','fromCurb'].includes(a.state) && !a.room).length;
   const roomLeft=s.rooms.filter(r=>r.status!=='occupied').length;
-  const willingness=164 + Math.round(s.random()*102);
+  const willingness=bookingWillingness(s,s.random());
   const due=s.guests.filter(g=>g.room && g.departAt<=s.now+45).length;
   if(active>=roomLeft+due || s.rate>willingness) {
     s.metrics.declined++;
@@ -68,6 +73,7 @@ export function arrive(s) {
     return;
   }
   const a=guest(s,'curb');
+  a.willingness=willingness;
   hold(a,'fromCurb','Collecting luggage at the curb',0.3);
   note(s,'traffic',a.name+' arrived by shuttle');
 }
@@ -84,7 +90,8 @@ export function dropIn(s,kind) {
   a.model=guestModels[visit.wardrobe];
   a.role='Diner';a.visitKind=kind;a.waitAt=s.now;
   a.visitDeadline=s.now+a.waitLimit;
-  send(a,'diningEntry','walkIn',visit.visitReason);
+  const waitSlot=claimWaitSlot(s.guests,a,diningWaitSlots,'diningWaitSlot');
+  send(a,waitSlot,'walkIn',visit.visitReason);
 }
 
 export function advanceDesk(s) {
@@ -131,14 +138,22 @@ export function advanceDesk(s) {
     s.metrics.checkOuts++;
     a.room=null;reserveShuttlePlace(s,a);
   } else {
-    const r=s.rooms.find(room=>room.status==='ready');
+    const r=pickReadySuite(s.rooms,a);
     r.status='occupied';r.guestId=a.id;a.room=r.id;
+    const tier=suiteTier(r.id);
+    // Apply suite tier premium for newly booked Deluxe/Garden suites after opening check-ins,
+    // while keeping Classic rooms at the exact base quote and honoring locked pre-arrival quotes.
+    if (s.now > 520 && tier.premium > 0 && (a.willingness ?? Infinity) >= a.quotedRate + tier.premium) {
+      a.quotedRate += tier.premium;
+    }
     a.departAt=(Math.floor(s.now/DAY)+a.stayNights)*DAY+565+Math.floor(90*s.random());
     a.wakeAt=s.now;
     a.checkedInAt=s.now;
     updateDay(a,s.now);
     s.metrics.checkIns++;
-    note(s,'frontdesk',a.name+' checked into '+r.id+' · $'+a.quotedRate+' nightly');
+    if (a.waitAt && s.now - a.waitAt > 12) recordExperience(s, 3.6, a.name + ' waited in the lobby for a clean room');
+    else recordExperience(s, 4.7);
+    note(s,'frontdesk',a.name+' checked into '+r.id+' ('+tier.name+') · $'+a.quotedRate+' nightly');
     restInRoom(a);
   }
 }
@@ -180,6 +195,7 @@ export function advanceGuests(s,tryMeal) {
     updateDay(a,s.now);
     if(a.moving)continue;
     if(a.room && advanceTown(s,a))continue;
+    if(a.room && advanceGardenStroll(s,a))continue;
     if(a.room && advanceRoomHabit(a))continue;
     if(a.state==='fromTown') {
       a.routine.phase='complete';
@@ -187,7 +203,7 @@ export function advanceGuests(s,tryMeal) {
       if(!tryMeal(s,a) && !visitLounge(s,a,a.routine.purpose==='Business'?'Writing up meeting notes':'Reading in the lounge after the outing')) restInRoom(a);
       continue;
     }
-    if(a.state==='toPack')hold(a,'packing','Packing for checkout',0);
+    if(a.state==='toPack')hold(a,'packing','Packing for checkout',0,'work');
     if(a.state==='packing') {
       if(s.now>=a.departAt)joinDesk(s,a,'out');
       continue;
@@ -202,12 +218,13 @@ export function advanceGuests(s,tryMeal) {
       a.waitAt=s.now;
       continue;
     }
-    if(a.state==='waitShuttle' && s.now-a.waitAt>=10 && !s.vehicles?.some(v=>v.kind==='shuttle' && v.state!=='outbound')) {
+    if(a.state==='waitShuttle' && shuttleWaitExpired(s,a)) {
       a.curbPlace=null;
+      recordExperience(s, 3.2, a.name + ' left on foot after waiting for the shuttle');
       send(a,'streetExit','leftOnFoot','Continuing on foot');
       continue;
     }
-    if(a.state==='leftOnFoot'){a.left=true;continue;}
+    if(a.state==='leftOnFoot'){releaseWaitSlot(a,'diningWaitSlot');releaseWaitSlot(a,'deskOverflowSlot');a.left=true;continue;}
     if(a.state==='deskOverflow') {
       if(s.deskQueue.length<3)joinDesk(s,a,a.purpose);
       continue;
@@ -218,6 +235,7 @@ export function advanceGuests(s,tryMeal) {
         a.loungeSeat=null;joinDesk(s,a,'in');
       } else if(s.now-a.waitAt>60) {
         a.loungeSeat=null;s.metrics.declined++;
+        recordExperience(s, 2.2, a.name + ' accepted referral after a 60-minute room wait');
         note(s,'frontdesk',a.name+' accepted referral after waiting for a room');
         send(a,'streetExit','leftOnFoot','Leaving for alternative accommodation');
       }
@@ -246,7 +264,7 @@ export function advanceGuests(s,tryMeal) {
       send(a,roomStation(a)+'Bed','toBed','Turning in for the night');continue;
     }
     if (a.departAt-s.now<=22) {
-      send(a,roomStation(a)+'Aisle','toPack','Getting ready to check out');continue;
+      send(a,roomStation(a)+'Aisle','toPack','Packing luggage for checkout');continue;
     }
     if(leaveForTown(s,a))continue;
     if(a.departAt-s.now>45 && tryMeal(s,a))continue;
@@ -254,6 +272,8 @@ export function advanceGuests(s,tryMeal) {
     if(!a.meals.has(outingKey) && t>610+(a.number%6)*12 && t<690 && a.departAt-s.now>80) {
       if(visitLounge(s,a,'Reading in the lounge')){a.meals.add(outingKey);continue;}
     }
+    if(offerGardenStroll(s,a))continue;
+    maybeMinibarRefreshment(s,a);
     offerRoomHabit(s,a);
   }
   s.guests=s.guests.filter(a=>!a.left);

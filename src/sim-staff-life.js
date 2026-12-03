@@ -1,5 +1,6 @@
 import { DAY, STEP, hold, note, person, send } from './sim-motion.js';
 import { posts, roster, shiftAt, prepareBreaks, offsiteLife } from './staff-roster.js';
+import { barSeats } from './sim-behavior.js';
 
 const standby = {
   front:'Reception · ready for guests', cleaner:'Checking the housekeeping board', chef:'Checking the kitchen tickets',
@@ -49,7 +50,7 @@ export function deskAvailable(s) {
 
 function serviceWaiting(s,post) {
   if (post==='front') return s.deskQueue.length>0;
-  if (post==='cleaner') return s.rooms.some(r=>r.status==='dirty') || s.washer?.stage==='Awaiting unload';
+  if (post==='cleaner') return s.rooms.some(r=>r.status==='dirty') || ['Awaiting transfer','Awaiting unload'].includes(s.washer?.stage);
   if (post==='porter') return s.supply && s.supply.eta<s.now+12;
   if (post==='server') return s.orders.some(o=>['Ready at pass','Collecting','Out for service'].includes(o.status));
   return s.orders.some(o=>o.status==='Ordered' && (post==='bar')===(o.kind==='Bar'));
@@ -57,10 +58,17 @@ function serviceWaiting(s,post) {
 
 function needsOvertime(s,a) {
   if (a.post==='chef'||a.post==='server'||a.post==='bar') {
-    return s.orders.some(o=>!['Eating','Delivered','Complete'].includes(o.status) &&
+    const pendingOrder = s.orders.some(o=>!['Eating','Delivered','Complete'].includes(o.status) &&
       (o.kind==='Bar')===(a.post==='bar'));
+    if (pendingOrder) return true;
+    if (a.post==='server' || a.post==='bar') {
+      const pendingClear = Object.entries(s.tableClear||{}).some(([seat,v])=>barSeats.includes(seat)===(a.post==='bar') && v.start!=null);
+      if (pendingClear) return true;
+    }
+    return false;
   }
-  return a.post==='porter' && s.supply?.stage==='At loading dock';
+  if (a.post==='cleaner') return ['Awaiting transfer','Awaiting unload'].includes(s.washer?.stage) || Boolean(a.stayoverRoom);
+  return a.post==='porter' && ['At loading dock','In transit','Receiving'].includes(s.supply?.stage);
 }
 
 function release(s,a) {
@@ -250,8 +258,8 @@ const placeNames = {
   reception:'Reception',receptionBack:'Behind reception',laundry:'Laundry',laundryDoor:'Laundry entrance',
   kitchen:'Kitchen range',kitchenAisle:'Kitchen aisle',kitchenExit:'Kitchen entrance',
   service:'Kitchen pass',kitchenPass:'Kitchen pass',passShelf:'Plating counter',passPickup:'Service pass',
-  receiving:'Receiving bay',loading:'Loading dock',coldStore:'Cold store',dryStore:'Dry pantry',prepBench:'Prep bench',
-  washer:'Washer',dryer:'Dryer',linenCart:'Linen cart',linenHamper:'Linen hamper',bar:'Bar',barServe:'Bar counter',
+  receiving:'Receiving bay',receivingLedger:'Receiving desk',loading:'Loading dock',coldStore:'Cold store',dryStore:'Dry pantry',prepBench:'Prep bench',
+  washer:'Washer',dryer:'Dryer',linenCart:'Linen cart',linenHamper:'Linen hamper',bar:'Bar',barNorth:'North bar',barSouth:'South bar',barServe:'Bar counter',
   staffEastBench:'East garden bench',staffWestBench:'West garden bench',townEast:'Town pavement',
 };
 
