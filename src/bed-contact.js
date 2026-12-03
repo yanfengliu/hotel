@@ -179,11 +179,17 @@ function fitSleeper(actor,room,make) {
   return best;
 }
 
+const globalBedFits = new Map();
+
 export function settleSleeper(actor,room,make) {
   const style = suiteDesigns[room].bed;
-  actor.bedFits ??= new Map();
-  if (!actor.bedFits.has(style)) actor.bedFits.set(style,fitSleeper(actor,room,make));
-  const { incline, neckAngle, lift, legs } = actor.bedFits.get(style);
+  const key = actor.object.name + '|' + Math.round(actor.height * 1000) + '|' + style;
+  let fit = globalBedFits.get(key);
+  if (!fit) {
+    fit = fitSleeper(actor, room, make);
+    globalBedFits.set(key, fit);
+  }
+  const { incline, neckAngle, lift, legs } = fit;
   actor.bones.get('Chest').bone.rotation.x = incline;
   actor.bones.get('Neck').bone.rotation.x = neckAngle;
   actor.pivot.position.y = lift;

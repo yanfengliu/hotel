@@ -1,4 +1,5 @@
 import { Group } from 'three';
+import { hasModel } from './assets.js';
 import { actorElevation } from './actor-floor.js';
 import { characterVariation } from './character-motion.js';
 import { dishes } from './dining-menu.js';
@@ -65,6 +66,8 @@ export function usedSettingDisplay(scene,make) {
     for(const setting of settings) {
       present.add(setting.id);
       if(placed.has(setting.id))continue;
+      const dish=dishes[setting.dish];
+      if(!dish || !hasModel(dish.drink) || (dish.plate && !hasModel('side-plate')) || (!dish.plate && dish.food && !hasModel(dish.food)) || (dish.bite && !hasModel('table-fork'))) continue;
       const group=atSeat(setting,make);placed.set(setting.id,group);scene.add(group);
     }
     for(const [id,group] of placed)if(!present.has(id)) {

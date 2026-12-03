@@ -93,6 +93,13 @@ export function updateDining(actor,pose,seconds,person,make) {
     return;
   }
   const dish=dishes[person.meal.dish];
+  if(!dish) return;
+  if(make.has && (
+    (dish.plate && !make.has('side-plate')) ||
+    (dish.food && !make.has(dish.food)) ||
+    (dish.drink && !make.has(dish.drink)) ||
+    (dish.bite && (!make.has(dish.bite) || !make.has('table-fork')))
+  )) return;
   if(!actor.place || actor.place.dish!==dish) {
     actor.place?.group.removeFromParent();
     actor.place=assemble(actor,dish,make);

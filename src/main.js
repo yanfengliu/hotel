@@ -40,7 +40,7 @@ let sim=createSimulation(), decisions=[];
 if(visit){
   try {
     let t=sim.snapshot().minute;
-    const commands={setRate:sim.setRate,orderSupplies:sim.orderSupplies,requestRoomService:sim.requestRoomService};
+    const commands={setRate:sim.setRate,prioritizeRoom:sim.prioritizeRoom,orderSupplies:sim.orderSupplies,requestRoomService:sim.requestRoomService};
     for(const step of visit.decisions){
       sim.advance(step.minute-t);commands[step.name](step.value);t=step.minute;
     }
@@ -76,7 +76,8 @@ function roomButton(room, compact, btn=el('button')) {
   const suite=suiteDesigns[room.id].name, status=upper(room.status);
   const presence=whereabouts[room.routine?.phase];
   const route=compact?'':tripLine(room);
-  const title=['Room '+room.id,suite,status,room.guest,
+  const prioTag=room.priority?'Priority':'';
+  const title=['Room '+room.id,suite,room.tier,'$'+room.rate,status,prioTag,room.guest,
     !compact && room.routine?.purpose,!compact && presence,route].filter(Boolean).join(' · ');
   if (btn.title===title) return btn;
   btn.dataset.room=room.id;
@@ -86,10 +87,17 @@ function roomButton(room, compact, btn=el('button')) {
   else {
     const details=el('span',undefined,'room-details');
     details.append(el('span',suite,'room-name'));
-    if (room.guest) details.append(el('small',room.guest,'room-guest'));
-    const marker=el('small',presence??status,'room-status '+(room.routine?.phase??room.status));
+    details.append(el('small',room.guest ? room.guest : (room.tier+' · $'+room.rate),'room-guest'));
+    const marker=el('small',room.priority?'Priority':(presence??status),'room-status '+(room.priority?'priority':(room.routine?.phase??room.status)));
     btn.replaceChildren(el('strong',room.id,'room-key'),details,marker);
     if (route) btn.append(el('span',route,'room-itinerary'));
+    else if (room.status==='dirty') {
+      const actionLine=el('span',undefined,'room-itinerary room-priority-line');
+      const link=el('span',room.priority?'Next for housekeeping (click to clear)':'Prioritize next for housekeeping','room-priority-action');
+      link.dataset.prioritize=room.id;
+      actionLine.append(link);
+      btn.append(actionLine);
+    }
   }
   return btn;
 }
@@ -163,11 +171,27 @@ function render() {
     set('arrivals',m.checkIns);set('departures',m.checkOuts);set('desk-wait',m.waiting+' waiting');
   }
   if (panel==='finance') {
+    set('reputation',f.reputation.toFixed(1)+' ★');
+    set('adr',money(f.adr));
+    set('revpar',money(f.revpar));
+    set('tier-rates','Classic '+money(f.tiers.classic)+' · Deluxe King '+money(f.tiers.deluxe)+' · Garden Suite '+money(f.tiers.suite));
     const accounts=[['Room revenue',f.roomRevenue],['Food & beverage',f.foodRevenue],['Operating expenses',f.expenses],['Operating profit',f.profit],['Open guest folios',f.receivables],['Supplier payable',f.supplierPayable]];
     replace('account-rows',JSON.stringify(accounts),()=> accounts.map(([label,amount])=>{
       const row=el('div',undefined,'account-row'); row.append(el('span',label),el('strong',cashAmount(amount))); return row;
     }));
-    replace('ledger',String(data.ledger[0]?.id),()=>data.ledger.slice(0,4).map(e=>{
+    const b=f.breakdown;
+    const expRows=[
+      ['Staff payroll (incl. accrued)',b.payroll+f.accruedWages],
+      ['Food & beverage ingredients',b.ingredients],
+      ['Utilities & overhead',b.utilities],
+      ['Room amenities & toiletries',b.amenities],
+      ['Laundry & spare linen',b.laundry+b.linen],
+      ...(b.spoilage>0?[['Perishable spoilage',b.spoilage]]:[]),
+    ];
+    replace('expense-breakdown',JSON.stringify(expRows),()=> expRows.map(([label,amount])=>{
+      const row=el('div',undefined,'store-row'); row.append(el('span',label),el('strong',cashAmount(amount))); return row;
+    }));
+    replace('ledger',String(data.ledger[0]?.id),()=>data.ledger.slice(0,6).map(e=>{
       const row=el('div',undefined,'posting');
       row.append(el('span',time(e.minute)+' · '+e.label),el('b',cashAmount(e.amount||e.cashChange)));return row;
     }));
@@ -185,7 +209,7 @@ function chooseView(value){
   const roomId=value.slice(4);
   if(value.startsWith('room') && suiteDesigns[roomId])pick({type:'room',id:roomId});
 }
-function pick(hit){picked=hit;world?.setSelection(hudVisible ? hit : null);selection();}
+function pick(hit){if(!paused)data=sim.snapshot();picked=hit;world?.setSelection(hudVisible ? hit : null);selection();}
 const commands = [...document.querySelectorAll('.command-dock [data-panel]')];
 const toolDisclosures = [...document.querySelectorAll('.tool-disclosure')];
 function closeTools(restoreFocus = false) {
@@ -234,7 +258,9 @@ function toggleHud() {
   (hudVisible?byId('view-tools').querySelector('summary'):byId('show-hud')).focus({preventScroll:true});
 }
 function togglePause() {
-  paused=!paused;set('live',paused?'Paused':'Running');byId('live').classList.toggle('paused',paused);
+  paused=!paused;
+  if(paused)data=sim.snapshot();
+  set('live',paused?'Paused':'Running');byId('live').classList.toggle('paused',paused);
   const label=paused?'Resume simulation':'Pause simulation';byId('pause').setAttribute('aria-label',label);
   byId('pause').title=label+' (Space)';set('pause',paused?'▶':'Ⅱ');
 }
@@ -282,6 +308,8 @@ byId('reset-view').onclick=()=>changeView(byId('view').value);
 byId('labels').onclick=()=>{labels=!labels;world?.setLabels(hudVisible && labels);byId('labels').setAttribute('aria-pressed',String(labels));};
 commands.forEach(b=>b.onclick=()=>showPanel(panel===b.dataset.panel ? null : b.dataset.panel));
 for(const id of ['room-list','room-strip']) byId(id).onclick=e=>{
+  const p=e.target.closest('[data-prioritize]');
+  if(p){e.stopPropagation();action('prioritizeRoom',p.dataset.prioritize);return;}
   const b=e.target.closest('[data-room]');if(!b)return;
   chooseView('room'+b.dataset.room);
 };
@@ -290,6 +318,7 @@ byId('order-stock').onclick=()=>action('orderSupplies');
 byId('rate-input').value=data.rate;
 byId('rate-form').onsubmit=e=>{e.preventDefault();action('setRate',byId('rate-input').valueAsNumber);byId('rate-input').value=data.rate;};
 byId('event-filter').onchange=render;byId('jump').onclick=()=>advance(15);
+for (const id of ['people', 'pantry']) byId(id).addEventListener('toggle', render);
 byId('jump-service').onchange=e=>{
   if (!e.target.value)return;
   const target=Number(e.target.value), now=data.minute%1440;
@@ -311,7 +340,11 @@ render();
 async function openHotel(){
   const loading=byId('loading');
   try {
-    world=await createWorld(byId('world'),{onSelect:pick,onProgress:({loaded,total})=>{loading.textContent='Opening the hotel · '+loaded+' / '+total;}});
+    world=await createWorld(byId('world'),{
+      onSelect:pick,
+      initialSnapshot:data,
+      onProgress:({loaded,total})=>{loading.textContent='Opening the hotel · '+loaded+' / '+total;},
+    });
     world.setLabels(hudVisible && labels);chooseView(byId('view').value);loading.hidden=true;window.__hotelReady=true;
   } catch(error) {
     console.error(error);loading.textContent='The 3D floor could not open. Check WebGL and reload.';loading.classList.add('failed');
@@ -320,9 +353,16 @@ async function openHotel(){
   function frame(now){
     const dt=Math.max(0,Math.min((now-last)/1000,.25));last=now;
     if(!document.hidden) {
-      if(!paused){sim.advance(dt*Number(speedControl.value)/60);data=sim.snapshot();}
-      world?.update(data,paused?0:dt);
-      if(now-painted>=300){render();painted=now;}
+      let frameSnap=data;
+      if(!paused){
+        sim.advance(dt*Number(speedControl.value)/60);
+        if(now-painted>=300){
+          data=sim.snapshot();frameSnap=data;render();painted=now;
+        } else {
+          frameSnap=sim.snapshot({details:false,renderOnly:true});
+        }
+      }
+      world?.update(frameSnap,paused?0:dt);
     }
     requestAnimationFrame(frame);
   }

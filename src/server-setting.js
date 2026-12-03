@@ -62,8 +62,12 @@ export function updateServerSetting(actor,pose,person,make) {
     actor.serving?.group.removeFromParent();actor.serving=null;return;
   }
   if(actor.serving?.key!==key || actor.serving.used!==used) {
+    const specs=dishIds.map(id=>dishes[id]);
+    if(make.has && (!make.has('side-plate') || specs.some(d=>
+      !d || !make.has(d.drink) || (d.food && !make.has(d.food)) || (d.bite && !make.has('table-fork'))
+    ))) return;
     actor.serving?.group.removeFromParent();
-    actor.serving={key,used,group:buildSetting(dishIds.map(id=>dishes[id]),used,make)};
+    actor.serving={key,used,group:buildSetting(specs,used,make)};
     actor.object.add(actor.serving.group);
   }
   const platter=actor.serving.group,offering=person.state==='handoff';

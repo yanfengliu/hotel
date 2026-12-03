@@ -1,9 +1,11 @@
 import * as T from 'three';
 import { getSuiteLayout, suiteDesigns } from './suite-design.js';
 
+let sharedWindowGlassMat = null;
+
 // Every rear opening looks out on the actual meadow. Timber sash, fabric and
 // fitted storage are modeled at room scale, so their silhouettes survive an orbit.
-export function addSuiteArchitecture(architecture, room, {box,shape,wall,rug}) {
+export function addSuiteArchitecture(architecture, room, {box,shape,wall,rug,addWindowPane}) {
   const d=suiteDesigns[room.id], layout=getSuiteLayout(room),x=room.x;
   const timber=d.millwork, linen=d.cloth, sill=1.06, cornice=2.73;
   const ww=d.window==='triptych'?2.32:d.window==='arched'?1.56:1.78;
@@ -28,6 +30,23 @@ export function addSuiteArchitecture(architecture, room, {box,shape,wall,rug}) {
   for(let k=1;k<grid;k++)box(left+ww*k/grid,(sill+top)/2,frontZ,.052,top-sill,.072,timber);
   const rail=d.window==='arched'?1.99:d.window==='triptych'?2.02:1.76;
   box(cx,rail,frontZ,ww,.052,.067,timber);
+  // Semi-reflective architectural window glazing transmits full sunlight (castShadow=false)
+  // while catching gentle sky reflection across the rear facade (batched into 1 InstancedMesh).
+  const paneH = d.window === 'arched' ? (rail - sill) : (top - sill);
+  if (addWindowPane) {
+    addWindowPane(cx, sill + paneH / 2, frontZ - 0.03, ww - 0.06, paneH - 0.04);
+  } else {
+    sharedWindowGlassMat ??= new T.MeshStandardMaterial({
+      color: '#d6e7e3', roughness: 0.08, metalness: 0.16, transparent: true, opacity: 0.22,
+      depthWrite: false, side: T.DoubleSide,
+    });
+    const pane = new T.Mesh(new T.PlaneGeometry(ww - 0.06, paneH - 0.04), sharedWindowGlassMat);
+    pane.position.set(cx, sill + paneH / 2, frontZ - 0.03);
+    pane.castShadow = false;
+    pane.receiveShadow = false;
+    pane.raycast = () => {};
+    architecture.add(pane);
+  }
   if(d.window==='arched'){
     const rise=top-rail,radius=ww/2;
     const returns=[-1,1].map(sign=>{
@@ -59,7 +78,7 @@ export function addSuiteArchitecture(architecture, room, {box,shape,wall,rug}) {
     box(cx,rod,frontZ+.12,ww+.36,.035,.039,brass);
     const w=cafe?.61:d.shade==='linen'?.27:.405;
     for(const sign of [-1,1]){
-      const drop=new T.PlaneGeometry(w,rod-bottom,36,12);
+      const drop=new T.PlaneGeometry(w,rod-bottom,20,6);
       const coords=drop.attributes.position;
       for(let i=0;i<coords.count;i++){
         const u=coords.getX(i)/w+.5, v=coords.getY(i)/(rod-bottom)+.5;
@@ -73,7 +92,7 @@ export function addSuiteArchitecture(architecture, room, {box,shape,wall,rug}) {
       const cloth=new T.Mesh(drop,new T.MeshStandardMaterial({color:d.shade==='curtain'?d.throw:linen,
         roughness:.98,side:T.DoubleSide}));
       cloth.position.set(cx+sign*(ww/2-w*.35),(bottom+rod)/2,frontZ+.17);
-      cloth.receiveShadow=cloth.castShadow=true;architecture.add(cloth);
+      cloth.receiveShadow=true;cloth.castShadow=false;architecture.add(cloth);
     }
   }
   if(d.shade==='shutters'){

@@ -1,9 +1,10 @@
-import { Euler, MathUtils, Quaternion, Vector3 } from 'three';
+import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 
 const target = new Vector3(), axis = new Vector3(), bend = new Vector3();
 const elbow = new Vector3(), direction = new Vector3(), rest = new Vector3();
 const point = new Vector3(), pole = new Vector3(), inverse = new Quaternion();
 const local = new Quaternion(), euler = new Euler();
+const invParent = new Matrix4(), tmpPos = new Vector3(), tmpScl = new Vector3();
 
 export const sides = ['Right', 'Left'];
 const neutralPalm=new Vector3(0,-.065,.007);
@@ -17,9 +18,13 @@ export function rotate(actor, name, x, y = 0, z = 0) {
 function solve(actor, upper, lower, end, goal, poleDirection) {
   const first = actor.bones.get(upper).bone, second = actor.bones.get(lower).bone;
   const tip = actor.bones.get(end).bone;
-  first.parent.worldToLocal(actor.object.localToWorld(target.copy(goal))).sub(first.position);
-  actor.object.getWorldQuaternion(local);
-  first.parent.getWorldQuaternion(inverse).invert();
+  // Single ancestor world-matrix pass updates both actor.object and first.parent.
+  first.parent.updateWorldMatrix(true, false);
+  invParent.copy(first.parent.matrixWorld).invert();
+  target.copy(goal).applyMatrix4(actor.object.matrixWorld).applyMatrix4(invParent).sub(first.position);
+  actor.object.matrixWorld.decompose(tmpPos, local, tmpScl);
+  first.parent.matrixWorld.decompose(tmpPos, inverse, tmpScl);
+  inverse.invert();
   bend.copy(poleDirection).applyQuaternion(local).applyQuaternion(inverse);
   const a = second.position.length(), b = tip.position.length();
   const d = MathUtils.clamp(target.length(), Math.abs(a-b)+.0001, a+b-.0001);
@@ -34,8 +39,10 @@ function solve(actor, upper, lower, end, goal, poleDirection) {
 
 function orient(actor, name, x, y, z) {
   const bone = actor.bones.get(name).bone;
-  bone.parent.getWorldQuaternion(inverse).invert();
-  actor.object.getWorldQuaternion(local);
+  bone.parent.updateWorldMatrix(true, false);
+  bone.parent.matrixWorld.decompose(tmpPos, inverse, tmpScl);
+  inverse.invert();
+  actor.object.matrixWorld.decompose(tmpPos, local, tmpScl);
   bone.quaternion.copy(inverse).multiply(local).multiply(local.setFromEuler(euler.set(x, y, z)));
 }
 

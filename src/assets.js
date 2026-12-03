@@ -27,9 +27,12 @@ function getCatalog() {
 }
 
 async function fetchModel(id) {
-  const entry = (await getCatalog()).models[id];
+  // Start downloading the GLB immediately in parallel with catalog.json so
+  // network fetches overlap with synchronous architecture & lighting setup.
+  const responsePromise = fetch(base + id + '.glb.gz');
+  const [catalog, response] = await Promise.all([getCatalog(), responsePromise]);
+  const entry = catalog.models[id];
   if (!entry) throw new Error('Unknown hotel model: ' + id);
-  const response = await fetch(base + id + '.glb.gz');
   if (!response.ok) throw new Error('Cannot load ' + entry.title + ' (' + response.status + ')');
   const bytes = await response.arrayBuffer();
   // Static hosts may supply Content-Encoding: gzip and decompress the response themselves.
@@ -56,11 +59,64 @@ export async function loadModels(ids, onProgress) {
   }));
 }
 
+export function hasModel(id) {
+  return templates.has(id);
+}
+
 export function modelDimensions(id) {
   const template = templates.get(id);
   if (!template) throw new Error('Model must be preloaded: ' + id);
   const [low, high] = template.entry.bounds;
   return { width: high[0] - low[0], height: high[1] - low[1], depth: high[2] - low[2] };
+}
+
+// Batch repeated static furnishings of the same catalog model into InstancedMeshes,
+// cutting draw calls and scene-graph traversal dramatically with identical transforms.
+export function makeInstancedProps(id, placements, castShadow = true) {
+  const template = templates.get(id);
+  if (!template) throw new Error('Model must be preloaded: ' + id);
+  const { entry, scene } = template;
+  const dimensions = modelDimensions(id);
+  const [low, high] = entry.bounds;
+  const offsetX = -(high[0] + low[0]) / 2, offsetY = -low[1], offsetZ = -(high[2] + low[2]) / 2;
+
+  scene.updateMatrixWorld(true);
+  const parts = [];
+  scene.traverse(child => {
+    if (child.isMesh) parts.push({ geometry: child.geometry, material: child.material, local: child.matrixWorld.clone() });
+  });
+
+  const group = new T.Group();
+  group.name = 'Instanced · ' + id;
+  const outer = new T.Matrix4(), center = new T.Matrix4().makeTranslation(offsetX, offsetY, offsetZ);
+  const quat = new T.Quaternion(), pos = new T.Vector3(), scl = new T.Vector3(), euler = new T.Euler();
+  const baseMat = new T.Matrix4(), finalMat = new T.Matrix4();
+
+  for (const part of parts) {
+    const inst = new T.InstancedMesh(part.geometry, part.material, placements.length);
+    inst.castShadow = castShadow;
+    inst.receiveShadow = true;
+    for (let i = 0; i < placements.length; i++) {
+      const p = placements[i];
+      const specified = ['width', 'height', 'depth'].find(key => p[key] !== undefined);
+      const uniform = specified ? p[specified] / dimensions[specified] : 1;
+      scl.set(
+        p.width === undefined ? uniform : p.width / dimensions.width,
+        p.height === undefined ? uniform : p.height / dimensions.height,
+        p.depth === undefined ? uniform : p.depth / dimensions.depth,
+      );
+      pos.set(p.x, p.y || 0.032, p.z);
+      quat.setFromEuler(euler.set(0, p.ry || 0, 0));
+      outer.compose(pos, quat, scl);
+      baseMat.multiplyMatrices(outer, center);
+      finalMat.multiplyMatrices(baseMat, part.local);
+      inst.setMatrixAt(i, finalMat);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingSphere();
+    group.add(inst);
+  }
+  return group;
 }
 
 export function makeModel(id, size = {}) {
@@ -105,6 +161,7 @@ export function makeModel(id, size = {}) {
   if(size.table)finishDiningTable(object,size.table);
   return object;
 }
+makeModel.has = hasModel;
 
 // Each rig clone owns its skeleton and bone texture. Meshes and materials are shared
 // with the catalog template and must stay valid for the next guest.
@@ -148,6 +205,7 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
     actor.bones.get('TravelPack')?.bone.scale.setScalar(pose === 'sit' || pose === 'sleep' ? 0 : 1);
     actor.bones.get('ResortHat')?.bone.scale.setScalar(pose === 'sleep' ? 0 : 1);
     actor.pose = pose;
+    actor.seatFootKey = null;
     if (walking) actor.actions.get('Walk')?.reset().play();
     if (pose === 'sit') {
       const hips = actor.bones.get('Hips').bone;
@@ -176,15 +234,21 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
     const low = Math.floor(frame);
     actor.pivot.position.y = T.MathUtils.lerp(samples[low], samples[(low + 1) % samples.length], frame - low) * actor.pivot.scale.y;
   }
-  if (pose==='sit' && !context.y && Number.isFinite(context.x) && Number.isFinite(context.z))
-    seatFeet(actor,groundHeight(context.x,context.z)-.04);
+  if (pose==='sit' && !context.y && Number.isFinite(context.x) && Number.isFinite(context.z)) {
+    const h = groundHeight(context.x,context.z)-.04;
+    const key = (context.station ?? '') + '|' + Math.round(h * 10000);
+    if (actor.seatFootKey !== key) {
+      actor.seatFootKey = key;
+      seatFeet(actor, h);
+    }
+  }
   if (actor.tool) {
     const atRange = context.station==='kitchen', atBar = context.station==='bar';
     actor.tool.visible = actor.tool.name==='guest-reading-book' ? reading(pose,context) :
       atToolStation(actor.object.name,context.station) && !['oven','pour'].includes(context.workMethod) && (pose==='work' || (pose==='idle' && (atRange || atBar)));
   }
   actor.surfaceOffset=(pose==='work' || pose==='idle') ? worktopOffset(context) : 0;
-  if (actor.tool?.visible && pose==='idle' && context.station==='kitchen') toolAt(actor,-.152,.697+actor.surfaceOffset,.864,-Math.PI/2);
+  if (actor.tool?.visible && pose==='idle' && context.station==='kitchen') toolAt(actor,-.120,.901+actor.surfaceOffset,.826,-Math.PI/2);
   if (actor.tool?.visible && pose==='idle' && context.station==='bar') toolAt(actor,-.075,.655+actor.surfaceOffset,.473,-.28);
   if (pose === 'carry' || pose === 'walk-carry') {
     for (const side of sides) {

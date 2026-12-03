@@ -128,6 +128,10 @@
 .room-name { font-weight: 600; }
 #drawer .room-status { text-align: right; }
 #drawer .room-status:is(.away, .outbound, .returning) { color: var(--ui-accent); font-weight: 600; }
+#drawer .room-status.priority { color: #946449; font-weight: 650; }
+.room-priority-action { color: var(--ui-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+#tier-rates { display: block; margin-top: 6px; }
+#expense-details { margin-top: 8px; }
 .room-itinerary {
   grid-column: 2 / -1;
   color: var(--ui-muted);

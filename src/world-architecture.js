@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { rooms, tables } from './layout.js';
-import { makeFloorTexture, makeWeave } from './interior-materials.js';
+import { makeFloorPbr, makeWeave } from './interior-materials.js';
 import { suiteDesigns, getSuiteLayout, bathHasTub } from './suite-design.js';
 import { addSuiteArchitecture } from './suite-architecture.js';
 import { cutawayEnvelope, doorHead } from './cutaway-shadows.js';
@@ -15,21 +15,36 @@ export function createArchitecture(scene) {
     box:new T.BoxGeometry(), post:new T.CylinderGeometry(.5,.5,1,12)
   };
   const batches=new Map(),d=new T.Object3D();
+  const colorCache=new Map();
+  const cachedColor=hex=>{let c=colorCache.get(hex);if(!c){c=new T.Color(hex);colorCache.set(hex,c);}return c;};
+  const BRASS_HEX = new Set(['#a7834e', '#a48552', '#967843', '#a78c5d', '#d4b676', '#b89565']);
   function shape(key,x,y,z,w,h,depth,color,rot=0,tilt=0) {
-    if(!batches.has(key))batches.set(key,[]);
+    const isBrass = BRASS_HEX.has(String(color).toLowerCase());
+    const isGround = !isBrass && key === 'box' && h <= 0.22 && y <= 0.14;
+    const bucket = isBrass ? key + ':brass' : isGround ? 'box:ground' : key;
+    if(!batches.has(bucket))batches.set(bucket,[]);
     d.position.set(x,y,z);d.rotation.set(0,rot,tilt);d.scale.set(w,h,depth);d.updateMatrix();
-    batches.get(key).push([d.matrix.clone(),new T.Color(color)]);
+    batches.get(bucket).push([d.matrix.clone(),cachedColor(color)]);
   }
   const box=(x,y,z,w,h,depth,color,rot=0)=>shape('box',x,y,z,w,h,depth,color,rot);
   const post=(x,y,z,w,h,color)=>shape('post',x,y,z,w,h,w,color);
-  const floors=new Map();
+  const floorQuads=new Map();
   function floor(x,z,w,l,kind,y=.014) {
-    if(!floors.has(kind))floors.set(kind,new T.MeshStandardMaterial({map:makeFloorTexture(kind),roughness:.89}));
-    const geometry=new T.PlaneGeometry(w,l),uv=geometry.attributes.uv;
-    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/2.9,uv.getY(i)*l/2.9);
-    const mesh=new T.Mesh(geometry,floors.get(kind));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y,z);
-    mesh.receiveShadow=true;architecture.add(mesh);
+    let bucket=floorQuads.get(kind);
+    if(!bucket){bucket={positions:[],normals:[],uvs:[],indices:[]};floorQuads.set(kind,bucket);}
+    const base=bucket.positions.length/3, hw=w/2, hl=l/2, u1=w/2.9, v1=l/2.9;
+    bucket.positions.push(
+      x-hw, y, z-hl,
+      x+hw, y, z-hl,
+      x-hw, y, z+hl,
+      x+hw, y, z+hl,
+    );
+    bucket.normals.push(0,1,0, 0,1,0, 0,1,0, 0,1,0);
+    bucket.uvs.push(0,v1, u1,v1, 0,0, u1,0);
+    bucket.indices.push(base, base+2, base+1, base+2, base+3, base+1);
   }
+  const windowPanes=[];
+  const addWindowPane=(cx,cy,cz,w,h)=>windowPanes.push([cx,cy,cz,w,h]);
   function wall(x1,z1,x2,z2,h=1.8,style=P.ivory,windows){
     if(windows)envelope.streetWall(x1,x2,windows);
     else envelope.wallTop(x1,z1,x2,z2,h);
@@ -84,7 +99,7 @@ export function createArchitecture(scene) {
   runner.rotation.x=-Math.PI/2;runner.position.set(0,.0145,-3.85);runner.receiveShadow=true;architecture.add(runner);
   for(let i=0;i<9;i++)box(-16+i*4,1.42,-12.05,.22,2.84,.30,P.stone);
   for(const r of rooms){
-    addSuiteArchitecture(architecture,r,{box,shape,wall,rug});
+    addSuiteArchitecture(architecture,r,{box,shape,wall,rug,addWindowPane});
     wall(r.x-2,-5.15,r.x-1.36,-5.15,.75);wall(r.x-.06,-5.15,r.x+2,-5.15,.75);
     envelope.wallTop(r.x-1.36,-5.15,r.x-.06,-5.15,doorHead);
     envelope.wallTop(r.x+.96,-6.37,r.x+.96,-7.31,doorHead);
@@ -93,9 +108,7 @@ export function createArchitecture(scene) {
     floor(r.x+1.44,-7.18,1.05,3.75,'service',.026);
     wall(r.x+.96,-5.2,r.x+.96,-6.37,1.13,bathTone);
     wall(r.x+.96,-7.31,r.x+.96,-9.10,1.13,bathTone);
-    // Retract the frosted leaf into its pocket, leaving the basin route open.
-    box(r.x+.96,.64,-5.91,.065,1.25,.87,'#bdcfc3');
-    box(r.x+.91,.69,-5.55,.048,.09,.13,P.brass);
+    // Frosted en-suite pocket doors are animated by world-doors.js for real privacy.
     for(const z of [-7.29,-9.08])box(r.x+1.06,.56,z,.042,1.02,.04,'#a48f72');
     box(r.x+1.076,.88,-7.88,.055,.038,.56,P.brass);
     box(r.x+1.108,.72,-7.88,.045,.34,.42,'#eadfc9');
@@ -124,11 +137,77 @@ export function createArchitecture(scene) {
   for(const x of [-1.62,1.62]){post(x,1.19,8.90,.095,2.46,P.brass);post(x,.13,8.90,.20,.25,P.stone);}
   box(0,2.48,8.19,3.75,.15,1.75,P.pine);box(0,2.37,8.99,3.77,.13,.12,P.brass);
   for(let i=-3;i<=3;i++)box(i*.50,2.567,8.19,.17,.013,1.67,'#78927b');
+  for(const [kind,b] of floorQuads){
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(b.positions,3));
+    geometry.setAttribute('normal',new T.Float32BufferAttribute(b.normals,3));
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(b.uvs,2));
+    geometry.setIndex(b.indices);
+    const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial(makeFloorPbr(kind)));
+    mesh.name='Floor · '+kind;mesh.receiveShadow=true;architecture.add(mesh);
+  }
+  if(windowPanes.length){
+    const paneGeo=new T.PlaneGeometry(1,1);
+    const paneMat=new T.MeshStandardMaterial({
+      color:'#d6e7e3',roughness:.08,metalness:.16,transparent:true,opacity:.22,
+      depthWrite:false,side:T.DoubleSide,
+    });
+    const panes=new T.InstancedMesh(paneGeo,paneMat,windowPanes.length);
+    panes.name='Rear window glazing';panes.castShadow=false;panes.receiveShadow=false;
+    panes.raycast=()=>{};
+    windowPanes.forEach(([cx,cy,cz,pw,ph],i)=>{
+      d.position.set(cx,cy,cz);d.rotation.set(0,0,0);d.scale.set(pw,ph,1);d.updateMatrix();
+      panes.setMatrixAt(i,d.matrix);
+    });
+    panes.instanceMatrix.needsUpdate=true;
+    architecture.add(panes);
+  }
   for(const [k,instances] of batches){
-    const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.86});
-    const mesh=new T.InstancedMesh(geo[k],mat,instances.length);mesh.castShadow=mesh.receiveShadow=true;
+    const [geoKey, finish] = k.split(':');
+    const isBrass = finish === 'brass';
+    const isGround = finish === 'ground';
+    const mat=new T.MeshStandardMaterial({
+      color:0xffffff,
+      roughness: isBrass ? 0.30 : 0.86,
+      metalness: isBrass ? 0.76 : 0.0,
+    });
+    const mesh=new T.InstancedMesh(geo[geoKey],mat,instances.length);
+    mesh.castShadow=!isGround;mesh.receiveShadow=true;
     instances.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c);});architecture.add(mesh);
   }
+  // Subtle feathered contact AO decals ground major lobby/lounge/dining focal furniture.
+  const aoSize = 64, aoPix = new Uint8Array(aoSize * aoSize * 4);
+  for (let y = 0; y < aoSize; y++) for (let x = 0; x < aoSize; x++) {
+    const r = Math.hypot((2 * x + 1) / aoSize - 1, (2 * y + 1) / aoSize - 1);
+    const a = Math.exp(-3.4 * r * r) * (1 - T.MathUtils.smoothstep(r, 0.55, 1));
+    const idx = (y * aoSize + x) * 4;
+    aoPix[idx] = 28; aoPix[idx + 1] = 24; aoPix[idx + 2] = 20;
+    aoPix[idx + 3] = Math.round(255 * Math.max(0, Math.min(1, a)));
+  }
+  const aoMap = new T.DataTexture(aoPix, aoSize, aoSize);
+  aoMap.minFilter = aoMap.magFilter = T.LinearFilter; aoMap.needsUpdate = true;
+  const aoMat = new T.MeshBasicMaterial({ map: aoMap, transparent: true, opacity: 0.24, depthWrite: false });
+  const aoPlane = new T.PlaneGeometry();
+  const aoDecals = [
+    [2.69, 0.077, 0.78, 4.3, 1.55],
+    [8.60, 0.077, 4.36, 1.65, 3.3],
+    [12.38, 0.077, 4.36, 1.65, 3.3],
+    [10.49, 0.077, 4.34, 1.9, 1.35],
+    [-5.69, 0.017, -0.18, 1.5, 4.0],
+    [-13.45, 0.029, -2.03, 2.75, 1.05],
+    [13.0, 0.029, -1.87, 4.2, 1.35],
+  ];
+  const aoMesh = new T.InstancedMesh(aoPlane, aoMat, aoDecals.length);
+  aoMesh.name = 'Furniture contact AO';
+  aoDecals.forEach(([ax, ay, az, aw, al], i) => {
+    d.position.set(ax, ay, az);
+    d.rotation.set(-Math.PI / 2, 0, 0);
+    d.scale.set(aw, al, 1);
+    d.updateMatrix();
+    aoMesh.setMatrixAt(i, d.matrix);
+  });
+  aoMesh.instanceMatrix.needsUpdate = true;
+  architecture.add(aoMesh);
   architecture.add(envelope.build());
   return architecture;
 }
@@ -178,7 +257,10 @@ export function furnishings(){
   add('fluted-cocktail-bar-counter',-5.69,-.18,3.6,1.04,.83,-Math.PI/2);
   add('architectural-wine-cabinet',-7.23,-2.12,2.14,1.69,.59);
   for(const z of [-1.05,.02,.99])add('velvet-brass-bar-stool',-6.5,z,.47,.75,.47,Math.PI/2);
-  add('cast-iron-gas-range',-13.07,-2.03,2.03,1,.77);
+  // Uniform 1:1:1 commercial 6-burner gas range (cooktop 0.88 m, grates 0.914 m)
+  // paired with a flush stainless prep counter between the refrigerator and range.
+  add('cast-iron-gas-range',-12.82,-2.01,undefined,1.305,undefined);
+  add('stainless-prep-table-5254d2',-14.07,-2.06,undefined,1.08,undefined);
   add('stainless-prep-table-5254d2',-14.86,.25,1.04,1.08,.43,Math.PI);
   add('stainless-prep-table-5254d2',-12.52,.18,1.68,1.08,.48,Math.PI);
   add('espresso-machine-a2db84',-13.16,.18,.33,.31,.25,Math.PI,.888);
@@ -204,5 +286,10 @@ export function furnishings(){
   add('slatted-teak-garden-bench',-8.9,9.13,2.1,.9,.84,Math.PI);
   add('mediterranean-olive-urn',-2.62,8.4,.89,1.55,.9);
   add('japanese-maple-planter',2.9,8.35,1.38,1.78,1.38);
+  // Staff cycle parking beside the west service strip and low garden bollards along the creek walk.
+  add('bicycle-parking-rack-282058',-17.12,2.40,2.0,.48,.68,Math.PI/2,-.19);
+  for(const [bx,bz] of [[23.58,7.85],[23.52,-3.50],[19.75,-11.40],[16.05,-14.25],[10.75,-17.15],[11.30,-28.40]]) {
+    add('illuminated-bollard-9af752',bx,bz,.28,.72,.28,0,-.19);
+  }
   return list;
 }

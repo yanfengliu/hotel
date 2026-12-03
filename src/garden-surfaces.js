@@ -2,26 +2,29 @@ import * as T from 'three';
 import { driveway, drivewayHeight } from './driveway.js';
 
 const fade = t => t*t*(3-2*t);
+function hashCell(a, b, cells, seed) {
+  let n = Math.imul((a % cells + cells) % cells + seed, 1597334677) ^ Math.imul((b % cells + cells) % cells, 3812015801);
+  n = Math.imul(n ^ (n >>> 16), 2246822507);
+  return ((n ^ (n >>> 13)) >>> 0) / 4294967296;
+}
 function noise(x,y,cells,seed) {
   const px=x*cells,py=y*cells,ix=Math.floor(px),iy=Math.floor(py);
-  const sample=(a,b)=>{
-    let n = Math.imul((a%cells+cells)%cells+seed,1597334677) ^ Math.imul((b%cells+cells)%cells,3812015801);
-    n=Math.imul(n^(n>>>16),2246822507);
-    return ((n^(n>>>13))>>>0)/4294967296;
-  };
   const u=fade(px-ix),v=fade(py-iy);
-  return T.MathUtils.lerp(T.MathUtils.lerp(sample(ix,iy),sample(ix+1,iy),u),
-    T.MathUtils.lerp(sample(ix,iy+1),sample(ix+1,iy+1),u),v);
+  const s00=hashCell(ix,iy,cells,seed), s10=hashCell(ix+1,iy,cells,seed);
+  const s01=hashCell(ix,iy+1,cells,seed), s11=hashCell(ix+1,iy+1,cells,seed);
+  return T.MathUtils.lerp(T.MathUtils.lerp(s00,s10,u),T.MathUtils.lerp(s01,s11,u),v);
 }
+const surfaceCache = new Map();
 function surfaceTexture(kind) {
-  const size=256,data=new Uint8Array(size*size*4);
+  if (surfaceCache.has(kind)) return surfaceCache.get(kind);
+  const size=128,data=new Uint8Array(size*size*4);
   for(let j=0;j<size;j++)for(let i=0;i<size;i++){
     const u=(i+.5)/size,v=(j+.5)/size;
-    const fine=noise(u,v,128,17),grit=noise(u,v,251,91);
+    const fine=noise(u,v,64,17),grit=noise(u,v,127,91);
     const patch=noise(u,v,4,641)*.6+noise(u,v,9,34)*.4-.5;
     let r,g,b;
     if(kind==='meadow'){
-      const blades=noise(u+(j%3)/size,v,81,68);
+      const blades=noise(u+(j%3)/size,v,48,68);
       const n=patch*30+(fine-.5)*14+(blades-.5)*11+(grit-.5)*5;
       r=232+n;g=235+n;b=222+n-patch*9;
     }else if(kind==='water'){
@@ -52,13 +55,39 @@ function surfaceTexture(kind) {
   texture.colorSpace=T.SRGBColorSpace;texture.wrapS=texture.wrapT=T.RepeatWrapping;
   texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;
   texture.anisotropy=4;texture.needsUpdate=true;texture.name=kind;
+  texture.userData.cached = true;
+  surfaceCache.set(kind, texture);
   return texture;
 }
 
-export function gardenMaterial(kind,vertexColors=false) {
+export function gardenMaterial(kind,vertexColors=false,uniforms=null) {
   const parameters={map:surfaceTexture(kind),vertexColors};
-  return kind==='water' ? new T.MeshStandardMaterial({...parameters,roughness:.34,metalness:.10}) :
-    new T.MeshLambertMaterial(parameters);
+  if (kind==='water') {
+    const mat = new T.MeshStandardMaterial({...parameters,roughness:.16,metalness:.20});
+    if (uniforms) {
+      mat.onBeforeCompile = shader => {
+        shader.uniforms.uTime = uniforms.uTime;
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform float uTime;')
+          .replace(
+            '#include <map_fragment>',
+            `#ifdef USE_MAP
+              vec2 flowA = vMapUv + vec2(uTime * 0.042, sin(vMapUv.x * 3.5 + uTime * 0.45) * 0.015);
+              vec2 flowB = vMapUv * 1.45 + vec2(uTime * 0.028, -uTime * 0.016);
+              vec4 sampleA = texture2D(map, flowA);
+              vec4 sampleB = texture2D(map, flowB);
+              vec4 sampledDiffuseColor = mix(sampleA, sampleB, 0.42);
+              float shimmer = pow(max(0.0, sin(vMapUv.x * 16.0 - uTime * 1.8 + sin(vMapUv.y * 11.0)) * cos(vMapUv.y * 13.0 + uTime * 1.2)), 6.0);
+              sampledDiffuseColor.rgb += vec3(0.08, 0.11, 0.10) * shimmer;
+              diffuseColor *= sampledDiffuseColor;
+            #endif`
+          );
+      };
+      mat.customProgramCacheKey = () => 'juniper-flowing-water-v1';
+    }
+    return mat;
+  }
+  return new T.MeshLambertMaterial(parameters);
 }
 
 export function landscapePaving(group) {
@@ -89,7 +118,9 @@ export function landscapePaving(group) {
 
 // A small atlas of one leafy twig. The opaque corner lets each canopy share a
 // material with its trunk, while cutout sprays soften the silhouette in close-up.
+let cachedLeafSpray = null;
 export function leafSprayTexture() {
+  if (cachedLeafSpray) return cachedLeafSpray;
   const size=128,data=new Uint8Array(size*size*4);
   function set(x,y,v,g=v,b=v) {
     if(x<0||x>=size||y<0||y>=size)return;
@@ -130,5 +161,8 @@ export function leafSprayTexture() {
   const tex=new T.DataTexture(data,size,size,T.RGBAFormat);
   tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=true;
   tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
-  tex.name='Leafy branch silhouette';return tex;
+  tex.name='Leafy branch silhouette';
+  tex.userData.cached = true;
+  cachedLeafSpray = tex;
+  return tex;
 }

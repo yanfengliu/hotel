@@ -63,16 +63,16 @@ function cook(actor,t) {
   const p = cycle(t,5.6);
   const pull = accent(p,.65,.52,.10,.67) + .75*accent(p,2.05,.43,.05,.61);
   const inspect = accent(p,3.50,.54,.47,.64);
-  plantStance(actor,-.025+.016*pull,.066,.42-.075*pull,.035,.014);
-  rotate(actor,'Spine',.18+inspect*.06, .065, .026);
-  rotate(actor,'Chest',.024, -.07*pull);
-  rotate(actor,'Neck',-.07); rotate(actor,'Head',.27+.08*inspect, .14);
-  // The skillet rests over the range's front-right grate. Draw it toward the hip,
-  // lift its far rim, and let the iron settle back onto the same burner.
-  toolAt(actor,-.152,.697+actor.surfaceOffset+.072*pull,.864-.092*pull,-Math.PI/2-.22*pull,.045*pull);
-  grip(actor,'Right',-.006,.404,0,-.44,.21,-.32);
-  rotate(actor,'LeftArm',-.20+inspect*.09, .11, .20);
-  rotate(actor,'LeftForeArm',-.89+.27*inspect); rotate(actor,'LeftHand',.07,.15);
+  plantStance(actor,-.022+.014*pull,.024,.15-.045*pull,.035,.010);
+  rotate(actor,'Spine',.09+inspect*.05, .055, .022);
+  rotate(actor,'Chest',.020, -.06*pull);
+  rotate(actor,'Neck',-.05); rotate(actor,'Head',.26+.07*inspect, .12);
+  // The skillet rests over the range's front-right circular grate (0.914 m high).
+  // Draw it toward the hip, lift its far rim, and let the iron settle back onto the burner.
+  toolAt(actor,-.120,.901+actor.surfaceOffset+.068*pull,.826-.088*pull,-Math.PI/2-.20*pull,.045*pull);
+  grip(actor,'Right',-.006,.404,0,-.40,.21,-.30);
+  rotate(actor,'LeftArm',-.22+inspect*.08, .12, .20);
+  rotate(actor,'LeftForeArm',-.94+.24*inspect); rotate(actor,'LeftHand',.07,.15);
 }
 
 function mix(actor,t) {
@@ -109,10 +109,12 @@ function checkIn(actor,t) {
   rotate(actor,'LeftHand',.08,-.09);
 }
 
-function restOnPillow(actor,station,make) {
+function restOnPillow(actor,station,make,t) {
   const room = /room(\d+)Bed/.exec(station)?.[1];
   if (!suiteDesigns[room]) return;
-  rotate(actor,'Spine',.035);
+  const breath = Math.sin(t * 0.92) * 0.011;
+  rotate(actor,'Spine',.035 + breath);
+  rotate(actor,'Chest',breath * 0.8);
   // Loosen the arms and allow the far knee to open slightly against the quilt.
   rotate(actor,'LeftArm',-.09,.012,-.08);rotate(actor,'LeftForeArm',-.24,-.06);
   rotate(actor,'RightArm',-.16,-.02,.13);rotate(actor,'RightForeArm',-.54,.20);
@@ -185,7 +187,7 @@ function handleAtStation(actor,t,context) {
 
 export function atToolStation(model,station){
   return (model==='artisan-chef' && station==='kitchen') ||
-    (model==='lounge-mixologist-bartender' && station==='bar') ||
+    (model==='lounge-mixologist-bartender' && ['bar','barNorth','barSouth'].includes(station)) ||
     (model==='front-desk-receptionist' && station==='reception') ||
     (model==='hotel-bellhop-porter' && station==='loading');
 }
@@ -205,6 +207,20 @@ function readBook(actor,t) {
   grip(actor,'Left',-.098,.054,.107,-.70,-.20,.16);
 }
 
+function applySocialGaze(actor, context) {
+  if (!context.gazeAt || !Number.isFinite(context.x) || !Number.isFinite(context.z)) return;
+  const dx = context.gazeAt.x - context.x;
+  const dz = context.gazeAt.z - context.z;
+  if (Math.hypot(dx, dz) < 0.08) return;
+  const desired = Math.atan2(dx, dz);
+  const facing = context.facing || 0;
+  const yaw = MathUtils.clamp(Math.atan2(Math.sin(desired - facing), Math.cos(desired - facing)), -0.78, 0.78);
+  const head = actor.bones.get('Head')?.bone;
+  const neck = actor.bones.get('Neck')?.bone;
+  if (neck) neck.rotation.y += yaw * 0.35;
+  if (head) head.rotation.y += yaw * 0.65;
+}
+
 export function characterMotion(actor,pose,seconds,context,make) {
   const id = context.id ?? actor.object.name;
   if (actor.motionId !== id) {
@@ -213,23 +229,26 @@ export function characterMotion(actor,pose,seconds,context,make) {
     actor.stagger = actor.variation<.5 ? -.035 : .035;
   }
   const t = seconds + actor.variation*47;
-  if (pose==='sleep') return restOnPillow(actor,context.station,make);
-  if (reading(pose,context) && actor.tool?.name==='guest-reading-book') return readBook(actor,t);
-  if (pose==='carry' && context.state==='handoff') return offerTray(actor,t,false);
-  if (pose==='idle' && context.state==='receivingTray') return offerTray(actor,t,true);
-  if (pose==='idle' || pose==='sit') return quiet(actor,t,pose==='sit');
+  if (pose==='sleep') return restOnPillow(actor,context.station,make,t);
+  if (reading(pose,context) && actor.tool?.name==='guest-reading-book') { readBook(actor,t); applySocialGaze(actor,context); return; }
+  if (pose==='carry' && context.state==='handoff') { offerTray(actor,t,false); applySocialGaze(actor,context); return; }
+  if (pose==='idle' && context.state==='receivingTray') { offerTray(actor,t,true); applySocialGaze(actor,context); return; }
+  if (pose==='idle' || pose==='sit') { quiet(actor,t,pose==='sit'); applySocialGaze(actor,context); return; }
   if (pose!=='work') return;
   // Set both shoulders explicitly, so a random access sample equals continuous playback.
   rotate(actor,'RightShoulder',0,0,.012);rotate(actor,'LeftShoulder',0,0,-.024);
   if(actor.object.name==='housekeeping-attendant' && /room\d+Bed$/.test(context.station))return clean(actor,t,context.station);
-  if(context.workMethod==='oven'||context.workMethod==='pour')return handleAtStation(actor,t,context);
+  if(context.workMethod==='oven'||context.workMethod==='pour'){ handleAtStation(actor,t,context); applySocialGaze(actor,context); return; }
   if(atToolStation(actor.object.name,context.station)){
     switch(actor.object.name){
-      case 'artisan-chef': return cook(actor,t);
-      case 'lounge-mixologist-bartender': return mix(actor,t);
-      case 'front-desk-receptionist': return checkIn(actor,t);
-      case 'hotel-bellhop-porter': return receive(actor,t);
+      case 'artisan-chef': cook(actor,t); break;
+      case 'lounge-mixologist-bartender': mix(actor,t); break;
+      case 'front-desk-receptionist': checkIn(actor,t); break;
+      case 'hotel-bellhop-porter': receive(actor,t); break;
     }
+    applySocialGaze(actor,context);
+    return;
   }
-  return handleAtStation(actor,t,context);
+  handleAtStation(actor,t,context);
+  applySocialGaze(actor,context);
 }

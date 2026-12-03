@@ -1,4 +1,4 @@
-import { makeModel } from './assets.js';
+import { hasModel, makeModel } from './assets.js';
 import { dishes } from './dining-menu.js';
 
 const crate='detachable-supply-crate', linen='folded-linen-bundle';
@@ -21,6 +21,7 @@ export function carriedLoad(a,order) {
 export function kitchenDisplay(scene) {
   const slots=new Map();
   function place(key,id,width,x,y,z){
+    if(!hasModel(id))return;
     let slot=slots.get(key);
     if(slot && slot.name!==id){slot.removeFromParent();slots.delete(key);slot=null;}
     if(!slot){slot=makeModel(id,{width});slots.set(key,slot);scene.add(slot);}

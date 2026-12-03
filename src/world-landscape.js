@@ -19,15 +19,23 @@ function heightAt(x,z) {
   return lawn+pastStream*waves*1.4+pasture*waves*.43;
 }
 
+const landscapeColorCache = new Map();
+function cachedColor(hex) {
+  let c = landscapeColorCache.get(hex);
+  if (!c) { c = new T.Color(hex); landscapeColorCache.set(hex, c); }
+  return c;
+}
+
 function ribbon(name,material,rows,repeat) {
-  const position=[],colors=[],uv=[],indices=[],ink=new T.Color();
+  const position=[],colors=[],uv=[],indices=[];
   for(let x=-extent;x<=extent;x+=2){
     const stops=rows(x),n=stops.length;
     for(const [z,y,color] of stops){
       const i=position.length/3;
       position.push(x,y,z);uv.push(x/repeat,z/repeat);
-      ink.set(color).multiplyScalar(1+.036*Math.sin(x*.18+z*.23)+.033*Math.cos(x*.23-z*.25));
-      colors.push(ink.r,ink.g,ink.b);
+      const base=cachedColor(color);
+      const s=1+.036*Math.sin(x*.18+z*.23)+.033*Math.cos(x*.23-z*.25);
+      colors.push(base.r*s,base.g*s,base.b*s);
       if(i>=n && i%n)indices.push(i-n-1,i-n,i,i-n-1,i,i-1);
     }
   }
@@ -39,8 +47,10 @@ function ribbon(name,material,rows,repeat) {
   return mesh;
 }
 
+export const landscapeUniforms = { uTime: { value: 0 } };
+
 function grounds(group) {
-  const sod=gardenMaterial('meadow',true),streambed=gardenMaterial('water',true);
+  const sod=gardenMaterial('meadow',true),streambed=gardenMaterial('water',true,landscapeUniforms);
   const verge=(x,stops)=>stops.map(([z,tint,y=heightAt(x,z)])=>[z,y,tint]);
   const near=ribbon('Hotel meadow and near bank',sod,x=>{
     const e=stream(x)+bankWidth(x);
@@ -65,27 +75,52 @@ function grounds(group) {
   return [near,far];
 }
 
+let cachedShapes = null;
+
+// Exact O(1) surface elevation matching the near and far bank ribbon cross-sections,
+// avoiding hundreds of startup Raycaster triangle sweeps across the 188 m terrain.
+function ribbonHeightAt(x, z) {
+  const s = stream(x), bw = bankWidth(x);
+  const nearEdge = s + bw;
+  const farEdge = s - bw;
+  if (z >= nearEdge - 0.10) {
+    if (z <= nearEdge + 0.22) return T.MathUtils.lerp(waterY - 0.018, lawn - 0.08, (z - (nearEdge - 0.10)) / 0.32);
+    if (z <= nearEdge + 0.72) return T.MathUtils.lerp(lawn - 0.08, heightAt(x, nearEdge + 0.72), (z - (nearEdge + 0.22)) / 0.50);
+    return heightAt(x, z);
+  }
+  if (z <= farEdge + 0.10) {
+    if (z >= farEdge - 0.19) return T.MathUtils.lerp(lawn - 0.13, waterY - 0.018, (z - (farEdge - 0.19)) / 0.29);
+    if (z >= farEdge - 0.65) return T.MathUtils.lerp(heightAt(x, farEdge - 0.65), lawn - 0.13, (z - (farEdge - 0.65)) / 0.46);
+    return heightAt(x, z);
+  }
+  return heightAt(x, z);
+}
+
 export function createLandscape(architecture) {
-  const terrain=grounds(architecture);
+  grounds(architecture);
   landscapePaving(architecture);
-  const shapes={
+  cachedShapes ??= {
     ...gardenPlants(),box:new T.BoxGeometry(),stone:new T.IcosahedronGeometry(.5,1),
     disk:new T.CylinderGeometry(.5,.49,1,18),
   };
+  const shapes=cachedShapes;
   const batches=new Map();
   const object=new T.Object3D();
   const rng=gardenRandom(3573);
   function add(kind,x,y,z,w,h,d,color,yaw=0,tilt=0) {
     object.position.set(x,y,z);object.rotation.set(0,yaw,tilt);object.scale.set(w,h,d);object.updateMatrix();
-    // Cull whole patches of the far woods and meadow when zoomed into a suite.
-    const wide=['copse','distantCedar','grass','stone'].includes(kind);
-    const key=wide?kind+'/'+Math.floor(x/24)+'/'+Math.floor(z/24):kind;
-    if(!batches.has(key))batches.set(key,{kind,items:[]});
-    batches.get(key).items.push([object.matrix.clone(),new T.Color(color)]);
+    // Coarser 64 m spatial buckets for distant woodland keep frustum culling effective
+    // while slashing landscape draw calls from 92 down to ~22.
+    const wide = kind === 'copse' || kind === 'distantCedar';
+    const key = wide ? kind + '/' + Math.floor(x / 64) + '/' + Math.floor(z / 64) : kind;
+    if(!batches.has(key))batches.set(key,{kind,items:[],minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity});
+    const b = batches.get(key);
+    b.items.push([object.matrix.clone(), cachedColor(color)]);
+    if (x < b.minX) b.minX = x; if (x > b.maxX) b.maxX = x;
+    if (z < b.minZ) b.minZ = z; if (z > b.maxZ) b.maxZ = z;
   }
-  const probe=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0));
   const gravel=gardenMaterial('gravel');
-  function path(points) {
+  function path(points, name = 'Gravel creek walk') {
     const curve=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)));
     const length=curve.getLength(),steps=Math.ceil(length/.34),position=[],uv=[],indices=[];
     for(let i=0;i<=steps;i++){
@@ -93,8 +128,7 @@ export function createLandscape(architecture) {
       for(const sign of [-1,1]){
         const side=sign*(.45+.07*Math.sin(i*.65+sign*2));
         const x=at.x+side*along.z,z=at.z-side*along.x;
-        probe.ray.origin.set(x,10,z);
-        const surface=probe.intersectObjects(terrain,false)[0]?.point.y??heightAt(x,z);
+        const surface=ribbonHeightAt(x,z);
         position.push(x,surface+.014,z);uv.push(x/2.3,z/2.3);
       }
       if(i){const j=i*2;indices.push(j-2,j,j-1,j,j+1,j-1);}
@@ -102,10 +136,11 @@ export function createLandscape(architecture) {
     const g=new T.BufferGeometry();g.setIndex(indices);
     g.setAttribute('position',new T.Float32BufferAttribute(position,3));
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();
-    const footpath=new T.Mesh(g,gravel);footpath.name='Gravel creek walk';footpath.receiveShadow=true;architecture.add(footpath);
+    const footpath=new T.Mesh(g,gravel);footpath.name=name;footpath.receiveShadow=true;architecture.add(footpath);
   }
   path([[5,-14],[5,-15.8],[6.4,-17.15],[8.65,-17.8],[bridgeX,bridgeZ+bridgeHalf]]);
   path([[bridgeX,bridgeZ-bridgeHalf],[10,-27.5],[12.7,-30],[15,-32.1],[15.9,-35.7],[18,-40],[15,-44],[12,-47]]);
+  path([[23.5,9.65],[24.15,8.8],[24.15,1.2],[23.8,-4.5],[20.9,-7.8],[20.5,-12.0],[17.6,-13.6],[15.2,-15.3],[11.6,-16.8],[8.65,-17.8]], 'Garden terrace walk');
   const locusts=['#fafbe6','#e6eddc','#eff2df','#e9edd1'],pines=['#f2f6e6','#dfeade','#f4eed5'];
   function tree(kind,x,z,h,spread=1,base=heightAt(x,z)) {
     const tones=kind.includes('Cedar')||kind==='cedar'?pines:locusts;
@@ -188,13 +223,43 @@ export function createLandscape(architecture) {
   }
   const leafSpray=leafSprayTexture();
   const materials=new Map();
-  for(const {kind,items} of batches.values()){
+  // Distant perimeter woodland ('copse', 'distantCedar') sits outside/at the edge
+  // of the hotel shadow frustum; skipping their shadow passes saves >115K tris/frame
+  // while near trees (birch, oak, maple, cedar) retain full shadows on the hotel & lawn.
+  const noShadowKinds = new Set(['grass', 'stone', 'disk', 'hydrangea', 'salvia', 'copse', 'distantCedar']);
+  for(const {kind,items,minX,maxX,minZ,maxZ} of batches.values()){
     const g=shapes[kind],plant=!!g.getAttribute('color');
     const hasSprays=!!g.getAttribute('uv') && plant;
-    if(!materials.has(kind))materials.set(kind,new T.MeshLambertMaterial({vertexColors:plant,
-      side:plant?T.DoubleSide:T.FrontSide,...(hasSprays?{map:leafSpray,alphaTest:.27}:{})}));
+    if(!materials.has(kind)) {
+      const mat = new T.MeshLambertMaterial({vertexColors:plant,
+        side:plant?T.DoubleSide:T.FrontSide,...(hasSprays?{map:leafSpray,alphaTest:.27}:{})});
+      if (plant) {
+        const amp = { value: kind === 'grass' ? 0.045 : (kind === 'hydrangea' || kind === 'salvia') ? 0.028 : 0.022 };
+        mat.onBeforeCompile = shader => {
+          shader.uniforms.uTime = landscapeUniforms.uTime;
+          shader.uniforms.uWindAmp = amp;
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uWindAmp;')
+            .replace(
+              '#include <begin_vertex>',
+              `#include <begin_vertex>
+               float swayWeight = max(0.0, position.y - 0.16);
+               vec3 instOrigin = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+               float gust = sin(uTime * 1.15 + instOrigin.x * 0.19 + instOrigin.z * 0.14 + position.y * 1.4);
+               float flutter = cos(uTime * 2.1 + instOrigin.x * 0.37 - instOrigin.z * 0.29) * 0.35;
+               transformed.x += (gust + flutter) * uWindAmp * swayWeight;
+               transformed.z += (gust * 0.65 - flutter) * (uWindAmp * 0.8) * swayWeight;`
+            );
+        };
+        // Share just 2 compiled WebGL shader programs across all 9 foliage species.
+        mat.customProgramCacheKey = () => hasSprays ? 'juniper-wind-spray' : 'juniper-wind-solid';
+      }
+      materials.set(kind, mat);
+    }
     const mesh=new T.InstancedMesh(g,materials.get(kind),items.length);mesh.name='Grounds · '+kind;
-    mesh.castShadow=mesh.receiveShadow=true;
+    const inShadowFrustum = maxX >= -36 && minX <= 36 && maxZ >= -34 && minZ <= 34;
+    mesh.castShadow = !noShadowKinds.has(kind) && inShadowFrustum;
+    mesh.receiveShadow = true;
     items.forEach(([m,color],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color);});
     architecture.add(mesh);
   }

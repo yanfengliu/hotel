@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { actorPose, loadModels, makeModel, poseModel, releaseModel } from './assets.js';
+import { actorPose, loadModels, makeInstancedProps, makeModel, poseModel, releaseModel } from './assets.js';
 import { dishModels } from './dining-menu.js';
 import { usedSettingDisplay } from './used-settings.js';
 import { carriedLoad, kitchenDisplay } from './work-props.js';
@@ -10,6 +10,8 @@ import { rooms, tables } from './layout.js';
 import { createArchitecture, furnishings } from './world-architecture.js';
 import { makeGuestDoors } from './world-doors.js';
 import { createHotelLighting } from './world-lighting.js';
+import { attachVehicleRig, createLivingProps, updateVehicleRig } from './living-props.js';
+import { landscapeUniforms } from './world-landscape.js';
 
 const focus = {
   overview: { x:0,z:1.1,w:40.4,l:27.9,h:3.65,angle:.43,elevation:.68 },
@@ -31,7 +33,7 @@ export function renderedHeading(current, target, seconds, snap) {
   if (snap) return target;
   if (seconds === 0) return current;
   const turn = Math.atan2(Math.sin(target-current), Math.cos(target-current));
-  return current + turn * Math.min(1, seconds*20 + .22);
+  return current + turn * (1 - Math.exp(-14 * seconds));
 }
 const temp=new T.Vector3();
 function lettering(scene, text, at, width, height, background='#344c3e', ink='#ffebba') {
@@ -40,20 +42,101 @@ function lettering(scene, text, at, width, height, background='#344c3e', ink='#f
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=ink;
   ctx.font='500 '+(text.length<5?60:52)+'px Georgia';ctx.fillText(text,256,49,485);
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-  const p=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map,toneMapped:false}));p.position.set(...at);scene.add(p);
+  const p=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshStandardMaterial({map,roughness:.44,metalness:.14,emissive:'#4a3f29',emissiveIntensity:.32}));p.position.set(...at);scene.add(p);
 }
 
-export async function createWorld(canvas, {onSelect, onProgress} = {}) {
+// Pack all 8 suite door plaques into one shared atlas texture & merged geometry
+// (8 draw calls & 8 canvas textures -> 1 draw call & 1 texture).
+function roomPlaques(scene, list, width=.45, height=.23, background='#344c3e', ink='#ffebba') {
+  const n=list.length, cellW=96, cellH=48;
+  const canvas=document.createElement('canvas');canvas.width=cellW*n;canvas.height=cellH;
+  const ctx=canvas.getContext('2d');ctx.fillStyle=background;ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=ink;ctx.font='500 30px Georgia';
+  const pos=[], norm=[], uv=[], idx=[];
+  const hw=width/2, hh=height/2;
+  for(let i=0;i<n;i++){
+    const r=list[i], cx=r.x+1.08, cy=.54, cz=-4.958;
+    ctx.fillText(r.id, i*cellW+cellW/2, cellH/2+1, cellW-8);
+    const u0=i/n, u1=(i+1)/n, b=i*4;
+    pos.push(cx-hw,cy-hh,cz, cx+hw,cy-hh,cz, cx-hw,cy+hh,cz, cx+hw,cy+hh,cz);
+    norm.push(0,0,1, 0,0,1, 0,0,1, 0,0,1);
+    uv.push(u0,0, u1,0, u0,1, u1,1);
+    idx.push(b,b+1,b+2, b+1,b+3,b+2);
+  }
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('normal',new T.Float32BufferAttribute(norm,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx);
+  const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({map,roughness:.44,metalness:.14,emissive:'#4a3f29',emissiveIntensity:.32}));
+  mesh.name='Suite door numbers';scene.add(mesh);
+}
+
+// Small or recessed interior furnishings sit beneath the cutaway roof and never
+// cast exterior sun shadows; skipping their shadow-map passes saves >120K tris/frame.
+const NO_CAST_SHADOW = new Set([
+  'modern-bidet-toilet', 'double-marble-vanity', 'walk-in-rain-shower', 'freestanding-soaking-tub',
+  'folding-luggage-rack', 'compact-minibar-fridge', 'fluted-nightstand-lamp', 'arched-floor-mirror',
+  'tufted-foot-bench', 'commercial-front-load-washer', 'hotel-linen-trolley', 'rolling-laundry-hamper',
+  'room-service-trolley', 'concierge-key-cabinet', 'architectural-wine-cabinet', 'brass-bellman-cart',
+  'stainless-prep-table-5254d2', 'wire-shelving-rack-799aec', 'espresso-machine-a2db84', 'coffee-grinder-6f962a',
+  'velvet-brass-bar-stool', 'fluted-palm-planter', 'travertine-coffee-table', 'modern-writing-desk',
+  'slatted-bookcase', 'alcove-bookcase-83894d', 'open-wardrobe-closet', 'brass-arc-floor-lamp',
+  'chafing-buffet-counter', 'fluted-cocktail-bar-counter', 'cast-iron-gas-range', 'retro-refrigerator',
+  'bicycle-parking-rack-282058',
+]);
+const CUSTOM_STATIC_IDS = new Set([
+  'panel-twin-bed', 'upholstered-king-bed', 'modern-canopy-bed',
+  'wrought-iron-bistro-table', 'harbour-lamp-post-3d8032',
+]);
+const OPENING_ACTORS = [
+  'front-desk-receptionist', 'housekeeping-attendant', 'hotel-bellhop-porter', 'formal-dining-waiter',
+  'artisan-chef', 'facility-maintenance-tech', 'summer-resort-vacationer', 'formal-evening-gala-guest',
+  'business-flyer', 'backpacker-traveller', 'luxury-first-class-guest',
+  'executive-shuttle-minibus', 'parcel-delivery-van',
+];
+
+const OPENING_DISH_MODELS = [
+  'side-plate', 'butter-croissant', 'berry-tart', 'chocolate-muffin',
+  'breakfast-cup', 'orange-juice', 'silver-room-service-cloche',
+];
+
+function freezeStatic(obj) {
+  obj.updateMatrixWorld(true);
+  obj.traverse(c => { c.matrixAutoUpdate = false; });
+}
+
+export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot} = {}) {
+  const props = furnishings();
+  const criticalIds = new Set([
+    ...props.map(p => p.id), ...OPENING_DISH_MODELS, ...OPENING_ACTORS,
+    'folded-linen-bundle', 'detachable-supply-crate',
+    'spinner-suitcase-1a55f1', 'suitcase-6c392f', 'table-candle-lantern-a7b5af', 'city-bicycle-5b67d1',
+  ]);
+  const deferredIds = [
+    ...dishModels,
+    'lounge-mixologist-bartender', 'compact-hatchback-386417', 'city-taxi-eefa91', 'camp-dutch-oven-843dda',
+  ].filter(id => !criticalIds.has(id));
+
+  // Kick off network fetching & decompression BEFORE building architecture/lighting
+  // so asset I/O overlaps with synchronous scene construction.
+  const criticalLoad = loadModels(criticalIds, onProgress);
+
   const scene=new T.Scene();scene.background=new T.Color('#92a376');
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.7));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.5));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.01;
   const lighting=createHotelLighting(scene,renderer);
-  const architecture=createArchitecture(scene);const props=furnishings();
-  const updateDoors=makeGuestDoors(architecture);
-  for(const r of rooms)lettering(architecture,r.id,[r.x+1.08,.54,-4.958],.45,.23);
+  const architecture=createArchitecture(scene);
+  roomPlaques(architecture,rooms);
   lettering(architecture,'JUNIPER  HOUSE',[0,2.453,9.073],3.40,.28);
+  // Freeze static architectural geometry before adding animated doors so Three.js
+  // skips per-frame matrix composition across ~90 stationary meshes.
+  freezeStatic(architecture);
+  architecture.matrixAutoUpdate = true;
+  const updateDoors=makeGuestDoors(architecture);
   const camera=new T.OrthographicCamera(-20,20,15,-15,.05,240);
   const orbit=new OrbitControls(camera,canvas);
   const releaseControls=configureCameraControls(orbit,canvas);
@@ -118,16 +201,58 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   }
   function setView(id){if(!focus[id])return;tracking=null;trackingPosition=null;view=id;previousView=id;fit(viewSpec(id));}
   resize();setView('overview');
-  renderer.render(scene,camera);
-  const loadedIds=new Set([...props.map(p=>p.id),...dishModels,...actorModels,'silver-room-service-cloche','folded-linen-bundle','detachable-supply-crate','vintage-roadster-coupe']);
-  await loadModels(loadedIds,onProgress);
+  // Begin parallel shader compilation of architecture/landscape while models finish downloading.
+  const archCompile = typeof renderer.compileAsync === 'function'
+    ? renderer.compileAsync(scene, camera).catch(() => {})
+    : Promise.resolve();
+  const loadedIds = new Set(criticalIds);
+  await criticalLoad;
   if(closed)return;
   const streetLamps=[];
+  const instancedGroups=[];
+  const groupedProps=new Map();
   for(const p of props){
-    const m=makeModel(p.id,p);m.position.set(p.x,p.y||.032,p.z);m.rotation.y=p.ry;scene.add(m);
-    if(p.id==='harbour-lamp-post-3d8032')streetLamps.push(m);
+    if(!CUSTOM_STATIC_IDS.has(p.id) && !p.table){
+      if(!groupedProps.has(p.id))groupedProps.set(p.id,[]);
+      groupedProps.get(p.id).push(p);
+    } else {
+      const m=makeModel(p.id,p);m.position.set(p.x,p.y||.032,p.z);m.rotation.y=p.ry;
+      if(NO_CAST_SHADOW.has(p.id))m.traverse(c=>{if(c.isMesh)c.castShadow=false;});
+      scene.add(m);
+      if(p.id==='harbour-lamp-post-3d8032')streetLamps.push(m);
+      freezeStatic(m);
+    }
+  }
+  for(const [id,list] of groupedProps){
+    const cast=!NO_CAST_SHADOW.has(id);
+    if(list.length>=2){
+      const g=makeInstancedProps(id,list,cast);
+      instancedGroups.push(g);
+      scene.add(g);
+      freezeStatic(g);
+    } else {
+      const p=list[0];
+      const m=makeModel(p.id,p);m.position.set(p.x,p.y||.032,p.z);m.rotation.y=p.ry;
+      if(!cast)m.traverse(c=>{if(c.isMesh)c.castShadow=false;});
+      scene.add(m);
+      freezeStatic(m);
+    }
   }
   lighting.fitStreetLamps(streetLamps);
+  const livingProps=createLivingProps(scene,makeModel,props);
+  // Preload deferred afternoon/evening/traffic models after the opening frame paints
+  // so they never contend with startup fetching or shader compilation.
+  let deferredTimer = null, deferredStarted = false;
+  function startDeferredLoad() {
+    if (deferredStarted || !deferredIds.length || closed) return;
+    deferredStarted = true;
+    if (deferredTimer) { clearTimeout(deferredTimer); deferredTimer = null; }
+    loadModels(deferredIds).then(()=>{
+      if(closed)return;
+      for(const id of deferredIds)loadedIds.add(id);
+      needsRender=true;
+    }).catch(console.error);
+  }
   const people=new Map(),cars=new Map(), pending=new Map(), failures=new Map();
   const updateKitchen=kitchenDisplay(scene);
   const updateUsedSettings=usedSettingDisplay(scene,makeModel);
@@ -138,35 +263,42 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     }
     return false;
   }
-  function drawAgents(items,meshes,vehicle,dt,snap){
-    const seen=new Set();
+  const seen = new Set();
+  const orderById = new Map();
+  function drawAgents(items,meshes,vehicle,dt,snap,nightFactor=0,orders=null){
+    seen.clear();
     for(const a of items){
       if(!a.model||!ensure(a.model))continue;
       seen.add(a.id);let obj=meshes.get(a.id);
       if(obj && obj.userData.sourceId!==a.model){releaseModel(obj);meshes.delete(a.id);obj=null;}
       if(!obj){
-        const size=vehicle?{width:a.model==='parcel-delivery-van'?2.02:a.model==='executive-shuttle-minibus'?1.96:1.66}:{height:1.66+(String(a.id).length%4)*.023};
+        const size=vehicle?{width:a.model==='parcel-delivery-van'?2.02:a.model==='executive-shuttle-minibus'?1.96:a.model==='compact-hatchback-386417'?1.82:a.model==='city-taxi-eefa91'?1.80:1.66}:{height:1.66+(String(a.id).length%4)*.023};
         obj=makeModel(a.model,size);obj.userData.sourceId=a.model;meshes.set(a.id,obj);scene.add(obj);
         obj.userData.phase=String(a.id).split('').reduce((n,c)=>n+c.charCodeAt(0),0)%27;
         obj.userData.lastX=a.x;obj.userData.lastZ=a.z;obj.rotation.y=a.facing||0;
+        if(vehicle)attachVehicleRig(obj,a.model,livingProps.discTex);
       }
-      obj.position.set(a.x,vehicle?-.105:actorElevation(a),a.z);
+      obj.position.set(a.x,vehicle?-.125:actorElevation(a),a.z);
       const desired=a.pose==='sleep'?0:(a.facing||0);
       obj.rotation.y=renderedHeading(obj.rotation.y,desired,dt,snap);
-      if(!vehicle){
-        const moved=Math.hypot(a.x-obj.userData.lastX,a.z-obj.userData.lastZ);
+      const moved=Math.hypot(a.x-obj.userData.lastX,a.z-obj.userData.lastZ);
+      if(vehicle){
+        updateVehicleRig(obj,moved,a.moving,nightFactor);
+      } else {
         obj.userData.phase+=Math.min(4,moved)*.74;
         const pose=actorPose(a);
-        const order=a.ticket && lastSnapshot.service.orders.find(o=>o.id===a.ticket);
+        const order=a.ticket ? orders?.get(a.ticket) : null;
         const context=a.role==='Server' && order ? {...a,serviceOrder:order} : a;
         poseModel(obj,pose,a.moving?obj.userData.phase:clock,context,snap?undefined:clock);
+        livingProps.syncAgentLuggage(obj,a);
         const load=carriedLoad(a,order);
         const payload=obj.userData.payload;
         if(payload && (!load || payload.name!==load.id || payload.userData.width!==load.width)){
           payload.removeFromParent();obj.userData.payload=null;
         }
-        if(load && !obj.userData.payload){
+        if(load && !obj.userData.payload && ensure(load.id)){
           const model=makeModel(load.id,{width:load.width});model.userData.width=load.width;
+          model.traverse(c=>{if(c.isMesh)c.castShadow=false;});
           model.position.set(0,.85,.32);obj.add(model);obj.userData.payload=model;
         }
       }
@@ -191,14 +323,7 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     }
     trackingPosition={x:subject.x,z:subject.z};
   }
-  function update(snapshot,dtSeconds=1/60){
-    if(closed)return;
-    resize();
-    orbit.update();
-    // While paused the same immutable snapshot is submitted on every frame.
-    // Orbit damping, late assets, resizes and view controls explicitly invalidate it.
-    if(!needsRender && snapshot===lastSnapshot && dtSeconds===0)return;
-    needsRender=false;
+  function syncScene(snapshot,dtSeconds=1/60){
     const snapMotion=!lastSnapshot || (dtSeconds===0 && snapshot?.minute!==lastMinute);
     lastSnapshot=snapshot;
     const dt=Number.isFinite(dtSeconds)?Math.max(0,Math.min(dtSeconds,.2)):0;
@@ -206,12 +331,19 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
       moveWithPerson(snapshot);
       if(snapMotion)clock=snapshot.minute*12;
       else if(lastMinute!==snapshot.minute)clock+=dt;
+      if(snapshot.minute>=600 && !deferredStarted)startDeferredLoad();
+      landscapeUniforms.uTime.value=clock;
       lastMinute=snapshot.minute;
-      drawAgents(snapshot.agents||[],people,false,dt,snapMotion);drawAgents(snapshot.vehicles||[],cars,true,dt,snapMotion);
+      lighting.setTime(snapshot.minute,snapshot);
+      const nightFactor=lighting.eveningFactor?.()??0;
+      orderById.clear();
+      for(const o of snapshot.service?.orders||[])orderById.set(o.id,o);
+      drawAgents(snapshot.agents||[],people,false,dt,snapMotion,nightFactor,orderById);
+      drawAgents(snapshot.vehicles||[],cars,true,dt,snapMotion,nightFactor);
       updateKitchen(snapshot);
       updateUsedSettings(snapshot.service.usedSettings);
       updateDoors(snapshot.agents||[],dt,snapMotion);
-      lighting.setTime(snapshot.minute);
+      livingProps.update(snapshot,clock,nightFactor);
       architecture.userData.writeMenu(snapshot.service.period);
       if(chosen?.type==='agent'&&people.has(chosen.id)){
         const p=people.get(chosen.id).position;selection.position.set(p.x,.09,p.z);selection.scale.setScalar(1);selection.visible=true;
@@ -222,14 +354,41 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
         const r=rooms.find(r=>r.id===chosen.id);if(r){selection.position.set(r.x-.72,.11,-6.1);selection.scale.setScalar(1.15);selection.visible=true;}
       }else selection.visible=false;
     }
-    for(const {el,p,zone}of labels){
-      const allowed=showLabels&&(view==='overview'||zone===view);
-      if(!allowed){el.style.display='none';continue;}
-      const s=temp.copy(p).project(camera);
-      el.style.display=Math.abs(s.x)>.94 || Math.abs(s.y)>.92?'none':'';
-      el.style.transform='translate('+((s.x+1)*width/2).toFixed(1)+'px,'+((1-s.y)*height/2).toFixed(1)+'px) translate(-50%,-100%)';
+  }
+  function update(snapshot,dtSeconds=1/60){
+    if(closed)return;
+    resize();
+    orbit.update();
+    // While paused the same immutable snapshot is submitted on every frame.
+    // Orbit damping, late assets, resizes and view controls explicitly invalidate it.
+    if(!needsRender && snapshot===lastSnapshot && dtSeconds===0)return;
+    needsRender=false;
+    syncScene(snapshot,dtSeconds);
+    if(showLabels){
+      for(const {el,p,zone}of labels){
+        const allowed=view==='overview'||zone===view;
+        if(!allowed){el.style.display='none';continue;}
+        const s=temp.copy(p).project(camera);
+        el.style.display=Math.abs(s.x)>.94 || Math.abs(s.y)>.92?'none':'';
+        el.style.transform='translate('+((s.x+1)*width/2).toFixed(1)+'px,'+((1-s.y)*height/2).toFixed(1)+'px) translate(-50%,-100%)';
+      }
     }
     renderer.render(scene,camera);
+  }
+  if(initialSnapshot){
+    syncScene(initialSnapshot,0);
+    needsRender=true;
+  }
+  // Compile all static prop, character, and vehicle shaders in parallel via
+  // KHR_parallel_shader_compile before the first draw call.
+  if(typeof renderer.compileAsync === 'function'){
+    await Promise.all([archCompile, renderer.compileAsync(scene, camera).catch(()=>{})]);
+  } else {
+    await archCompile;
+  }
+  if(closed)return;
+  if(deferredIds.length && !deferredStarted){
+    deferredTimer = setTimeout(startDeferredLoad, 250);
   }
   const ray=new T.Raycaster(),ground=new T.Plane(new T.Vector3(0,1,0),0);
   const releaseTap=onCanvasTap(canvas,e=>{
@@ -261,9 +420,22 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     setLabels(on){needsRender=true;showLabels=!!on;overlay.style.visibility=on?'visible':'hidden';},
     get view(){return view;},
     dispose(){
+      if(deferredTimer)clearTimeout(deferredTimer);
       for(const actor of people.values())releaseModel(actor);
+      for(const car of cars.values())releaseModel(car);
+      for(const g of instancedGroups)g.traverse(c=>{if(c.isInstancedMesh)c.dispose();});
+      livingProps.dispose();
       closed=true;observer.disconnect();releaseTap();releaseControls();orbit.dispose();overlay.remove();
-      architecture.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}});
+      architecture.traverse(o=>{
+        if(o.isMesh){
+          if(o.isInstancedMesh)o.dispose();
+          o.geometry.dispose();
+          if(o.material.map && !o.material.map.userData?.cached)o.material.map.dispose();
+          if(o.material.bumpMap && !o.material.bumpMap.userData?.cached)o.material.bumpMap.dispose();
+          if(o.material.roughnessMap && !o.material.roughnessMap.userData?.cached)o.material.roughnessMap.dispose();
+          o.material.dispose();
+        }
+      });
       selection.geometry.dispose();selection.material.dispose();
       lighting.dispose();renderer.dispose();scene.clear();
     }

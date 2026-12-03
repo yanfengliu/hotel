@@ -41,6 +41,13 @@ export function updateStaffBreak(actor,pose,seconds,person,make) {
     return;
   }
   if(actor.packedLunch?.item!==item) {
+    const water=item==='water';
+    const dish=dishes[item==='salad'?'greens':item];
+    if(make.has && (
+      !make.has(water?'orange-juice':dish?.food) ||
+      (item==='salad' && !make.has('table-fork')) ||
+      (dish?.bite && !make.has(dish.bite))
+    )) return;
     actor.packedLunch?.group.removeFromParent();
     actor.packedLunch=makeBreak(item,make);
     actor.object.add(actor.packedLunch.group);
