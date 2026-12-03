@@ -29,3 +29,7 @@ The larger stock hands, pastry shapes and coat profiles change where objects tou
 ## Residents spent almost all day sitting in their rooms
 
 Residents had meals and a short lounge visit but no trip beyond the hotel. Business appointments, sightseeing, time in town and an evening return now share the same stay and folio. The daily-routine checks follow disappearing and returning residents, both public entrances to town, different stay lengths, and checkout. The full-day study and the Chrome gate exercise the room register and the replay through their normal controls.
+
+## The pause button moved as the clock advanced
+
+The time display took the natural width of each reading. At high speed, Chrome observed 394 different pause-button positions over a single hotel day. The live clock and replay time displays now reserve their width. The browser check measures the pause button at every minute and checks the scrubber on every study against narrow and wide time readings.

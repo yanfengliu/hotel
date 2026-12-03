@@ -83,7 +83,9 @@
   gap: 7px;
   padding: 5px 12px 5px 6px;
 }
-.replay-clock { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.replay-clock { flex: 0 0 3.25em; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#route-clock, #curb-clock { flex-basis: 5.1em; }
+#route-progress { flex: 0 0 7em; text-align: right; }
 .replay-transport > .replay-clock { margin-left: 5px; }
 .replay-transport .replay-play {
   order: -1;

@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkCamera } from './check-camera.mjs';
+import { checkClockLayout } from './check-clock-layout.mjs';
 import { chromium } from 'playwright-core';
 
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
@@ -83,6 +84,7 @@ async function checkBrowser() {
   assert.equal(await page.locator('#room-strip button').count(),8);
   assert.equal(await page.locator('#drawer').isVisible(),false);
   await fillsViewport('#world');
+  await checkClockLayout(page, '#clock', '#pause');
   await checkImage('morning','#world');
   assert.equal(await page.locator('.world-zone-label:visible').count(),0);
   assert.equal(await page.locator('#cash').isVisible(),false);
@@ -157,7 +159,9 @@ async function checkBrowser() {
   await page.waitForFunction(()=>document.querySelector('#clock').textContent!=='00:15');
   await page.getByRole('button',{name:'Studies',exact:true}).click();
   await page.getByRole('link',{name:'Lounge study'}).click();await page.waitForFunction(()=>window.__studyReady,null,{timeout:75000});
-  assert.equal(await text('study-clock'),'11:08');await fillsViewport('#study-world');await nativeFullscreen('#replay-fullscreen');
+  assert.equal(await text('study-clock'),'11:08');await fillsViewport('#study-world');
+  await checkClockLayout(page, '#study-clock', '#scrub');
+  await nativeFullscreen('#replay-fullscreen');
   await page.locator('#replay-details-toggle').click();assert.match(await text('study-seats'),/Jules Hart/);assert.match(await text('study-seats'),/Maya Brooks/);
   await page.keyboard.press('Escape');await checkImage('lounge','#study-world');await page.locator('#study-reset').click();assert.equal(await text('study-clock'),'10:40');
   await page.locator('#study-play').click();await page.waitForFunction(()=>document.querySelector('#study-clock').textContent!=='10:40');
@@ -167,6 +171,7 @@ async function checkBrowser() {
   await page.getByRole('link',{name:'A guest’s day',exact:true}).click();
   await page.waitForFunction(()=>window.__guestDayReady,null,{timeout:75000});
   await fillsViewport('#day-world');
+  await checkClockLayout(page, '#day-clock', '#day-scrub');
   await page.locator('#day-guest').selectOption({label:'Jules Hart · Leisure'});
   await page.getByRole('button',{name:'In town',exact:true}).click();
   assert.match(await text('day-detail'),/River Quarter/);
@@ -178,7 +183,9 @@ async function checkBrowser() {
   assert.equal((await text('day')).toUpperCase(),'DAY 02');assert.equal(await page.locator('#rate-input').inputValue(),'189');
   await page.getByRole('link',{name:'Character motion',exact:true}).click();
   await page.waitForFunction(()=>window.__motionStudyReady,null,{timeout:75000});
-  await fillsViewport('#motion-world');await nativeFullscreen('#replay-fullscreen');
+  await fillsViewport('#motion-world');
+  await checkClockLayout(page, '#motion-clock', '#motion-scrub');
+  await nativeFullscreen('#replay-fullscreen');
   if(await page.locator('#motion-play').getAttribute('aria-pressed')==='true')await page.locator('#motion-play').click();
   await page.locator('#motion-scrub').fill('5.5');
   const still=await text('motion-clock');assert.match(still,/5\.5/);
@@ -196,6 +203,7 @@ async function checkBrowser() {
   await page.getByRole('link',{name:'Dining route',exact:true}).click();
   await page.waitForFunction(()=>window.__routeStudyReady);
   await fillsViewport('#route-map');
+  await checkClockLayout(page, '#route-clock', '#route-scrub');
   await page.locator('#replay-details-toggle').click();
   assert.match(await text('route-status'),/Leaving table 2/);
   await page.locator('#clearance-toggle').click();
@@ -211,7 +219,9 @@ async function checkBrowser() {
   await page.waitForFunction(()=>window.__hotelReady);
   await page.getByRole('link',{name:'Shuttle queue',exact:true}).click();
   await page.waitForFunction(()=>window.__curbStudyReady);
-  await fillsViewport('#curb-map');await nativeFullscreen('#replay-fullscreen');
+  await fillsViewport('#curb-map');
+  await checkClockLayout(page, '#curb-clock', '#curb-scrub');
+  await nativeFullscreen('#replay-fullscreen');
   await page.locator('#curb-scrub').fill('0.3');await page.screenshot({path:resolve(capture,'shuttle-queue.png')});
   await page.locator('#curb-scrub').fill('1');
   await page.locator('#replay-details-toggle').click();assert.match(await text('curb-count'),/2/);

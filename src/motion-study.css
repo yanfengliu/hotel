@@ -21,7 +21,6 @@
   color: var(--ui-muted);
 }
 .motion-captions h2 { margin: 0; font: clamp(23px, 2vw, 32px)/1.1 var(--ui-serif); }
-#motion-clock { min-width: 39px; }
 @media (max-width: 660px) {
   .motion-captions section { padding-inline: 12px; }
 }
