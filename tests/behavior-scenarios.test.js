@@ -11,6 +11,9 @@ import { makeGuestDoors } from '../src/world-doors.js';
 import { renderedHeading } from '../src/world.js';
 import { bodyRadius, fixtureGap } from '../src/route-clearance.js';
 import { createLandscape } from '../src/world-landscape.js';
+import { loadModels, makeModel, poseModel, releaseModel } from '../src/assets.js';
+import { carriedLoad, carriedLoadOffset } from '../src/work-props.js';
+import { readFile } from 'node:fs/promises';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -206,4 +209,49 @@ test('Scenario D1-D2: social gaze tracks conversation partners and heading turn 
   for (let i = 0; i < 10; i++) multi = renderedHeading(multi, Math.PI / 2, 0.016, false);
   const single = renderedHeading(0, Math.PI / 2, 0.16, false);
   assert.ok(Math.abs(multi - single) < 1e-6, 'Heading damping must be framerate-independent');
+});
+
+test('Scenario E1-E2: porter sets down delivery cases briskly with continuous lowering animation and no frozen holds', async () => {
+  const sim = createSimulation(147, { startMinute: 489 });
+  let setDownStart = null, maxHold = 0, sawProgress = [];
+  for (let i = 0; i < 800; i++) {
+    sim.advance(0.025);
+    const snap = sim.snapshot({ details: false, renderOnly: true });
+    const porter = snap.agents.find(a => a.role === 'Porter');
+    if (porter?.state === 'setDownCrate') {
+      if (setDownStart === null) setDownStart = snap.minute;
+      if (Number.isFinite(porter.actionProgress)) sawProgress.push(porter.actionProgress);
+    } else if (setDownStart !== null) {
+      maxHold = Math.max(maxHold, snap.minute - setDownStart);
+      setDownStart = null;
+    }
+  }
+  assert.ok(sawProgress.length >= 4, 'Expected smooth sub-tick actionProgress samples during setDownCrate');
+  assert.ok(Math.max(...sawProgress) > 0.7 && Math.min(...sawProgress) < 0.3, 'Expected actionProgress to span 0..1');
+  assert.ok(maxHold > 0.05 && maxHold <= 0.25, 'Porter must lower the case briskly without hanging frozen, got ' + maxHold.toFixed(2) + ' min');
+
+  // Verify 3D lowering animation moves spine, hands, and crate forward onto the receiving bench.
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async u => new Response(await readFile(new URL('../public/' + u.slice(2), import.meta.url)));
+  try { await loadModels(['hotel-bellhop-porter']); }
+  finally { globalThis.fetch = origFetch; }
+  const porterObj = makeModel('hotel-bellhop-porter', { height: 1.68 });
+  const baseCtx = { id: 'porter', role: 'Porter', state: 'setDownCrate', pose: 'carry', station: 'receiving', x: -14.88, z: -0.26, facing: 0 };
+  poseModel(porterObj, 'carry', 1.0, { ...baseCtx, actionProgress: 0.0 });
+  porterObj.updateMatrixWorld(true);
+  const startHand = porterObj.getObjectByName('RightHand').getWorldPosition(new T.Vector3());
+  const startSpine = porterObj.getObjectByName('Spine').rotation.x;
+  const startOff = carriedLoadOffset({ ...baseCtx, actionProgress: 0.0 });
+
+  poseModel(porterObj, 'carry', 1.0, { ...baseCtx, actionProgress: 0.65 });
+  porterObj.updateMatrixWorld(true);
+  const midHand = porterObj.getObjectByName('RightHand').getWorldPosition(new T.Vector3());
+  const midSpine = porterObj.getObjectByName('Spine').rotation.x;
+  const midOff = carriedLoadOffset({ ...baseCtx, actionProgress: 0.65 });
+
+  assert.ok(midSpine > startSpine + 0.08, 'Porter should lean forward while lowering the case');
+  assert.ok(midHand.z - startHand.z > 0.10, 'Hands should reach forward onto the receiving bench');
+  assert.ok(midOff.z > startOff.z + 0.12 && Math.abs(midOff.y - 0.888) < 0.015, 'Crate should glide onto receiving bench height');
+  assert.equal(carriedLoad({ ...baseCtx, state: 'idle', pose: 'idle' }, null), null);
+  releaseModel(porterObj);
 });

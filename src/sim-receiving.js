@@ -70,7 +70,7 @@ export function advanceReceiving(s,porter) {
       }
       break;
     case 'storeCrates':
-      hold(porter,'setDownCrate','Lowering the case onto the receiving bench',.5,'carry');
+      hold(porter,'setDownCrate','Lowering the case onto the receiving bench',.2,'carry');
       break;
     case 'setDownCrate':
       porter.remaining-=STEP;
@@ -79,7 +79,7 @@ export function advanceReceiving(s,porter) {
       nextTrip(s,porter);
       break;
     case 'takeSpareLinen':
-      hold(porter,'stockSpareLinen','Placing the sealed sets on the laundry cart',.6,'carry');
+      hold(porter,'stockSpareLinen','Placing the sealed sets on the laundry cart',.2,'carry');
       break;
     case 'stockSpareLinen':
       porter.remaining-=STEP;

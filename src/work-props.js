@@ -1,6 +1,48 @@
 import { hasModel, makeModel } from './assets.js';
 import { dishes } from './dining-menu.js';
 
+const smooth = (t, a, b) => {
+  const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
+  return u * u * u * (u * (u * 6 - 15) + 10);
+};
+
+// Shared carried-load offset used by both the 3D payload mesh and the character's
+// two-handed set-down IK so hands stay locked onto the case as it lands on the bench.
+export function carriedLoadOffset(a, bobY = 0) {
+  const p = Number.isFinite(a?.actionProgress) ? a.actionProgress : 0;
+  if (a?.state === 'setDownCrate') {
+    const place = smooth(p, 0, 0.68);
+    const release = smooth(p, 0.68, 1);
+    return {
+      y: 0.84 + (0.888 - 0.84) * place + Math.sin(place * Math.PI) * 0.045,
+      z: 0.30 + (0.46 - 0.30) * place,
+      place,
+      release,
+    };
+  }
+  if (a?.state === 'stockSpareLinen') {
+    const place = smooth(p, 0, 0.68);
+    const release = smooth(p, 0.68, 1);
+    return {
+      y: 0.84 + (0.64 - 0.84) * place + Math.sin(place * Math.PI) * 0.03,
+      z: 0.30 + (0.48 - 0.30) * place,
+      place,
+      release,
+    };
+  }
+  if (a?.state === 'stockShelves') {
+    const place = smooth(p, 0, 0.72);
+    const release = smooth(p, 0.72, 1);
+    return {
+      y: 0.84 + (0.88 - 0.84) * place,
+      z: 0.30 + (0.44 - 0.30) * place,
+      place,
+      release,
+    };
+  }
+  return { y: 0.84 + bobY, z: 0.30, place: 0, release: 0 };
+}
+
 const crate='detachable-supply-crate', linen='folded-linen-bundle';
 export function carriedLoad(a,order) {
   if(a.state==='stockShelves')return {id:crate,width:.46};

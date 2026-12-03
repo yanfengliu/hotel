@@ -3,6 +3,7 @@ import { grip, palmSurface, plantStance, reach, rotate, sides, toolAt } from './
 import { suiteDesigns } from './suite-design.js';
 import { groundHeight } from './actor-floor.js';
 import { settleSleeper } from './bed-contact.js';
+import { carriedLoadOffset } from './work-props.js';
 
 export const workTools = {
   'artisan-chef': ['chef-skillet', .46],
@@ -221,6 +222,27 @@ function applySocialGaze(actor, context) {
   if (head) head.rotation.y += yaw * 0.65;
 }
 
+function setDownLoad(actor, t, context) {
+  const { y, z, place, release } = carriedLoadOffset(context);
+  const lowTarget = context.state === 'stockSpareLinen';
+  const lean = place * (1 - release * 0.85);
+  const breath = Math.sin(t * 1.4) * 0.008;
+  plantStance(actor, -0.012 * lean, 0.02 + (lowTarget ? 0.065 : 0.04) * lean, 0.05 + (lowTarget ? 0.34 : 0.22) * lean, 0, 0.015 * lean);
+  rotate(actor, 'Spine', 0.04 + (lowTarget ? 0.22 : 0.15) * lean + breath);
+  rotate(actor, 'Chest', 0.02 + 0.06 * lean);
+  rotate(actor, 'Neck', -0.04 * lean);
+  rotate(actor, 'Head', 0.14 + 0.18 * lean, 0);
+  // Keep both palms gripping the sides of the crate/linen bundle as it glides forward
+  // onto the bench or trolley, then withdraw hands smoothly as the porter straightens up.
+  const gripY = MathUtils.lerp(y + 0.09, 0.84, release);
+  const gripZ = MathUtils.lerp(z, 0.22, release);
+  const halfW = MathUtils.lerp(0.21, 0.18, release);
+  for (const side of sides) {
+    const s = side === 'Left' ? 1 : -1;
+    reach(actor, side, s * halfW, gripY, gripZ, -1.10 + 0.25 * release, -s * 0.18, s * 0.12);
+  }
+}
+
 export function characterMotion(actor,pose,seconds,context,make) {
   const id = context.id ?? actor.object.name;
   if (actor.motionId !== id) {
@@ -232,8 +254,16 @@ export function characterMotion(actor,pose,seconds,context,make) {
   if (pose==='sleep') return restOnPillow(actor,context.station,make,t);
   if (reading(pose,context) && actor.tool?.name==='guest-reading-book') { readBook(actor,t); applySocialGaze(actor,context); return; }
   if (pose==='carry' && context.state==='handoff') { offerTray(actor,t,false); applySocialGaze(actor,context); return; }
+  if (pose==='carry' && (context.state==='setDownCrate' || context.state==='stockSpareLinen')) { setDownLoad(actor,t,context); applySocialGaze(actor,context); return; }
   if (pose==='idle' && context.state==='receivingTray') { offerTray(actor,t,true); applySocialGaze(actor,context); return; }
   if (pose==='idle' || pose==='sit') { quiet(actor,t,pose==='sit'); applySocialGaze(actor,context); return; }
+  if (pose==='carry') {
+    const sway = Math.sin(t * 1.2) * 0.014;
+    plantStance(actor, sway, 0.02, 0.03, -sway * 0.8, 0);
+    rotate(actor, 'Spine', 0.03 + Math.sin(t * 1.1) * 0.01);
+    applySocialGaze(actor, context);
+    return;
+  }
   if (pose!=='work') return;
   // Set both shoulders explicitly, so a random access sample equals continuous playback.
   rotate(actor,'RightShoulder',0,0,.012);rotate(actor,'LeftShoulder',0,0,-.024);

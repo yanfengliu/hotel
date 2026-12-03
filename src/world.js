@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { actorPose, loadModels, makeInstancedProps, makeModel, poseModel, releaseModel } from './assets.js';
 import { dishModels } from './dining-menu.js';
 import { usedSettingDisplay } from './used-settings.js';
-import { carriedLoad, kitchenDisplay } from './work-props.js';
+import { carriedLoad, carriedLoadOffset, kitchenDisplay } from './work-props.js';
 import { actorElevation } from './actor-floor.js';
 import { configureCameraControls, onCanvasTap } from './camera-controls.js';
 import { rooms, tables } from './layout.js';
@@ -299,7 +299,12 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
         if(load && !obj.userData.payload && ensure(load.id)){
           const model=makeModel(load.id,{width:load.width});model.userData.width=load.width;
           model.traverse(c=>{if(c.isMesh)c.castShadow=false;});
-          model.position.set(0,.85,.32);obj.add(model);obj.userData.payload=model;
+          obj.add(model);obj.userData.payload=model;
+        }
+        if(obj.userData.payload){
+          const bob = a.moving ? Math.abs(Math.sin(obj.userData.phase * Math.PI)) * 0.018 : 0;
+          const off = carriedLoadOffset(a, bob);
+          obj.userData.payload.position.set(0, off.y, off.z);
         }
       }
       obj.userData.lastX=a.x;obj.userData.lastZ=a.z;

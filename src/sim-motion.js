@@ -47,6 +47,7 @@ export function hold(a, state, activity, minutes, pose = 'idle') {
   a.activity = activity;
   a.pose = pose;
   a.remaining = minutes;
+  a.duration = minutes;
 }
 
 export function advancePath(a, distance) {
@@ -86,6 +87,8 @@ export function renderPerson(a, residual) {
     ...(p.visitReason ? {localId:p.localId,visitReason:p.visitReason,visitDeadline:p.visitDeadline} : {}), x: center.x, z: center.z, facing: sleeping ? 0 : p.facing,
     ...(p.state==='eating' && p.meal ? {meal:{dish:p.meal.dish,kind:p.meal.kind,
       progress:Math.min(1,Math.max(0,1-(p.remaining-residual)/p.meal.duration))}} : {}),
+    ...(['setDownCrate','stockSpareLinen','stockShelves'].includes(p.state) && p.duration>0
+      ? {actionProgress:Math.min(1,Math.max(0,1-(p.remaining-residual)/p.duration))} : {}),
     y: sleeping ? stations[p.station].y : sitting?.y ?? 0, moving: p.moving, state: p.state,
     pose: p.pose==='walk'&&!p.moving?'idle':p.pose, activity: p.activity, station: p.station, destination: p.dest, room: p.room || null,
   };
