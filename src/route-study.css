@@ -5,7 +5,7 @@
   background-size: 24px 24px;
 }
 
-#route-map text, #curb-map text { font-family: "DM Sans", Arial, sans-serif; }
+#route-map text, #curb-map text { font-family: var(--ui-sans); }
 #route-map text { fill: #445445; font-weight: 600; }
 #route-map .pin-text, #curb-map .initial { fill: #fff; font-weight: 750; text-anchor: middle; }
 .route-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 16px 0; padding: 0; list-style: none; font-size: 11px; }
@@ -19,19 +19,19 @@
 #route-stops li::before { z-index: 1; content: ""; width: 8px; height: 8px; border: 1px solid #8f9f8c; background: #faf9f0; border-radius: 50%; }
 #route-stops li + li::after { content: ""; position: absolute; left: 3.5px; top: -10px; height: 22px; width: 1px; background: #b3bdac; }
 #route-stops li.passed::before { background: #4d755d; border-color: #4d755d; }
-#route-stops li[aria-current="step"] { color: var(--pine); font-weight: 700; }
+#route-stops li[aria-current="step"] { color: var(--ui-accent); font-weight: 700; }
 
 .clearance-studies {
   width: min(900px, calc(100% - 2 * var(--edge)));
 }
 
 .clearance-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.clearance-pair figure { margin: 0; background: #f5f2e7; border: 1px solid #cfceba; border-radius: 4px; overflow: hidden; }
-.clearance-pair figcaption { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 10px 12px; }
+.clearance-pair figure { margin: 0; }
+.clearance-pair figcaption { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 0; }
 .clearance-pair figcaption h3 { margin: 0; font-size: 14px; text-transform: none; letter-spacing: 0; }
 .clearance-pair figcaption span { font-size: 13px; font-weight: 650; }
-.clearance-pair figure svg { display: block; width: 100%; aspect-ratio: 1.57; background: #eeeada; border-block: 1px solid var(--line); }
-.clearance-pair figure p { margin: 10px 12px; color: var(--muted); font-size: 12px; }
+.clearance-pair figure svg { display: block; width: 100%; aspect-ratio: 1.57; background: #eeeada; border-radius: 5px; }
+.clearance-pair figure p { margin: 7px 0; color: var(--ui-muted); font-size: 12px; }
 
 #curb-map { background: #e7e4cf; padding-top: var(--header); }
 #curb-map text { fill: #344b3c; }
@@ -41,7 +41,7 @@
 .curb-person .luca { background: #a94f35; }
 .curb-person .clara { background: #496c83; }
 .curb-person strong { margin-left: auto; font-size: 12px; }
-.curb-toggle { display: flex; align-items: center; gap: 7px; margin-top: 15px; color: var(--muted); font-size: 13px; cursor: pointer; }
+.curb-toggle { display: flex; align-items: center; gap: 7px; margin-top: 15px; color: var(--ui-muted); font-size: 13px; cursor: pointer; }
 .curb-toggle input { width: 16px; height: 16px; margin: 0; accent-color: #426447; }
 
 @media (max-width: 650px) {

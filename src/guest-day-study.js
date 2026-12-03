@@ -5,7 +5,6 @@ import { guestDayTrips, nextGuestMinute } from './guest-day-recording.js';
 
 const byId = id=>document.getElementById(id);
 const moments = ['leaving','away','return','evening'];
-const phaseTitles = {outbound:'Leaving the hotel',away:'In town',returning:'Returning to the hotel',complete:'Back at the hotel'};
 
 async function open() {
   const trips = guestDayTrips();
@@ -41,7 +40,6 @@ async function open() {
       selection=selected;
     }
     world.update(snap,dt);
-    byId('day-phase').textContent=trip.purpose+' · '+(phaseTitles[phase]??'At the hotel');
     byId('day-activity').textContent=room.activity;
     let detail='Room '+room.id+' · Expected back '+clock(room.routine.returnAt);
     if (offsite) detail=room.routine.destination+' · Room '+room.id+' held until return';

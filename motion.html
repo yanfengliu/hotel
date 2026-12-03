@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#162e27">
+  <meta name="theme-color" content="#f8f5ed">
   <title>People in motion · Juniper House</title>
   <link rel="stylesheet" href="./src/study.css">
   <link rel="stylesheet" href="./src/motion-study.css">
@@ -20,13 +20,12 @@
       <div class="study-loading" id="motion-loading" role="status">Opening the motion study…</div>
     </section>
     <header class="replay-header">
-      <div class="replay-title-plate">
-        <div class="replay-brand"><img src="./src/replay-crest.svg" width="28" height="32" alt=""><span>Juniper House</span></div>
-        <div class="replay-heading"><span class="replay-kicker">Behavior study</span><h1>People in motion</h1></div>
-      </div>
+      <a class="study-back icon-button" href="./" aria-label="Return to hotel" title="Return to hotel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 6-6 6 6 6M6 12h13"/></svg>
+      </a>
+      <h1>People in motion</h1>
       <div class="replay-actions">
-        <label for="motion-station">Station</label>
-        <select id="motion-station">
+        <select id="motion-station" aria-label="Station">
           <option value="kitchen">Kitchen</option>
           <option value="bar">Cocktail bar</option>
           <option value="reception">Reception</option>
@@ -36,7 +35,6 @@
           <option value="dinner">Dinner table</option>
           <option value="guests">Guest stay</option>
         </select>
-        <a class="study-back" href="./"><span aria-hidden="true">←</span> Return to hotel</a>
         <button class="icon-button" id="replay-fullscreen" type="button" title="Enter fullscreen" aria-label="Enter fullscreen" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
         </button>

@@ -46,7 +46,7 @@ if(visit){
     sim.advance(visit.minute-t);decisions=visit.decisions;
   } catch { visit=null;sim=createSimulation(); }
 }
-let data = sim.snapshot(), world, picked = null, panel = null, paused = false, labels = true, hudVisible = true;
+let data = sim.snapshot(), world, picked = null, panel = null, paused = false, labels = false, hudVisible = true;
 const suiteOptions = byId('suite-views');
 for (const room of data.rooms) {
   suiteOptions.append(new Option(room.id+' · '+suiteDesigns[room.id].name, 'room'+room.id));
@@ -113,13 +113,7 @@ function selection() {
 }
 function render() {
   const {metrics:m,finance:f,service,stock} = data;
-  const clock = time(data.minute);
-  if (byId('clock').textContent !== clock || !byId('hour-hand').hasAttribute('transform')) {
-    const minute = Math.floor(data.minute + 1e-7);
-    byId('hour-hand').setAttribute('transform','rotate('+((minute%720)/2)+' 20 20)');
-    byId('minute-hand').setAttribute('transform','rotate('+((minute%60)*6)+' 20 20)');
-    set('clock',clock);
-  }
+  set('clock',time(data.minute));
   set('day',day(data.minute));
   set('occupancy',Number(m.occupancy.toFixed(1))+'%');
   set('ready',m.available);set('ready-label',m.available===1?'room ready':'rooms ready');set('turnover',m.dirty+' dirty · '+m.cleaning+' being cleaned');
@@ -129,12 +123,6 @@ function render() {
   const open=service.windows.filter(w=>now>=w.start && now<w.end);
   const period=open.map(w=>w.name).join(' + ');
   set('current-service',period ? period+(open.length===1 && period!=='Bar'?' service':'') : 'Between services');
-  const bulletin=data.events[0];
-  if(bulletin) {
-    set('news-time',time(bulletin.minute));
-    set('news-text',bulletin.text);
-    byId('bulletin').title=bulletin.text+' · Open shift journal';
-  }
   const next=service.windows.filter(w=>w.start>now).sort((a,b)=>a.start-b.start)[0] || service.windows[0];
   replace('service-period',open.map(w=>w.name).join()+next.name,()=>{
     const name=open.map(w=>w.name).join(' + ') || 'Between services';
@@ -189,7 +177,23 @@ function chooseView(value){
 }
 function pick(hit){picked=hit;world?.setSelection(hudVisible ? hit : null);selection();}
 const commands = [...document.querySelectorAll('.command-dock [data-panel]')];
+const toolDisclosures = [...document.querySelectorAll('.tool-disclosure')];
+function closeTools(restoreFocus = false) {
+  const disclosure = toolDisclosures.find(tool => tool.open);
+  if (!disclosure) return false;
+  disclosure.open = false;
+  if (restoreFocus) disclosure.querySelector('summary').focus({preventScroll:true});
+  return true;
+}
+document.addEventListener('pointerdown', event => {
+  if (!event.target.closest('.tool-disclosure')) closeTools();
+});
+document.addEventListener('focusin', event => {
+  const expanded = toolDisclosures.find(tool => tool.open);
+  if (expanded && !expanded.contains(event.target)) closeTools();
+});
 function showPanel(name) {
+  closeTools();
   const previous=panel;
   const focusWasInDrawer=byId('drawer').contains(document.activeElement);
   panel=commands.some(tab=>tab.dataset.panel===name) ? name : null;
@@ -211,12 +215,13 @@ function showPanel(name) {
   render();
 }
 function toggleHud() {
+  closeTools();
   hudVisible=!hudVisible;
   byId('game-hud').hidden=!hudVisible;
   byId('show-hud').hidden=hudVisible;
   world?.setLabels(hudVisible && labels);
   world?.setSelection(hudVisible ? picked : null);
-  (hudVisible?byId('hide-hud'):byId('show-hud')).focus({preventScroll:true});
+  (hudVisible?byId('view-tools').querySelector('summary'):byId('show-hud')).focus({preventScroll:true});
 }
 function togglePause() {
   paused=!paused;set('live',paused?'Paused':'Running');byId('live').classList.toggle('paused',paused);
@@ -234,10 +239,11 @@ bindFullscreen(byId('fullscreen'));
 byId('close-panel').onclick=()=>showPanel(null);
 byId('hide-hud').onclick=toggleHud;
 byId('show-hud').onclick=toggleHud;
-byId('bulletin').onclick=()=>showPanel('journal');
+
 window.addEventListener('keydown',e=>{
   if(e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if(e.key==='Escape') {
+    if(closeTools(true)) { e.preventDefault(); return; }
     if(!hudVisible)toggleHud();
     else if(panel)showPanel(null);
     else if(picked)pick(null);

@@ -1,12 +1,9 @@
 .motion-page { background: #e7e3d4; }
-#motion-world { touch-action: none; cursor: grab; }
-#motion-world:active { cursor: grabbing; }
 .motion-divider {
   position: absolute;
   inset: 0 auto 0 50%;
   width: 1px;
   background: #f8f5e6;
-  box-shadow: -1px 0 #253b2f29;
   pointer-events: none;
 }
 .motion-captions {
@@ -19,28 +16,12 @@
 .motion-captions section { min-width: 0; padding-inline: clamp(18px, 3vw, 60px); }
 .motion-source {
   margin: 0 0 3px;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ui-muted);
 }
-.motion-captions h2 { margin: 0; font: clamp(25px, 2.65vw, 48px)/1.05 var(--serif); }
-.motion-page .replay-actions label { padding-left: 5px; font-size: 12px; color: #e6ddc2; }
-#motion-station {
-  min-height: 33px;
-  max-width: 125px;
-  padding: 4px 5px;
-  color: var(--ivory);
-  font: 600 12px "DM Sans", sans-serif;
-  background: var(--pine);
-  border: 1px solid #778579;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.motion-page :is(canvas,select):focus-visible { outline: 3px solid #eea94c; outline-offset: -3px; }
-#motion-clock { min-width: 61px; text-align: right; }
+.motion-captions h2 { margin: 0; font: clamp(23px, 2vw, 32px)/1.1 var(--ui-serif); }
+#motion-clock { min-width: 39px; }
 @media (max-width: 660px) {
-  .motion-page .replay-actions label { position: absolute; clip-path: inset(50%); }
   .motion-captions section { padding-inline: 12px; }
-  .motion-source { font-size: 9px; }
 }

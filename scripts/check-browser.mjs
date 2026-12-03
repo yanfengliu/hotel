@@ -49,6 +49,10 @@ async function checkBrowser() {
   page.on('requestfailed',r=>{if(!r.failure()?.errorText?.includes('ABORTED'))errors.push(r.url()+' '+r.failure()?.errorText);});
   page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
   const base='http://127.0.0.1:'+server.address().port+'/juniper/';
+  const openTools = async name => {
+    const disclosure = page.locator('#'+name+'-tools');
+    if (!await disclosure.evaluate(element=>element.open)) await disclosure.locator('summary').click();
+  };
   const text=id=>page.locator('#'+id).innerText();
   const checkImage=async(name,selector)=>{
     const encoded=await page.locator(selector).screenshot();
@@ -75,14 +79,25 @@ async function checkBrowser() {
   }
   await page.goto(base);await page.waitForFunction(()=>window.__hotelReady,null,{timeout:75000});
   await page.getByRole('button',{name:'Pause simulation',exact:true}).click();
-  assert.equal(await text('occupancy'),'75%');assert.equal(await text('clock'),'08:10');
+  assert.equal(await text('clock'),'08:10');
   assert.equal(await page.locator('#room-strip button').count(),8);
   assert.equal(await page.locator('#drawer').isVisible(),false);
   await fillsViewport('#world');
   await checkImage('morning','#world');
+  assert.equal(await page.locator('.world-zone-label:visible').count(),0);
+  assert.equal(await page.locator('#cash').isVisible(),false);
+  assert.equal(await page.locator('#jump-service').isVisible(),false);
+  assert.equal(await page.locator('#reset-view').isVisible(),false);
+  await openTools('time');
+  assert.ok(await page.locator('#jump-service').isVisible());
+  await openTools('view');
+  assert.equal(await page.locator('#jump-service').isVisible(),false);
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#view-tools summary').evaluate(el=>el===document.activeElement));
+  assert.equal(await page.locator('#reset-view').isVisible(),false);
   await page.setViewportSize({width:1024,height:768});await fillsViewport('#world');
   if (suite !== 'hotel') {
-    await checkCamera(page,capture);
+    await checkCamera(page,capture,()=>openTools('view'));
     console.log('Verified primary and secondary drags, wheel gestures on both axes, direct touch and pinch.');
     if (suite === 'camera') { assert.deepEqual(errors,[]); return; }
   }
@@ -93,18 +108,26 @@ async function checkBrowser() {
   await page.setViewportSize({width:1024,height:768});await fillsViewport('#world');
   await page.keyboard.press('1');assert.ok(await page.locator('#operations-panel').isVisible());
   await page.keyboard.press('Escape');assert.equal(await page.locator('#drawer').isVisible(),false);
+  await page.getByRole('button',{name:'Rooms',exact:true}).click();
+  assert.equal(await text('occupancy'),'75%');
+  await page.getByRole('button',{name:'Finance',exact:true}).click();
+  assert.equal(await text('cash'),'$4,429');
   await page.getByRole('button',{name:'Operations',exact:true}).click();
   await fillsViewport('#world');
   await page.locator('#room-service').click();assert.match(await text('feedback'),/Room \d+ ordered/);
   await page.locator('#order-stock').click();assert.match(await text('feedback'),/already scheduled/);
+  await openTools('time');
   await page.locator('#jump').click();assert.equal(await text('clock'),'08:25');
   await page.locator('#order-stock').click();assert.match(await text('feedback'),/portions ordered/);
   await page.getByRole('button',{name:'Rooms',exact:true}).click();await page.locator('#room-list [data-room="104"]').click();
   assert.match(await text('picked'),/Room 104.*Occupied/s);assert.equal(await page.locator('#view').inputValue(),'room104');
-  await page.locator('#labels').click();assert.equal(await page.locator('#labels').getAttribute('aria-pressed'),'false');
+  assert.ok(await page.locator('#occupancy').isVisible());
+  await openTools('view');
+  await page.locator('#labels').click();assert.equal(await page.locator('#labels').getAttribute('aria-pressed'),'true');
   await page.locator('#zoom-in').click();await page.locator('#zoom-out').click();await page.locator('#reset-view').click();
   await page.getByRole('button',{name:'Finance',exact:true}).click();await page.locator('#rate-input').fill('189');await page.getByRole('button',{name:'Set rate'}).click();
   assert.match(await text('feedback'),/189/);assert.match(await text('account-rows'),/Open guest folios/);
+  await openTools('time');
   await page.locator('#jump-service').selectOption('750');assert.equal(await text('clock'),'12:30');
   await page.getByRole('button',{name:'Rooms',exact:true}).click();
   assert.match(await text('occupied-count'),/[1-8] (guests? )?in town/);
@@ -113,18 +136,23 @@ async function checkBrowser() {
   assert.match(await text('picked'),/Jules Hart/);assert.match(await text('picked'),/River Quarter/);
   assert.match(await text('picked'),/due back/i);
   await page.getByRole('button',{name:'Operations',exact:true}).click();assert.match(await text('service-period'),/Lunch/);
+  await openTools('view');
   await page.locator('#view').selectOption('service');await page.locator('#view').selectOption('restaurant');
+  await openTools('time');
   await page.locator('#jump-service').selectOption('1125');assert.match(await text('service-period'),/Dinner.*Bar/s);
   await page.getByRole('button',{name:'Journal',exact:true}).click();
   await page.locator('#event-filter').selectOption('restaurant');await checkImage('dinner','#world');
   await page.getByRole('button',{name:'Operations',exact:true}).click();
+  await openTools('time');
   await page.locator('#jump-service').selectOption('1280');assert.match(await text('service-period'),/^Bar/);
+  await openTools('time');
   await page.locator('#jump-service').selectOption('15');assert.equal((await text('day')).toUpperCase(),'DAY 02');
   await page.getByRole('button',{name:'Finance',exact:true}).click();
   assert.match(await text('ledger'),/overhead|payroll|night/i);await checkImage('night-audit','#world');
   const viewport=await page.locator('#world').boundingBox();
   await page.mouse.move(viewport.x+viewport.width*.6,viewport.y+viewport.height*.55);await page.mouse.down();
   await page.mouse.move(viewport.x+viewport.width*.7,viewport.y+viewport.height*.58,{steps:7});await page.mouse.up();
+  await openTools('time');
   await page.locator('#speed').selectOption('480');await page.getByRole('button',{name:'Resume simulation'}).click();
   await page.waitForFunction(()=>document.querySelector('#clock').textContent!=='00:15');
   await page.getByRole('button',{name:'Studies',exact:true}).click();
@@ -194,6 +222,7 @@ async function checkBrowser() {
   if(await page.locator('#live').innerText()==='Running')await page.locator('#pause').click();
   const totals=[];
   for(let morning=0;morning<6;morning++){
+    await openTools('time');
     await page.locator('#jump-service').selectOption('490');
     totals.push(await page.evaluate(()=>({...window.textureCounts})));
   }

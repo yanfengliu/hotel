@@ -25,9 +25,14 @@ function compare(before, after) {
   };
 }
 
-export async function checkCamera(page, capture) {
+export async function checkCamera(page, capture, openViewTools) {
+  await openViewTools();
+  await page.getByRole('button',{name:'Toggle map labels'}).click();
+  await page.keyboard.press('Escape');
   const reset = async () => {
+    await openViewTools();
     await page.locator('#reset-view').click();
+    await page.keyboard.press('Escape');
     return landmarks(page);
   };
   const origin = await reset();
@@ -111,5 +116,8 @@ export async function checkCamera(page, capture) {
     await touch.send('Emulation.setTouchEmulationEnabled',{enabled:false});
     await touch.detach();
     await reset();
+    await openViewTools();
+    await page.getByRole('button',{name:'Toggle map labels'}).click();
+    await page.keyboard.press('Escape');
   }
 }

@@ -1,0 +1,25 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --ui-paper: #f8f5ed;
+  --ui-ink: #2f332d;
+  --ui-muted: #62685d;
+  --ui-accent: #415c4b;
+  --ui-line: #d8dbcf;
+  --ui-shadow: 0 2px 9px rgb(32 38 27 / 13%);
+  --ui-radius: 9px;
+  --ui-sans: "DM Sans", Arial, sans-serif;
+  --ui-serif: "Instrument Serif", Georgia, serif;
+}
