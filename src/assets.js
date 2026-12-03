@@ -47,8 +47,14 @@ async function fetchModel(id) {
   templates.set(id, { scene: gltf.scene, clips: gltf.animations, entry });
 }
 
+const extraTools = { 'artisan-chef': ['chef-knife'] };
+
 export async function loadModels(ids, onProgress) {
-  const unique = [...new Set(Array.from(ids).flatMap(id => workTools[id] ? [id,workTools[id][0]] : [id]))];
+  const unique = [...new Set(Array.from(ids).flatMap(id => [
+    id,
+    ...(workTools[id] ? [workTools[id][0]] : []),
+    ...(extraTools[id] ?? []),
+  ]))];
   let loaded = 0;
   await Promise.all(unique.map(async id => {
     if (!templates.has(id)) {

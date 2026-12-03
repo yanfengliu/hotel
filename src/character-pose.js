@@ -39,11 +39,11 @@ function solve(actor, upper, lower, end, goal, poleDirection) {
 
 function orient(actor, name, x, y, z) {
   const bone = actor.bones.get(name).bone;
-  bone.parent.updateWorldMatrix(true, false);
-  bone.parent.matrixWorld.decompose(tmpPos, inverse, tmpScl);
-  inverse.invert();
-  actor.object.matrixWorld.decompose(tmpPos, local, tmpScl);
-  bone.quaternion.copy(inverse).multiply(local).multiply(local.setFromEuler(euler.set(x, y, z)));
+  inverse.identity();
+  for (let cur = bone.parent; cur && cur !== actor.object; cur = cur.parent) {
+    inverse.premultiply(cur.quaternion);
+  }
+  bone.quaternion.copy(inverse.invert()).multiply(local.setFromEuler(euler.set(x, y, z)));
 }
 
 export function plantStance(actor, weight, drop, hinge, twist, rock) {
@@ -113,12 +113,12 @@ export function reach(actor, side, x, y, z, pitch, yaw = 0, roll = 0, contact = 
   orient(actor, side+'Hand', pitch, yaw, roll);
 }
 
-export function toolAt(actor, x, y, z, pitch = 0, yaw = 0, roll = 0) {
-  actor.tool.position.set(x, y, z);
-  actor.tool.rotation.set(pitch, yaw, roll, 'YXZ');
+export function toolAt(actor, x, y, z, pitch = 0, yaw = 0, roll = 0, prop = actor.tool) {
+  prop.position.set(x, y, z);
+  prop.rotation.set(pitch, yaw, roll, 'YXZ');
 }
 
-export function grip(actor, side, x, y, z, pitch, yaw = 0, roll = 0) {
-  point.set(x,y,z).applyQuaternion(actor.tool.quaternion).add(actor.tool.position);
+export function grip(actor, side, x, y, z, pitch, yaw = 0, roll = 0, prop = actor.tool) {
+  point.set(x,y,z).applyQuaternion(prop.quaternion).add(prop.position);
   reach(actor, side, point.x, point.y, point.z, pitch, yaw, roll);
 }

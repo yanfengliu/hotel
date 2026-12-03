@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { Box3 } from 'three';
+import * as T from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { polyforkCredit, readPolyforkBytes, readPolyforkModel } from './polyfork-source.mjs';
 
 const models = [
@@ -62,6 +63,165 @@ const models = [
     tags: ['bollard', 'exterior', 'garden', 'lamp', 'lighting', 'path', 'prop'] },
 ];
 
+const chefKnifeSource = {
+  id: 'carving-chef-102bf5',
+  title: 'Carving Chef',
+  kit: 'casino-3dd029',
+  sha256: 'c7e451105bba6d768d3b09a511950aa67f2e54b3eb7b6cb2394c218c82f216b2',
+};
+
+// Extract the handheld carving knife authored with Polyfork's Carving Chef
+// (attach-righthand-mesh), align it into canonical worktop coordinates
+// (+Z pommel->tip, -Y sharp edge resting on y=0, X blade thickness), and give
+// the steel blade a crisp satin metallic finish distinct from the matte grip.
+export async function bakeChefKnife(output) {
+  globalThis.FileReader ??= class {
+    readAsArrayBuffer(blob) {
+      blob.arrayBuffer().then(bytes => {
+        this.result = bytes;
+        this.onloadend?.();
+      });
+    }
+  };
+  const { scene } = await readPolyforkModel(chefKnifeSource);
+  scene.updateMatrixWorld(true);
+  const mesh = scene.getObjectByName('attach-righthand-mesh');
+  if (!mesh) throw new Error('Missing attach-righthand-mesh in carving-chef-102bf5');
+  const g = mesh.geometry;
+  const posAttr = g.attributes.position, colAttr = g.attributes.color;
+  const count = g.index?.count ?? posAttr.count;
+  const v = new T.Vector3(), c = new T.Color();
+
+  // Collect world-space triangle vertices separated into steel blade/bolster vs dark handle.
+  const tris = [];
+  const gripUniq = new Map(), steelUniq = new Map();
+  for (let i = 0; i < count; i += 3) {
+    const pts = [], cols = [];
+    let isSteel = false;
+    for (let k = 0; k < 3; k++) {
+      const idx = g.index ? g.index.getX(i + k) : i + k;
+      mesh.localToWorld(mesh.getVertexPosition(idx, v));
+      c.fromBufferAttribute(colAttr, idx);
+      const p = v.clone();
+      pts.push(p);
+      cols.push(c.clone());
+      if (c.r > 0.3) isSteel = true;
+      const key = p.x.toFixed(5) + ',' + p.y.toFixed(5) + ',' + p.z.toFixed(5);
+      (c.r > 0.3 ? steelUniq : gripUniq).set(key, p);
+    }
+    tris.push({ pts, cols, isSteel });
+  }
+
+  const uGrip = [...gripUniq.values()], uSteel = [...steelUniq.values()];
+  const mean = pts => pts.reduce((a, p) => a.add(p), new T.Vector3()).divideScalar(pts.length);
+  const mg = mean(uGrip), ms = mean(uSteel);
+  const cov = (pts, m) => {
+    const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (const p of pts) {
+      const d = [p.x - m.x, p.y - m.y, p.z - m.z];
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) C[r][k] += d[r] * d[k];
+    }
+    return C;
+  };
+  const power = (C, init) => {
+    let x = init.clone().normalize();
+    for (let it = 0; it < 50; it++) {
+      x = new T.Vector3(
+        C[0][0] * x.x + C[0][1] * x.y + C[0][2] * x.z,
+        C[1][0] * x.x + C[1][1] * x.y + C[1][2] * x.z,
+        C[2][0] * x.x + C[2][1] * x.y + C[2][2] * x.z,
+      ).normalize();
+    }
+    return x;
+  };
+
+  // Symmetric handle PCA gives the exact longitudinal (+Z) axis; blade width PCA gives spine (+Y).
+  const zAxis = power(cov(uGrip, mg), ms.clone().sub(mg));
+  if (zAxis.dot(ms.clone().sub(mg)) < 0) zAxis.negate();
+  const perpSteel = uSteel.map(p => {
+    const d = p.clone().sub(ms);
+    return d.addScaledVector(zAxis, -d.dot(zAxis));
+  });
+  let yAxis = power(cov(perpSteel, new T.Vector3()), new T.Vector3(1, 0, 0));
+  yAxis.addScaledVector(zAxis, -yAxis.dot(zAxis)).normalize();
+  let xAxis = new T.Vector3().crossVectors(yAxis, zAxis).normalize();
+  let minY = Infinity, maxY = -Infinity;
+  for (const p of perpSteel) { const y = p.dot(yAxis); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  let thMin = 0, nMin = 0, thMax = 0, nMax = 0;
+  for (const p of perpSteel) {
+    const y = p.dot(yAxis), x = Math.abs(p.dot(xAxis));
+    if (y < minY + 0.004) { thMin += x; nMin++; }
+    if (y > maxY - 0.004) { thMax += x; nMax++; }
+  }
+  if (thMin / nMin > thMax / nMax) { yAxis.negate(); xAxis.crossVectors(yAxis, zAxis).normalize(); }
+  const rot = new T.Matrix4().makeBasis(xAxis, yAxis, zAxis).transpose();
+
+  const rawBounds = new T.Box3();
+  for (const { pts } of tris) for (const p of pts) {
+    p.applyMatrix4(rot);
+    rawBounds.expandByPoint(p);
+  }
+  const shift = new T.Vector3(
+    -(rawBounds.min.x + rawBounds.max.x) / 2,
+    -rawBounds.min.y,
+    -(rawBounds.min.z + rawBounds.max.z) / 2,
+  );
+
+  // Order steel triangles first, then handle triangles, for two crisp PBR material groups.
+  const ordered = [...tris.filter(t => t.isSteel), ...tris.filter(t => !t.isSteel)];
+  const steelVerts = tris.filter(t => t.isSteel).length * 3;
+  const positions = [], colors = [];
+  for (const { pts, cols, isSteel } of ordered) {
+    for (let k = 0; k < 3; k++) {
+      const p = pts[k].add(shift);
+      positions.push(p.x, p.y, p.z);
+      if (isSteel) colors.push(0.86, 0.89, 0.92);
+      else colors.push(cols[k].r, cols[k].g, cols[k].b);
+    }
+  }
+  const outGeo = new T.BufferGeometry();
+  outGeo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  outGeo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  outGeo.computeVertexNormals();
+  outGeo.addGroup(0, steelVerts, 0);
+  outGeo.addGroup(steelVerts, positions.length / 3 - steelVerts, 1);
+  outGeo.computeBoundingBox();
+
+  const materials = [
+    new T.MeshStandardMaterial({ name: 'Brushed steel', vertexColors: true, roughness: 0.24, metalness: 0.48 }),
+    new T.MeshStandardMaterial({ name: 'Ebony handle', vertexColors: true, roughness: 0.72, metalness: 0.05 }),
+  ];
+  const outMesh = new T.Mesh(outGeo, materials);
+  outMesh.name = 'ChefKnife';
+  const root = new T.Group();
+  root.name = 'chef-knife';
+  root.add(outMesh);
+
+  const bytes = Buffer.from(await new GLTFExporter().parseAsync(root, { binary: true }));
+  const packed = gzipSync(bytes, { level: 9 });
+  const id = 'chef-knife';
+  await writeFile(join(output, id + '.glb.gz'), packed);
+  const bounds = outGeo.boundingBox;
+  return {
+    [id]: {
+      title: 'Chef’s Carving Knife',
+      sourceModel: chefKnifeSource.id,
+      sourcePart: 'attach-righthand-mesh',
+      tags: ['chef', 'cutlery', 'kitchen', 'knife', 'prep', 'tool', 'utensil'],
+      pack: chefKnifeSource.kit,
+      triangles: ordered.length,
+      joints: 0,
+      bounds: [bounds.min.toArray(), bounds.max.toArray()],
+      bytes: packed.length,
+      sha256: createHash('sha256').update(packed).digest('hex'),
+      publisherSource: polyforkCredit({
+        ...chefKnifeSource,
+        modifications: 'Handheld carving knife detached from attach-righthand-mesh, aligned to canonical worktop coordinates with brushed steel blade and matte handle finish, repackaged with gzip',
+      }),
+    },
+  };
+}
+
 // The game can load these publisher scenes as delivered. Keep their authored
 // vertex colors, material response and complete glTF hierarchy in the release.
 export async function bakeStaticModels(output) {
@@ -70,7 +230,7 @@ export async function bakeStaticModels(output) {
     const id = spec.gameId ?? spec.id;
     const bytes = await readPolyforkBytes(spec);
     const { scene } = await readPolyforkModel(spec, bytes);
-    const bounds = new Box3().setFromObject(scene, true);
+    const bounds = new T.Box3().setFromObject(scene, true);
     let triangles = 0;
     scene.traverse(part => {
       if (part.isMesh) triangles += (part.geometry.index?.count ?? part.geometry.attributes.position.count) / 3;
@@ -84,5 +244,6 @@ export async function bakeStaticModels(output) {
       publisherSource: polyforkCredit({...spec, modifications: 'Original standard GLB, repackaged with gzip'}),
     };
   }
+  Object.assign(records, await bakeChefKnife(output));
   return records;
 }

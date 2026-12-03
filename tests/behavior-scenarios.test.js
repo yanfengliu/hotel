@@ -12,7 +12,8 @@ import { renderedHeading } from '../src/world.js';
 import { bodyRadius, fixtureGap } from '../src/route-clearance.js';
 import { createLandscape } from '../src/world-landscape.js';
 import { loadModels, makeModel, poseModel, releaseModel } from '../src/assets.js';
-import { carriedLoad, carriedLoadOffset } from '../src/work-props.js';
+import { carriedLoad, carriedLoadOffset, kitchenDisplay } from '../src/work-props.js';
+import { actorPose, cuttingAtBench } from '../src/character-motion.js';
 import { readFile } from 'node:fs/promises';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -254,4 +255,43 @@ test('Scenario E1-E2: porter sets down delivery cases briskly with continuous lo
   assert.ok(midOff.z > startOff.z + 0.12 && Math.abs(midOff.y - 0.888) < 0.015, 'Crate should glide onto receiving bench height');
   assert.equal(carriedLoad({ ...baseCtx, state: 'idle', pose: 'idle' }, null), null);
   releaseModel(porterObj);
+});
+
+test('Scenario F: chef uses the carving knife during slicing/carving prep and uncovers roast joints on the bench', async () => {
+  const sim = createSimulation(147, { startMinute: 480 });
+  const knifeActivities = new Set();
+  const nonKnifePrep = new Set();
+  for (let m = 480; m < 1240; m += 0.2) {
+    const snap = sim.snapshot({ details: false });
+    const chef = snap.agents.find(a => a.role === 'Chef');
+    if (chef && chef.station === 'prepBench' && actorPose(chef) === 'work') {
+      if (cuttingAtBench(chef.model, 'work', chef)) knifeActivities.add(chef.activity);
+      else nonKnifePrep.add(chef.activity);
+    }
+    sim.advance(0.2);
+  }
+  assert.ok([...knifeActivities].some(a => /Slicing the bread/i.test(a)), 'Expected bread slicing with knife');
+  assert.ok([...knifeActivities].some(a => /trimming/i.test(a)), 'Expected greens trimming with knife');
+  assert.ok([...knifeActivities].some(a => /Portioning chilled fish/i.test(a)), 'Expected sashimi portioning with knife');
+  assert.ok([...knifeActivities].some(a => /Carving a portion/i.test(a)), 'Expected roast carving with knife');
+  assert.ok([...knifeActivities].some(a => /Resting the roast/i.test(a)), 'Expected batch roast carving with knife');
+  assert.ok([...nonKnifePrep].some(a => /Grinding coffee/i.test(a)), 'Coffee prep must not equip carving knife');
+
+  // Verify the roast cloche dome is removed on the prep bench during carving, but remains closed at the pass.
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async u => new Response(await readFile(new URL('../public/' + u.slice(2), import.meta.url)));
+  try { await loadModels(['silver-room-service-cloche']); }
+  finally { globalThis.fetch = origFetch; }
+  const group = new T.Group();
+  const update = kitchenDisplay(group);
+  update({
+    agents: [{ role: 'Chef', state: 'portionBatch', activity: 'Resting the roast and portioning the cooked joint', ticket: null }],
+    service: { orders: [{ id: 1, dish: 'roast', status: 'Ready at pass', passPlace: 0 }] },
+    kitchen: { receiving: [], stores: [] },
+  });
+  const prepRoast = group.children.find(o => o.position.x < -12.5);
+  const passRoast = group.children.find(o => o.position.x > -12.5);
+  assert.ok(prepRoast && passRoast, 'Expected roast on prep bench and plated roast at pass');
+  assert.equal(prepRoast.getObjectByName('ClocheDome').visible, false, 'Prep roast must be uncovered for carving');
+  assert.equal(passRoast.getObjectByName('ClocheDome').visible, true, 'Pass roast stays covered under cloche');
 });

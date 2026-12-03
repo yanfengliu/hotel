@@ -17,12 +17,18 @@ const catalog = JSON.parse(await readFile(new URL('catalog.json', output)));
 const placements = furnishings();
 
 test('the game serves its static PolyFork models with the original geometry and material bytes', async () => {
-  const published = Object.entries(catalog.models).filter(([, model]) => model.publisherSource && !model.joints);
+  const published = Object.entries(catalog.models).filter(([, model]) => model.publisherSource && !model.joints && !model.sourcePart);
   for (const [id, model] of published) {
     const raw = gunzipSync(await readFile(new URL(id + '.glb.gz', output)));
     const source = model.publisherSource;
     assert.equal(createHash('sha256').update(raw).digest('hex'), source.sha256, id);
     assert.equal(source.license, 'CC BY 4.0', id);
+  }
+  const detached = Object.entries(catalog.models).filter(([, model]) => model.publisherSource && model.sourcePart);
+  assert.ok(detached.some(([id]) => id === 'chef-knife'));
+  for (const [id, model] of detached) {
+    assert.equal(model.publisherSource.license, 'CC BY 4.0', id);
+    assert.ok(model.publisherSource.modifications.includes(model.sourcePart), id);
   }
   assert.ok(published.some(([id]) => id === 'harbour-lamp-post-3d8032'));
   assert.ok(published.some(([id]) => id === 'alcove-bookcase-83894d'));

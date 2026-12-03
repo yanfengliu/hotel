@@ -735,6 +735,48 @@
       "bytes": 15406,
       "sha256": "7f6f48724acf0f767a56b6042ffa2f0b69bbdfe8e129a0e85dfdbcaf208c6dda"
     },
+    "chef-knife": {
+      "title": "Chef’s Carving Knife",
+      "sourceModel": "carving-chef-102bf5",
+      "sourcePart": "attach-righthand-mesh",
+      "tags": [
+        "chef",
+        "cutlery",
+        "kitchen",
+        "knife",
+        "prep",
+        "tool",
+        "utensil"
+      ],
+      "pack": "casino-3dd029",
+      "triangles": 124,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.010627459734678268,
+          0,
+          -0.14733457565307617
+        ],
+        [
+          0.010627459734678268,
+          0.03883851692080498,
+          0.14733457565307617
+        ]
+      ],
+      "bytes": 3975,
+      "sha256": "e071e116b5a44ba95ed8eede81a8905df27e821d9c8adce858b72bec25a84219",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "carving-chef-102bf5",
+        "title": "Carving Chef",
+        "page": "https://polyfork.dev/asset/carving-chef-102bf5",
+        "download": "https://polyfork.dev/cdn/carving-chef-102bf5.glb",
+        "sha256": "c7e451105bba6d768d3b09a511950aa67f2e54b3eb7b6cb2394c218c82f216b2",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Handheld carving knife detached from attach-righthand-mesh, aligned to canonical worktop coordinates with brushed steel blade and matte handle finish, repackaged with gzip"
+      }
+    },
     "chef-skillet": {
       "title": "Copper Skillet",
       "code": "KA-15",

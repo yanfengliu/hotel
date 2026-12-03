@@ -83,9 +83,17 @@ export function kitchenDisplay(scene) {
     if(dry?.items.length)place('dry-bottom',crate,.31,-13.97,.228,.16);
     if(dry?.portions>3)place('dry-middle',crate,.29,-13.72,.522,.16);
     const orders=snapshot.service.orders;
-    const chef=snapshot.agents.find(a=>a.role==='Chef'&&a.state==='portionDish');
-    const prep=dishes[orders.find(o=>o.id===chef?.ticket)?.dish];
-    if(prep?.food)place('prep',prep.food,prep.width,-12.76,.888,.10);
+    const chef=snapshot.agents.find(a=>a.role==='Chef'&&(a.state==='portionDish'||a.state==='portionBatch'));
+    const prep=chef?.state==='portionDish'
+      ? dishes[orders.find(o=>o.id===chef.ticket)?.dish]
+      : chef?.state==='portionBatch' && /roast|joint/i.test(chef.activity||'')
+        ? dishes.roast
+        : null;
+    if(prep?.food){
+      place('prep',prep.food,prep.width,-12.76,.888,.10);
+      const dome=slots.get('prep')?.getObjectByName('ClocheDome');
+      if(dome)dome.visible=false;
+    }
     const dressing=snapshot.agents.find(a=>a.role==='Chef'&&a.state==='dressPlate');
     const plates=orders.filter(o=>['Ready at pass','Collecting'].includes(o.status) || o.id===dressing?.ticket);
     for(const order of plates){

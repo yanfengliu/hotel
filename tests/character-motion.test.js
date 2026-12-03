@@ -13,7 +13,7 @@ const cast = {
   porter:['hotel-bellhop-porter','loading'], server:['formal-dining-waiter','table2Serve'],
   guest:['business-flyer','curbWait1'],
 };
-const fixtureIds=['cast-iron-gas-range','fluted-cocktail-bar-counter','panel-twin-bed','upholstered-king-bed','modern-canopy-bed'];
+const fixtureIds=['cast-iron-gas-range','fluted-cocktail-bar-counter','panel-twin-bed','upholstered-king-bed','modern-canopy-bed','stainless-prep-table-5254d2'];
 
 before(async () => {
   const old = globalThis.fetch;
@@ -193,5 +193,53 @@ test('the chef’s toque adds height and guest accessories follow changes of act
     poseModel(backpacker,pose,0);
     assert.deepEqual(guest.getObjectByName('ResortHat').scale.toArray(), Array(3).fill(hat), pose);
     assert.deepEqual(backpacker.getObjectByName('TravelPack').scale.toArray(), Array(3).fill(pack), pose);
+  }
+});
+
+test('the chef grips the carving knife over the prep bench while cutting and stows it for coffee, range work, and walking', () => {
+  const { object, ctx, sample } = specimen('chef', 'prepBench');
+  const bench = furnishing('stainless-prep-table-5254d2', ctx);
+  const skillet = object.getObjectByName('chef-skillet');
+  const surfaceTop = surface(bench, new T.Vector3(-12.76, 1.4, 0.10));
+
+  for (const [state, activity] of [
+    ['portionDish', 'Slicing the bread and layering deli meat'],
+    ['portionDish', 'Washing, trimming and dressing market greens'],
+    ['portionDish', 'Portioning chilled fish and shaping the rice'],
+    ['portionDish', 'Carving a portion from the slow-roasted joint'],
+    ['portionBatch', 'Resting the roast and portioning the cooked joint'],
+  ]) {
+    let minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i <= 70; i++) {
+      sample(i * 0.05, 'work', { state, activity });
+      const knife = object.getObjectByName('chef-knife');
+      assert.ok(knife && knife.visible, activity + ' must show chef-knife');
+      assert.equal(skillet.visible, false, 'skillet stays hidden at prepBench');
+      near(palm(object, 'Right').distanceTo(knife.localToWorld(new T.Vector3(0, 0.0285, -0.088))), 0, 0.006, activity + ' right grip');
+      const heel = knife.localToWorld(new T.Vector3(0, 0, -0.056));
+      const tip = knife.localToWorld(new T.Vector3(0, 0, 0.174));
+      const edgeY = Math.min(heel.y, tip.y);
+      assert.ok(edgeY >= surfaceTop - 0.003, activity + ' blade must stay above prep table (' + edgeY + ' vs ' + surfaceTop + ')');
+      minY = Math.min(minY, edgeY);
+      maxY = Math.max(maxY, Math.max(heel.y, tip.y));
+      const leftPalm = palm(object, 'Left');
+      const closest = new T.Line3(heel, tip).closestPointToPoint(leftPalm, true, new T.Vector3());
+      assert.ok(leftPalm.distanceTo(closest) >= 0.08, activity + ' guide hand stays clear of blade');
+    }
+    assert.ok(maxY - minY > 0.05, activity + ' should have rhythmic lift and cutting motion');
+  }
+
+  const knife = object.getObjectByName('chef-knife');
+  for (const [pose, overrides] of [
+    ['work', { state: 'portionDish', activity: 'Grinding coffee and setting out the croissant' }],
+    ['work', { state: 'portionDish', activity: 'Brewing tea and setting out the muffin' }],
+    ['work', { state: 'portionDish', activity: 'Filling the tart shell with berries' }],
+    ['work', { state: 'portionBatch', activity: 'Seasoning the rice and dividing it into shallow pans' }],
+    ['work', { station: 'kitchen', state: 'cooking', activity: 'Finishing the roast and its jus' }],
+    ['walk', { state: 'plateDish', activity: 'Taking the prepared dish to the pass' }],
+    ['idle', { state: 'idle', activity: 'Checking the kitchen ticket rail' }],
+  ]) {
+    sample(0.5, pose, overrides);
+    assert.equal(knife.visible, false, 'knife should be hidden for ' + overrides.activity);
   }
 });

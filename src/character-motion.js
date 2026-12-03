@@ -186,6 +186,105 @@ function handleAtStation(actor,t,context) {
   reach(actor,'Right',-.15+.12*extend,top+.13*lift,.29+.17*extend,-1.02,.22,-.05);
 }
 
+const KNIFE_PREP = /\b(slic|carv|trim|chop|cut|portion)/i;
+
+export function cuttingAtBench(model, pose, context) {
+  return model === 'artisan-chef' &&
+    pose === 'work' &&
+    context.station === 'prepBench' &&
+    (context.state === 'portionDish' || context.state === 'portionBatch') &&
+    KNIFE_PREP.test(context.activity || '');
+}
+
+function chopAtBench(actor, t, context, make) {
+  if (!actor.chefKnife) {
+    if (!make || (make.has && !make.has('chef-knife'))) return false;
+    actor.chefKnife = make('chef-knife', { depth: 0.35 });
+    actor.chefKnife.traverse(c => { if (c.isMesh) c.castShadow = false; });
+    actor.object.add(actor.chefKnife);
+  }
+  const knife = actor.chefKnife;
+  knife.visible = true;
+
+  const activity = context.activity || '';
+  const carving = /carv|roast|joint/i.test(activity);
+  const slicing = /slic|bread/i.test(activity);
+  const fish = /fish|nigiri/i.test(activity);
+  const greens = /greens|trim/i.test(activity);
+  const benchY = 0.848 + actor.surfaceOffset;
+
+  let knifeX, knifeY, knifeZ, knifePitch, knifeYaw, knifeRoll;
+  let leftX, leftY, leftZ, leanExtra = 0, torsoTwist = 0, headYaw = 0;
+
+  if (carving) {
+    // Deliberate bias-angled drawing strokes across the slow-roasted joint on its platter
+    // (roast sits at local x=+0.02, z=+0.58, height 0.024..0.123 above bench).
+    const p = cycle(t, 3.6);
+    const slice1 = accent(p, 0.15, 0.55, 0.25, 0.55);
+    const slice2 = accent(p, 1.55, 0.50, 0.20, 0.55);
+    const draw = Math.sin((p - 0.15) * 4.4) * (slice1 + slice2);
+    const descend = Math.max(slice1, slice2);
+    const shift = accent(p, 2.75, 0.28, 0.18, 0.32);
+
+    knifePitch = 0.03 + 0.06 * draw - 0.10 * shift;
+    knifeYaw = 0.42 - 0.05 * draw;
+    knifeRoll = 0.30;
+    const edgeDrop = Math.max(0.174 * Math.sin(knifePitch), -0.056 * Math.sin(knifePitch));
+    knifeX = -0.022 + 0.015 * shift + 0.010 * draw;
+    knifeY = benchY + 0.132 - 0.062 * descend + 0.024 * shift + edgeDrop;
+    knifeZ = 0.518 + 0.036 * draw;
+    leftX = 0.132 - 0.008 * shift;
+    leftY = benchY + 0.095;
+    leftZ = 0.525;
+    leanExtra = 0.024 * descend;
+    torsoTwist = -0.028 * draw;
+    headYaw = -0.04 + 0.05 * shift;
+  } else {
+    // Crisp culinary rock-chopping / bias-slicing phrase: four rhythmic cuts
+    // followed by a brief pause as the guide hand inches along the food.
+    const p = cycle(t, 3.4);
+    const c0 = accent(p, 0.14, 0.14, 0.04, 0.22);
+    const c1 = accent(p, 0.68, 0.14, 0.04, 0.22);
+    const c2 = accent(p, 1.22, 0.14, 0.04, 0.22);
+    const c3 = accent(p, 1.76, 0.14, 0.04, 0.22);
+    const lift = c0 + c1 + c2 + c3;
+    const nudge = accent(p, 2.42, 0.26, 0.16, 0.32);
+    const cutAdvance = MathUtils.smootherstep(p, 0.14, 2.30) * (1 - nudge);
+    // Keep the blade cleanly visible above each dish's actual surface height:
+    // sandwich crest (~0.25), greens bowl (~0.16), cedar nigiri board (~0.032).
+    const baseY = slicing ? 0.202 : greens ? 0.155 : fish ? 0.046 : 0.018;
+    const ampY = slicing ? 0.062 : greens ? 0.060 : 0.058;
+
+    knifePitch = -0.16 * lift + 0.05 * (1 - lift) * (1 - nudge) - 0.08 * nudge;
+    knifeYaw = (slicing ? 0.36 : 0.38) - 0.08 * nudge;
+    knifeRoll = slicing ? 0.30 : 0.26;
+    const edgeDrop = Math.max(0.174 * Math.sin(knifePitch), -0.056 * Math.sin(knifePitch));
+    knifeX = -0.026 + 0.016 * cutAdvance - 0.012 * nudge;
+    knifeY = benchY + baseY + ampY * lift + 0.030 * nudge + edgeDrop;
+    knifeZ = (slicing ? 0.518 : fish ? 0.514 : 0.508) - 0.018 * lift + 0.012 * (1 - lift);
+    // Guide hand stays cleanly outside the sandwich/bowl rim and well clear of the blade.
+    leftX = (slicing ? 0.150 : greens ? 0.155 : 0.125) + 0.016 * cutAdvance;
+    leftY = benchY + (slicing ? 0.162 : greens ? 0.138 : fish ? 0.068 : 0.052) + 0.014 * nudge;
+    leftZ = (slicing ? 0.515 : greens ? 0.525 : 0.505) + 0.012;
+    leanExtra = 0.016 * (1 - lift);
+    torsoTwist = -0.022 * lift;
+    headYaw = -0.05 + 0.06 * nudge;
+  }
+
+  plantStance(actor, -0.014 + 0.008 * leanExtra, 0.030, 0.18 + leanExtra, 0.03 + torsoTwist, 0.036);
+  rotate(actor, 'Spine', 0.12 + leanExtra, 0.03 + torsoTwist, 0.010);
+  rotate(actor, 'Chest', 0.020, -0.028 + torsoTwist);
+  rotate(actor, 'Neck', -0.04);
+  rotate(actor, 'Head', 0.29 + leanExtra * 0.6, headYaw);
+
+  toolAt(actor, knifeX, knifeY, knifeZ, knifePitch, knifeYaw, knifeRoll, knife);
+  // Pinch-grip just behind the steel bolster so both the ebony handle butt and gleaming blade read cleanly.
+  grip(actor, 'Right', 0, 0.0285, -0.088, -1.04 + knifePitch * 0.75, knifeYaw * 0.85, -0.16 + knifeRoll * 0.35, knife);
+  // Left hand curls in a relaxed culinary guide grip beside the food, clear of the steel edge.
+  reach(actor, 'Left', leftX, leftY, leftZ, -1.22, -0.20, 0.24);
+  return true;
+}
+
 export function atToolStation(model,station){
   return (model==='artisan-chef' && station==='kitchen') ||
     (model==='lounge-mixologist-bartender' && ['bar','barNorth','barSouth'].includes(station)) ||
@@ -244,6 +343,7 @@ function setDownLoad(actor, t, context) {
 }
 
 export function characterMotion(actor,pose,seconds,context,make) {
+  if (actor.chefKnife) actor.chefKnife.visible = false;
   const id = context.id ?? actor.object.name;
   if (actor.motionId !== id) {
     actor.motionId = id;
@@ -268,6 +368,7 @@ export function characterMotion(actor,pose,seconds,context,make) {
   // Set both shoulders explicitly, so a random access sample equals continuous playback.
   rotate(actor,'RightShoulder',0,0,.012);rotate(actor,'LeftShoulder',0,0,-.024);
   if(actor.object.name==='housekeeping-attendant' && /room\d+Bed$/.test(context.station))return clean(actor,t,context.station);
+  if(cuttingAtBench(actor.object.name,pose,context) && chopAtBench(actor,t,context,make))return;
   if(context.workMethod==='oven'||context.workMethod==='pour'){ handleAtStation(actor,t,context); applySocialGaze(actor,context); return; }
   if(atToolStation(actor.object.name,context.station)){
     switch(actor.object.name){
