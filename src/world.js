@@ -121,8 +121,6 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   const carriedProps = {
     Housekeeper: { id:'folded-linen-bundle', width:.48, y:.86, z:.32 },
     Porter: { id:'detachable-supply-crate', width:.49, y:.85, z:.31 },
-    Guest: { id:'silver-room-service-cloche', width:.34, y:.86, z:.32 },
-    Diner: { id:'silver-room-service-cloche', width:.34, y:.86, z:.32 },
   };
   function ensure(id){
     if(loadedIds.has(id))return true;

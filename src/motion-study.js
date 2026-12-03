@@ -58,7 +58,8 @@ async function openStudy() {
   function resetView() {
     controls.target.set(0, .92, .18);
     const station = byId('motion-station').value;
-    if (station === 'bar') camera.position.set(1.11, 2.81, 3.61);
+    if (station === 'trays') camera.position.set(2.30, 1.99, 3.05);
+    else if (station === 'bar') camera.position.set(1.11, 2.81, 3.61);
     else if (station === 'guests') camera.position.set(-3.00, 3.65, .53);
     else camera.position.set(-3.24, 2.81, 1.78);
     camera.zoom = 1;

@@ -131,12 +131,12 @@ try{
   if(await page.locator('#motion-play').getAttribute('aria-pressed')==='true')await page.locator('#motion-play').click();
   await page.locator('#motion-scrub').fill('5.5');
   const still=await text('motion-clock');assert.match(still,/5\.5/);
-  for(const [station,title] of [['bar','Mixing a drink'],['housekeeping','Making the bed'],['guests','Waiting for the shuttle'],['breakfast','Berry tart and juice'],['dinner','Roast and sparkling wine'],['reception','Settling a folio']]){
+  for(const [station,title] of [['bar','Mixing a drink'],['housekeeping','Making the bed'],['guests','Waiting for the shuttle'],['trays','Taking the tray inside'],['breakfast','Berry tart and juice'],['dinner','Roast and sparkling wine'],['reception','Settling a folio']]){
     await page.locator('#motion-station').selectOption(station);
     await page.getByRole('heading',{name:title,exact:true}).waitFor();
   }
   await checkImage('motion-reception','#motion-world');
-  console.log('Verified the seven paired character motion scenes in the production build.');
+  console.log('Verified the eight paired character motion scenes in the production build.');
   await page.locator('#motion-play').click();
   await page.waitForFunction(t=>document.querySelector('#motion-clock').textContent!==t,await text('motion-clock'));
   await page.locator('#motion-reset').click();

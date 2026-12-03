@@ -7,7 +7,7 @@ import { dishModels } from '../src/dining-menu.js';
 import { collectMotionSamples } from '../src/motion-study-samples.js';
 import { makeStage, showSample } from '../src/motion-study-stage.js';
 
-test('both deformed shoes meet the rendered motion-study floor throughout each sampled activity', async t => {
+test('stationary shoes and the supporting foot of a stride meet the rendered motion-study floor', async t => {
   const base = new URL('../public/models/', import.meta.url);
   const fetchRemote = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', async (url, ...args) => {
@@ -35,6 +35,7 @@ test('both deformed shoes meet the rendered motion-study floor throughout each s
       const person = sample.person;
       poseModel(stage.actor, actorPose(person), time, person);
       stage.scene.updateMatrixWorld(true);
+      const clearances=[];
       for (const foot of feet) {
         const sole = new Vector3(0, Infinity, 0);
         for (const index of foot.vertices) {
@@ -46,9 +47,11 @@ test('both deformed shoes meet the rendered motion-study floor throughout each s
         const [floor] = ray.intersectObject(stage.ground);
         assert.ok(floor, 'No floor under ' + foot.name);
         const distance = sole.y - floor.point.y;
-        assert.ok(Math.abs(distance) < .005,
+        clearances.push(distance);
+        assert.ok(distance > -.005 && (person.moving || distance < .005),
           person.role + ' ' + person.state + ' at ' + time + 's ' + foot.name + ' clears floor by ' + distance + ' m');
       }
+      assert.ok(Math.min(...clearances)<.005, 'one foot supports every sample of the stride');
     }
   }
   releaseModel(stage.actor);

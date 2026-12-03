@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 import * as T from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 
-export const REVISION = 'eef001e5b78282ccaa37ac0219dd761afa23aa2b';
+export const REVISION = 'b0c29beb6b70b7bd449b474a3a93c703f7339ad7';
 const ids = `
   freestanding-soaking-tub modern-canopy-bed folding-luggage-rack modern-writing-desk arched-floor-mirror brass-arc-floor-lamp tufted-foot-bench compact-minibar-fridge
   upholstered-king-bed panel-twin-bed fluted-nightstand-lamp open-wardrobe-closet
@@ -36,34 +36,35 @@ const parts = {
   'folded-linen-bundle': { model: 'rolling-laundry-hamper', node: 'LinenBundle', title: 'Folded Linen Bundle', tags: ['linen', 'laundry', 'housekeeping', 'detachable'] },
 };
 
-// Hotel casting reuses the source role’s wardrobe colors and records its visible features.
+// Each role keeps its catalog wardrobe colors. Proportion is the Foundry recipe’s shoulder-to-height scale.
 const uniforms = {
   reception: 'staff service lobby front-desk receptionist jacket uniform',
-  porter: 'staff service lobby porter bellhop cap uniform',
+  porter: 'staff service lobby porter bellhop cap jacket uniform',
   housekeeping: 'staff service housekeeping cleaning apron uniform',
   maintenance: 'staff service maintenance technician cap uniform',
   dining: 'staff service restaurant dining waiter apron serving-tray cloche uniform',
-  bar: 'staff service restaurant bar bartender apron uniform',
-  chef: 'staff service restaurant kitchen chef culinary apron toque uniform',
-  resort: 'guest traveler resort summer vacation casual',
-  evening: 'guest formal evening gala jacket',
+  bar: 'staff service restaurant bar bartender apron waistcoat bow-tie uniform',
+  chef: 'staff service restaurant kitchen chef culinary jacket neckerchief toque uniform',
+  resort: 'guest traveler resort summer vacation sun-hat casual',
+  evening: 'guest formal evening gala skirt shawl',
   leisure: 'guest leisure lounge jacket',
   business: 'guest traveler business suit jacket',
-  travel: 'guest traveler backpacker travel casual',
+  travel: 'guest traveler backpacker backpack travel casual',
 };
+const castVariation = 'hotel-cast';
 const cast = {
-  'front-desk-receptionist': ['reception', 'umber', 'bun'],
-  'hotel-bellhop-porter': ['porter', 'sienna', 'crop'],
-  'housekeeping-attendant': ['housekeeping', 'ebony', 'bun'],
-  'facility-maintenance-tech': ['maintenance', 'peach', 'silver'],
-  'formal-dining-waiter': ['dining', 'olive', 'crop'],
-  'lounge-mixologist-bartender': ['bar', 'sienna', 'curls'],
-  'artisan-chef': ['chef', 'umber', 'crop'],
-  'summer-resort-vacationer': ['resort', 'olive', 'curls'],
-  'formal-evening-gala-guest': ['evening', 'ebony', 'bob'],
-  'luxury-first-class-guest': ['leisure', 'peach', 'silver'],
-  'business-flyer': ['business', 'sienna', 'bun'],
-  'backpacker-traveller': ['travel', 'umber', 'bob'],
+  'front-desk-receptionist': ['reception', 'umber', 'bun', 0.97],
+  'hotel-bellhop-porter': ['porter', 'sienna', 'crop', 1.05],
+  'housekeeping-attendant': ['housekeeping', 'ebony', 'bun', 1.02],
+  'facility-maintenance-tech': ['maintenance', 'peach', 'silver', 1.1],
+  'formal-dining-waiter': ['dining', 'olive', 'crop', 0.97],
+  'lounge-mixologist-bartender': ['bar', 'sienna', 'curls', 1.06],
+  'artisan-chef': ['chef', 'umber', 'crop', 1.11],
+  'summer-resort-vacationer': ['resort', 'olive', 'curls', 0.99],
+  'formal-evening-gala-guest': ['evening', 'ebony', 'bob', 0.95],
+  'luxury-first-class-guest': ['leisure', 'peach', 'silver', 1.06],
+  'business-flyer': ['business', 'sienna', 'bun', 1],
+  'backpacker-traveller': ['travel', 'umber', 'bob', 1.04],
 };
 
 class BinaryReader {
@@ -80,16 +81,18 @@ function flattenedModel(source) {
   let sourceSkin;
   source.traverse(object => { if (object.isSkinnedMesh) sourceSkin = object; });
   const bones = [...(sourceSkin?.skeleton.bones ?? [])];
-  // The rigid dish is an independently authored detachable. A dedicated joint lets each
-  // waiter pick it up without adding a draw call or changing other actors' geometry.
-  const tray = source.getObjectByName('ServingTray');
-  if (sourceSkin && tray) bones.push(tray);
+  // Separately authored rigid accessories can be put away during a shift
+  // without another draw call or affecting the rest of the guest's clothing.
+  if (sourceSkin) for (const name of ['ServingTray', 'TravelPack', 'ResortHat']) {
+    const accessory = source.getObjectByName(name);
+    if (accessory) bones.push(accessory);
+  }
   const boneIndex = new Map(bones.map((bone, index) => [bone, index]));
   const position = [], normal = [], color = [], joints = [], weights = [];
   const opaque = [], glass = [];
   const point = new T.Vector3(), direction = new T.Vector3(), pigment = new T.Color();
   const normalMatrix = new T.Matrix3(), transform = new T.Matrix4(), instance = new T.Matrix4();
-  let originalTriangles = 0;
+  let originalTriangles = 0, crown = -Infinity;
 
   function append(mesh, matrix, instanceTint) {
     const geometry = mesh.geometry;
@@ -114,6 +117,7 @@ function flattenedModel(source) {
           point.fromBufferAttribute(attr.position, sourceIndex).applyMatrix4(matrix);
           direction.fromBufferAttribute(attr.normal, sourceIndex).applyNormalMatrix(normalMatrix);
           position.push(point.x, point.y, point.z);
+          if (sourceSkin && material.name === 'Skin') crown = Math.max(crown, point.y);
           normal.push(direction.x, direction.y, direction.z);
           pigment.copy(material.color);
           if (material.vertexColors && attr.color) pigment.multiply(new T.Color().fromBufferAttribute(attr.color, sourceIndex));
@@ -153,9 +157,12 @@ function flattenedModel(source) {
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
   geometry.setAttribute('color', new T.Uint16BufferAttribute(color, 3, true));
   geometry.setIndex([...opaque, ...glass]);
-  const stone = new T.MeshStandardMaterial({ name: 'Foundry finishes', vertexColors: true, roughness: 0.76, metalness: 0.08 });
+  // The service-character references share a single matte, nonmetallic vertex-color finish.
+  const finish = sourceSkin ? { name: 'Matte cloth and skin', roughness: .85, metalness: 0 }
+    : { name: 'Foundry finishes', roughness: .76, metalness: .08 };
+  const solid = new T.MeshStandardMaterial({ ...finish, vertexColors: true });
   const transparent = new T.MeshStandardMaterial({ name: 'Glazing', vertexColors: true, transparent: true, opacity: 0.46, roughness: 0.22, depthWrite: false });
-  const material = glass.length ? [stone, transparent] : stone;
+  const material = glass.length ? [solid, transparent] : solid;
   if (glass.length) {
     geometry.addGroup(0, opaque.length, 0);
     geometry.addGroup(opaque.length, glass.length, 1);
@@ -191,7 +198,9 @@ function flattenedModel(source) {
   assert.ok(bounds.min.distanceTo(box.min) < 0.002 && bounds.max.distanceTo(box.max) < 0.002,
     'Optimized geometry must reproduce source bounds');
   assert.equal(geometry.index.count / 3, originalTriangles);
-  return { root, bounds, triangles: originalTriangles, joints: bones.length };
+  const bodyHeight = sourceSkin ? crown - bounds.min.y : undefined;
+  if (sourceSkin) assert.ok(bodyHeight > 0 && Number.isFinite(bodyHeight), 'Missing anatomical crown');
+  return { root, bounds, triangles: originalTriangles, joints: bones.length, bodyHeight };
 }
 
 // Sample the source walk cycle so the supporting foot stays on the floor at hotel scale.
@@ -211,7 +220,7 @@ function contactOffsets(root, clip, floor) {
 export async function bakeModels(source, output) {
   globalThis.FileReader ??= BinaryReader;
   const sdk = name => pathToFileURL(join(source, 'dist', 'sdk', name + '.js')).href;
-  const { catalog, createAsset, registerPack } = await import(sdk('core'));
+  const { catalog, createAsset, registerPack, resolveVariationRecipe } = await import(sdk('core'));
   const loaded = new Set();
   const records = {};
   await mkdir(output, { recursive: true });
@@ -229,9 +238,10 @@ export async function bakeModels(source, output) {
       loaded.add(entry.pack);
     }
     const wardrobe = role ? catalog.find(item => item.id === id) : undefined;
-    const appearance = role ? { params: { outfit: role[0], complexion: role[1], hair: role[2] },
-      primary: wardrobe.recipe.primary, accent: wardrobe.recipe.accent } : undefined;
-    const original = createAsset({ ...entry.recipe, ...appearance, quality: 'standard', detail: true });
+    const recipe = role ? resolveVariationRecipe(sourceId, castVariation) : entry.recipe;
+    const appearance = role ? { variation: recipe.variation, params: { ...recipe.params, outfit: role[0], complexion: role[1], hair: role[2] },
+      proportion: role[3], primary: wardrobe.recipe.primary, accent: wardrobe.recipe.accent } : undefined;
+    const original = createAsset({ ...recipe, ...appearance, quality: 'standard', detail: true });
     let model = original;
     if (part) {
       const [node, ...path] = part.node.split('/');
@@ -294,7 +304,7 @@ export async function bakeModels(source, output) {
     await writeFile(join(output, id + '.glb.gz'), packed);
     records[id] = { title: wardrobe?.recipe.name ?? part?.title ?? entry.recipe.name, code: entry.code,
       ...(part ? { sourceModel: sourceId, sourcePart: part.node, ...(part.pick ? {sourceRegion:part.pick}: {}), ...(part.sourceVertices ? {sourceVertices:part.sourceVertices}: {}) } : {}),
-      ...(role ? { sourceModel: sourceId, roleTemplate: id, appearance } : {}),
+      ...(role ? { sourceModel: sourceId, roleTemplate: id, appearance, bodyHeight: body.bodyHeight } : {}),
       ...(moving.length ? { movableParts: moving.map(piece => piece.name) } : {}),
       tags: role ? ['character', 'hotel', 'hospitality', 'human', 'humanoid', ...uniforms[role[0]].split(' ')].sort()
         : part?.tags ?? entry.tags, pack: entry.pack, triangles, joints,

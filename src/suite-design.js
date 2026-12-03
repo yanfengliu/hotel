@@ -13,9 +13,9 @@ export const suiteDesigns = {
 
 // Pillow center and upper-back inclination on each original mattress.
 export const pillowFit = {
-  'panel-twin-bed': { x:0, z:.04, incline:.25 },
-  'upholstered-king-bed': { x:.22, z:-.04, incline:.41 },
-  'modern-canopy-bed': { x:.22, z:-.08, incline:.37 },
+  'panel-twin-bed': { x:0, z:.04, incline:.25, quiltHeight:0 },
+  'upholstered-king-bed': { x:.22, z:.005, incline:.365, quiltHeight:.015 },
+  'modern-canopy-bed': { x:.22, z:-.08, incline:.37, quiltHeight:0 },
 };
 
 export function getSuiteLayout(room) {

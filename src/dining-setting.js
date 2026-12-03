@@ -1,7 +1,7 @@
 import { Box3, Group, MathUtils, Vector3 } from 'three';
 import { suiteDesigns } from './suite-design.js';
 import { dishes } from './dining-menu.js';
-import { reach, rotate } from './character-pose.js';
+import { reach, rotate, sides } from './character-pose.js';
 
 // All locations are relative to the seated actor, facing +Z. Tabletops are
 // measured on the actual dining, bar and guest-room furniture.
@@ -51,7 +51,26 @@ export function diningBeat(seconds,variation,bar=false) {
   return {sip,lift,grip,turn:t/period,loaded:t>=1.12 && t<2.83};
 }
 
+// The flared plate is 34 cm wide; at 14 cm from its center the underside
+// sits 11 mm above its base. Both palms support it from below at the waist.
+function carryGuestTray(actor, pose, person, make) {
+  const carrying=(pose==='walk-carry'||pose==='carry') && (person.role==='Guest'||person.role==='Diner');
+  if (!carrying) {
+    actor.roomTray?.removeFromParent();
+    return;
+  }
+  const tray=actor.roomTray??=make('silver-room-service-cloche',{width:.34});
+  if (!tray.parent) actor.object.add(tray);
+  tray.position.set(0,actor.height*.60+actor.pivot.position.y,.32);
+  const palmY=tray.position.y+.011-.045*actor.pivot.scale.y;
+  for (const side of sides) {
+    const sign=side==='Left'?1:-1;
+    reach(actor,side,sign*.145,palmY,tray.position.z,-1.23,0,-sign*.72);
+  }
+}
+
 export function updateDining(actor,pose,seconds,person,make) {
+  carryGuestTray(actor,pose,person,make);
   if(pose!=='sit' || !person.meal) {
     if(actor.place){actor.place.group.removeFromParent();actor.place=null;}
     return;

@@ -52,6 +52,21 @@ function stationFurniture(props, person) {
   return [];
 }
 
+function roomServiceSamples() {
+  const simulation=createSimulation();
+  simulation.requestRoomService();
+  const samples=[];
+  for (let step=0; step<300 && samples.length<2; step++) {
+    const {agents,minute}=simulation.snapshot();
+    const person=samples.length===0 ? agents.find(a=>a.role==='Server' && a.state==='handoff')
+      : agents.find(a=>a.moving && a.state==='toRoomMeal');
+    if (person) samples.push({person, minute, props:[], title:samples.length?'Taking the tray inside':'Offering the tray'});
+    simulation.advance(.1);
+  }
+  if (samples.length!==2) throw new Error('Missing room-service tray handoff');
+  return samples;
+}
+
 // Keep the shown pose, heading, floor height and furniture alignment tied to the actual first shift.
 export function collectMotionSamples() {
   const props = furnishings();
@@ -75,5 +90,6 @@ export function collectMotionSamples() {
     simulation.advance(.5);
   }
   if (pending.length) throw new Error('Missing hotel motion sample for ' + pending[0].key);
+  result.trays=roomServiceSamples();
   return result;
 }

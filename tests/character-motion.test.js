@@ -18,7 +18,7 @@ const fixtureIds=['cast-iron-gas-range','fluted-cocktail-bar-counter','panel-twi
 before(async () => {
   const old = globalThis.fetch;
   globalThis.fetch = async url => new Response(await readFile(new URL('../public/'+url.slice(2),import.meta.url)));
-  try { await loadModels([...Object.values(cast).map(([model])=>model),...fixtureIds]); }
+  try { await loadModels([...Object.values(cast).map(([model])=>model),...fixtureIds,'backpacker-traveller','summer-resort-vacationer']); }
   finally { globalThis.fetch=old; }
 });
 
@@ -178,4 +178,20 @@ test('the server extends a level supported tray on handoff and it disappears whe
   assert(forward.z>carry.z+.15 && forward.y<carry.y-.04);
   near(new T.Vector3(0,1,0).applyQuaternion(tray.getWorldQuaternion(new T.Quaternion())).y,1,.001,'level tray');
   sample(1,'walk');assert.equal(tray.scale.x,0);
+});
+
+test('the chef’s toque adds height and guest accessories follow changes of activity', () => {
+  const chef = specimen('chef').object, guest = makeModel('summer-resort-vacationer', {height: 1.66});
+  const backpacker = makeModel('backpacker-traveller', {height: 1.66});
+  // Crown-to-floor stature matches across people; the chef's fluted toque sits above it.
+  const sameHeightChef = makeModel(chef.name, {height: 1.66});
+  near(vertex(sameHeightChef,'Head').y, vertex(guest,'Head').y, .001, 'eye line independent of hat');
+  const top = new T.Box3().setFromObject(sameHeightChef,true).max.y;
+  assert.ok(top>1.85,'the toque must add visible height');
+  for (const [pose, pack, hat] of [['walk',1,1],['sit',0,1],['sleep',0,0],['idle',1,1]]) {
+    poseModel(guest,pose,0);
+    poseModel(backpacker,pose,0);
+    assert.deepEqual(guest.getObjectByName('ResortHat').scale.toArray(), Array(3).fill(hat), pose);
+    assert.deepEqual(backpacker.getObjectByName('TravelPack').scale.toArray(), Array(3).fill(pack), pose);
+  }
 });

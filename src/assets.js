@@ -67,10 +67,12 @@ export function makeModel(id, size = {}) {
   const { entry, scene, clips } = template;
   const dimensions = modelDimensions(id);
   const specified = ['width','height','depth'].find(key => size[key] !== undefined);
-  const uniform = specified ? size[specified] / dimensions[specified] : 1;
+  // A person's height is measured to the crown. Hats and toques add height above it.
+  const fit = entry.bodyHeight ? { ...dimensions, height: entry.bodyHeight } : dimensions;
+  const uniform = specified ? size[specified] / fit[specified] : 1;
   const scale = new T.Vector3(
     size.width === undefined ? uniform : size.width / dimensions.width,
-    size.height === undefined ? uniform : size.height / dimensions.height,
+    size.height === undefined ? uniform : size.height / fit.height,
     size.depth === undefined ? uniform : size.depth / dimensions.depth,
   );
   const content = entry.joints ? cloneRig(scene) : scene.clone(true);
@@ -95,7 +97,7 @@ export function makeModel(id, size = {}) {
     const tool = kit ? makeModel(kit[0],{height:kit[1]}) : null;
     if (tool) { tool.visible=false; object.add(tool); }
     actors.set(object, { object, pivot, bones, mixer, feet, tool, actions: new Map(clips.map(clip => [clip.name, mixer.clipAction(clip)])),
-      pose: '', walkGround: entry.walkGround, height: dimensions.height * scale.y, depth: dimensions.depth * scale.z });
+      pose: '', walkGround: entry.walkGround, height: fit.height * scale.y, depth: dimensions.depth * scale.z });
   }
   applyRoomFinish(object,size);
   if(size.table)finishDiningTable(object,size.table);
@@ -141,6 +143,8 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
     actor.pivot.position.set(0, 0, 0);
     const dish = actor.bones.get('ServingTray');
     if (dish) dish.bone.scale.setScalar(pose === 'carry' || pose === 'walk-carry' ? 1 : 0);
+    actor.bones.get('TravelPack')?.bone.scale.setScalar(pose === 'sit' || pose === 'sleep' ? 0 : 1);
+    actor.bones.get('ResortHat')?.bone.scale.setScalar(pose === 'sleep' ? 0 : 1);
     actor.pose = pose;
     if (walking) actor.actions.get('Walk')?.reset().play();
     if (pose === 'sit') {

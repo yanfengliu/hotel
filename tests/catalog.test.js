@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Vector3 } from 'three';
 import { positions } from '../src/sim-operations.js';
 import { furnishings } from '../src/world-architecture.js';
 
@@ -12,6 +14,26 @@ test('every furnishing and employee resolves to a local catalog entry',()=>{
   for(const id of [...furnishings().map(f=>f.id),...positions.map(p=>p[3])])assert.ok(manifest.models[id],id);
   assert.match(manifest.revision,/^[0-9a-f]{40}$/);assert.equal(manifest.license,'MIT');
 });
+
+// Read the shipped geometry through the same loader as the game. glTF has no
+// flatShading flag: smooth vertex normals would round the cheek, hair and coat planes.
+async function checkCastSurface(binary, id) {
+  const { scene } = await new GLTFLoader().parseAsync(binary, '');
+  const skin = scene.getObjectByProperty('isSkinnedMesh', true);
+  assert.ok(skin, id);
+  assert.equal(skin.material.vertexColors, true, id);
+  assert.equal(skin.material.roughness, .85, id);
+  assert.equal(skin.material.metalness, 0, id);
+  const { index, attributes: { normal } } = skin.geometry;
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    a.fromBufferAttribute(normal, index.getX(i));
+    b.fromBufferAttribute(normal, index.getX(i + 1));
+    c.fromBufferAttribute(normal, index.getX(i + 2));
+    assert.ok(a.distanceToSquared(b) < 1e-8 && a.distanceToSquared(c) < 1e-8,
+      id + ' has smoothed corners on triangle ' + i / 3);
+  }
+}
 
 test('the catalog matches the packed bytes, self-contained glTF and human rig tags',async()=>{
   const ids=Object.keys(manifest.models);
@@ -28,9 +50,27 @@ test('the catalog matches the packed bytes, self-contained glTF and human rig ta
     assert.ok([...(doc.buffers||[]),...(doc.images||[])].every(r=>!r.uri||r.uri.startsWith('data:')),id+' has an external resource');
     if(entry.tags.includes('human')){
       assert.ok(!entry.tags.includes('robot'),id);assert.equal(entry.sourceModel,'hospitality-person',id);
+      assert.equal(entry.appearance.variation, 'hotel-cast', id);
+      assert.equal(entry.appearance.params.cut, 'faceted', id);
+      await checkCastSurface(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), id);
       assert.ok(doc.skins?.length>0,id);assert.ok(doc.animations?.some(clip=>clip.name==='Walk'),id);
       assert.ok(doc.animations?.some(clip=>clip.name==='Idle'),id);appearances.push(JSON.stringify(entry.appearance));
     }
   }
   assert.ok(new Set(appearances).size>=12,'Expected a distinct cast for seven staff roles and five guest appearances');
+});
+
+test('the cast describes its visible wardrobe', () => {
+  const wardrobe = {
+    'artisan-chef': { has: ['toque', 'jacket', 'neckerchief'], absent: ['apron'] },
+    'formal-evening-gala-guest': { has: ['shawl', 'skirt'], absent: ['jacket'] },
+    'backpacker-traveller': { has: ['backpack'] },
+    'summer-resort-vacationer': { has: ['sun-hat'] },
+    'lounge-mixologist-bartender': { has: ['waistcoat', 'apron', 'bow-tie'] },
+  };
+  for (const [id, {has, absent = []}] of Object.entries(wardrobe)) {
+    const {tags} = manifest.models[id];
+    for (const tag of has) assert.ok(tags.includes(tag), id + ' is missing ' + tag);
+    for (const tag of absent) assert.ok(!tags.includes(tag), id + ' has an outdated ' + tag);
+  }
 });

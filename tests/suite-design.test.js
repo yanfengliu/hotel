@@ -72,8 +72,8 @@ test('sleeping guests rest their backs on the duvet and heads on the pillow in e
     const ctx={pose:'sleep',state:'sleep',station,y:marker.y};
     // Exercise the shared body and different hairstyles on all three beds,
     // then one guest in each remaining room, including the mirrored layouts.
-    for(const id of i<3?guests:[guests[i%guests.length]]){
-      const guest=makeModel(id,{height:1.66+(i%4)*.023});
+    for(const id of i<3?guests:[guests[i%guests.length]])for(const height of i<3?[1.66,1.729]:[1.66+(i%4)*.023]){
+      const guest=makeModel(id,{height});
       guest.position.set(marker.sleepAt.x,actorElevation(ctx),marker.sleepAt.z);
       poseModel(guest,'sleep',0,ctx);guest.updateMatrixWorld(true);
       const skin=guest.getObjectByProperty('isSkinnedMesh',true),v=new Vector3(),a=skin.geometry.attributes;

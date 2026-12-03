@@ -108,27 +108,32 @@ function checkIn(actor,t) {
   rotate(actor,'LeftHand',.08,-.09);
 }
 
-function backSupportHeight(actor) {
+function sleepSupport(actor) {
   const skin=actor.object.getObjectByProperty('isSkinnedMesh',true);
   // A bun or hat may extend behind the body. Align the back of the torso
   // with the duvet, and let the neck follow the height of the real pillow.
   const a=skin.geometry.attributes;
   const spine=skin.skeleton.bones.findIndex(b=>b.name==='Spine');
   const chest=skin.skeleton.bones.findIndex(b=>b.name==='Chest');
-  let rear=Infinity;
+  const head=skin.skeleton.bones.findIndex(b=>b.name==='Head');
+  let rear=Infinity, headRear=Infinity;
   for(let i=0;i<a.position.count;i++){
     const joint=a.skinIndex.getX(i);
     if(joint===spine||joint===chest)rear=Math.min(rear,a.position.getZ(i));
+    if(joint===head)headRear=Math.min(headRear,a.position.getZ(i));
   }
-  return -(actor.pivot.children[0].position.z+rear)*actor.pivot.scale.z;
+  // Longer hair at the nape lifts the head relative to the shoulder contact.
+  return { back: -(actor.pivot.children[0].position.z+rear)*actor.pivot.scale.z,
+    neck: Math.atan2(Math.max(0,rear-headRear), .25) };
 }
 
 function restOnPillow(actor,station) {
   const design=suiteDesigns[/room(\d+)Bed/.exec(station)?.[1]];
   if(!design)return;
-  actor.pivot.position.y=actor.backSupportHeight??=backSupportHeight(actor);
-  const incline=pillowFit[design.bed].incline;
-  rotate(actor,'Spine',.035);rotate(actor,'Chest',incline);rotate(actor,'Neck',.12+incline*.45);
+  const support=actor.sleepSupport??=sleepSupport(actor);
+  const fit=pillowFit[design.bed];
+  actor.pivot.position.y=support.back+fit.quiltHeight;
+  rotate(actor,'Spine',.035);rotate(actor,'Chest',fit.incline);rotate(actor,'Neck',.12+fit.incline*.45+support.neck);
   // Loosen the arms and allow the far knee to open slightly against the quilt.
   rotate(actor,'LeftArm',-.09,.012,-.08);rotate(actor,'LeftForeArm',-.24,-.06);
   rotate(actor,'RightArm',-.16,-.02,.13);rotate(actor,'RightForeArm',-.54,.20);
@@ -148,8 +153,9 @@ function clean(actor,t,station) {
   rotate(actor,'Chest',.045,-.12*stroke);
   rotate(actor,'Neck',-.23);rotate(actor,'Head',.20,-.14+.28*stroke);
   // One palm holds the edge in place as the other smooths the duvet and lifts on return.
-  reach(actor,'Left',.189,top+.027,.443,-1.43,-.07,.045);
-  reach(actor,'Right',-.194+.258*stroke,top+.027+.075*lift,.437+.088*stroke,
+  const palmHeight = .045 * actor.pivot.scale.y;
+  reach(actor,'Left',.189,top+palmHeight,.443,-1.43,-.07,.045);
+  reach(actor,'Right',-.194+.258*stroke,top+palmHeight+.075*lift,.437+.088*stroke,
     -1.44+.31*lift,.24+.23*stroke,-.045);
 }
 

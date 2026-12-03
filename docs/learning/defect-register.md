@@ -19,3 +19,7 @@ Every occupied place showed the same baked tea set and covered entrée, regardle
 ## The guest wing repeated one room and vertical trackpad swipes orbited
 
 The eight suites now have authored windows, furniture arrangements, linens and lamp placement. The game camera and room register reach individual suites. A two-finger swipe follows its dominant axis; browser checks measure vertical zoom and horizontal orbit on real projected landmarks.
+
+## The hotel cast lost the facial shapes and material finish of the PolyFork references
+
+The earlier bodies had smooth normals, and the hotel baker applied a partly metallic finish to skin and cloth. The hotel now resolves the versioned Hotel Cast recipe. Catalog tests inspect the shipped geometry, including its face normals, matte material, correct human identity and visible wardrobe tags. During room service the old carry pose also left both guest palms above the cloche. The guest tray study replays the server offering the tray and the guest carrying it inside. Contact checks use the exported tray and hands at hotel guest heights and through the stride.
