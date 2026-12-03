@@ -53,28 +53,62 @@ for (const room of data.rooms) {
 }
 let speed = Number(byId('speed').value);
 const cashAmount = n => Math.abs(n-Math.round(n))<0.004 ? money(n) : n.toLocaleString('en-US',{style:'currency',currency:'USD'});
-function roomButton(room, compact) {
-  const btn = el('button'); btn.dataset.room = room.id;
-  btn.title='Room '+room.id+' · '+suiteDesigns[room.id].name+' · '+upper(room.status)+(room.guest?' · '+room.guest:'');
-  btn.setAttribute('aria-label',btn.title);
+const whereabouts = {
+  planned:'At hotel', outbound:'Heading out', away:'In town', returning:'Returning',
+  complete:'Back at hotel', checkout:'At hotel', settling:'At hotel',
+};
+function tripLine(room) {
+  const trip=room.routine;
+  if (!trip) return '';
+  switch (trip.phase) {
+    case 'planned': return 'Leaves '+time(trip.departAt)+' · '+trip.destination;
+    case 'outbound':
+    case 'away': return trip.destination+' · due back '+time(trip.returnAt);
+    case 'returning': return 'Returning from '+trip.destination;
+    case 'complete': return 'Visited '+trip.destination;
+    case 'checkout': return 'Check-out '+time(room.departure);
+    default: return '';
+  }
+}
+function roomButton(room, compact, btn=el('button')) {
+  const suite=suiteDesigns[room.id].name, status=upper(room.status);
+  const presence=whereabouts[room.routine?.phase];
+  const route=compact?'':tripLine(room);
+  const title=['Room '+room.id,suite,status,room.guest,
+    !compact && room.routine?.purpose,!compact && presence,route].filter(Boolean).join(' · ');
+  if (btn.title===title) return btn;
+  btn.dataset.room=room.id;
+  btn.title=title;
+  btn.setAttribute('aria-label',title);
   if (compact) { btn.textContent=room.id; btn.className=room.status; }
   else {
-    const details = el('span',undefined,'room-details');
-    details.append(el('span',suiteDesigns[room.id].name,'room-name'));
+    const details=el('span',undefined,'room-details');
+    details.append(el('span',suite,'room-name'));
     if (room.guest) details.append(el('small',room.guest,'room-guest'));
-    btn.append(el('strong',room.id,'room-key'), details, el('small',upper(room.status),'room-status '+room.status));
+    const marker=el('small',presence??status,'room-status '+(room.routine?.phase??room.status));
+    btn.replaceChildren(el('strong',room.id,'room-key'),details,marker);
+    if (route) btn.append(el('span',route,'room-itinerary'));
   }
   return btn;
 }
 function selection() {
-  const box = byId('picked');
+  const box=byId('picked');
   if (!picked) { box.hidden=true; return; }
-  const room = picked.type==='room' && data.rooms.find(r => r.id===picked.id);
-  const person = picked.type==='agent' && data.agents.find(a => a.id===picked.id);
+  const roomPick=picked.type==='room';
+  const room=data.rooms.find(r=>roomPick?r.id===picked.id:r.guestId===picked.id);
+  const person=!roomPick && data.agents.find(a=>a.id===picked.id);
   if (!room && !person) { box.hidden=true; return; }
-  const title = room ? 'Room '+room.id+' · '+suiteDesigns[room.id].name+' · '+upper(room.status) : person.name+' · '+person.role;
-  const detail = room ? [room.guest,room.activity,room.guest?'Folio '+cashAmount(room.folio):null].filter(Boolean).join(' · ') : person.activity;
-  replace('picked',title+detail,()=>[el('strong',title),el('span',detail)]);
+  const suite=room && 'Room '+room.id+' · '+suiteDesigns[room.id].name;
+  const title=roomPick ? suite+' · '+upper(room.status) : (person?.name??room.guest)+' · '+(person?.role??'Guest');
+  const stay=room?.routine;
+  const guestLine=room?.guest && [roomPick?room.guest:suite,stay?.purpose && stay.purpose+' stay'].filter(Boolean).join(' · ');
+  const activity=room?.activity??person.activity;
+  const route=stay && tripLine(room);
+  const folio=room?.guest && 'Folio '+cashAmount(room.folio);
+  const lines=[guestLine,activity,route!==activity && route,folio].filter(Boolean);
+  replace('picked',JSON.stringify([title,...lines]),()=>[
+    el('strong',title),...lines.map(line=>el('span',line,line===route?'picked-itinerary':undefined)),
+  ]);
   box.hidden=false;
 }
 function render() {
@@ -87,7 +121,7 @@ function render() {
     set('clock',clock);
   }
   set('day',day(data.minute));
-  set('occupancy',Number(m.occupancy.toFixed(1))+'%');set('occupied-count',m.occupied+' of 8 rooms occupied');
+  set('occupancy',Number(m.occupancy.toFixed(1))+'%');
   set('ready',m.available);set('ready-label',m.available===1?'room ready':'rooms ready');set('turnover',m.dirty+' dirty · '+m.cleaning+' being cleaned');
   set('covers',m.meals-m.drinks);set('drinks',m.drinks+' drinks served separately');set('cash',cashAmount(f.cash));set('orders-count',service.orders.length);
   set('free-tables',service.freeTables+' / '+service.tables);
@@ -118,7 +152,16 @@ function render() {
   const roomsKey=data.rooms.map(r=>r.status+r.guest).join();
   replace('room-strip',roomsKey,()=>data.rooms.map(r=>roomButton(r,true)));
   if (panel==='rooms') {
-    replace('room-list',roomsKey,()=>data.rooms.map(r=>roomButton(r,false)));
+    const away=data.rooms.filter(r=>r.routine?.phase==='away').length;
+    set('occupied-count',m.occupied+' of '+data.rooms.length+' rooms occupied · '+away+(away===1?' guest':' guests')+' in town');
+    const list=byId('room-list');
+    data.rooms.forEach((room,index)=>{
+      const existing=list.children[index];
+      const row=roomButton(room,false,existing);
+      const selected=picked && (picked.type==='room' ? picked.id===room.id : picked.id===room.guestId);
+      if (selected) row.setAttribute('aria-current','true'); else row.removeAttribute('aria-current');
+      if (!existing) list.append(row);
+    });
     set('arrivals',m.checkIns);set('departures',m.checkOuts);set('desk-wait',m.waiting+' waiting');
   }
   if (panel==='finance') {

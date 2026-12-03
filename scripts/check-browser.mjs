@@ -106,6 +106,12 @@ async function checkBrowser() {
   await page.getByRole('button',{name:'Finance',exact:true}).click();await page.locator('#rate-input').fill('189');await page.getByRole('button',{name:'Set rate'}).click();
   assert.match(await text('feedback'),/189/);assert.match(await text('account-rows'),/Open guest folios/);
   await page.locator('#jump-service').selectOption('750');assert.equal(await text('clock'),'12:30');
+  await page.getByRole('button',{name:'Rooms',exact:true}).click();
+  assert.match(await text('occupied-count'),/[1-8] (guests? )?in town/);
+  const dayRoom=page.locator('#room-list [data-room="103"]');
+  await dayRoom.click();
+  assert.match(await text('picked'),/Jules Hart/);assert.match(await text('picked'),/River Quarter/);
+  assert.match(await text('picked'),/due back/i);
   await page.getByRole('button',{name:'Operations',exact:true}).click();assert.match(await text('service-period'),/Lunch/);
   await page.locator('#view').selectOption('service');await page.locator('#view').selectOption('restaurant');
   await page.locator('#jump-service').selectOption('1125');assert.match(await text('service-period'),/Dinner.*Bar/s);
@@ -129,6 +135,18 @@ async function checkBrowser() {
   await page.locator('#study-play').click();await page.waitForFunction(()=>document.querySelector('#study-clock').textContent!=='10:40');
   await page.locator('#scrub').fill('683');await page.locator('#replay-details-toggle').click();assert.match(await text('study-seats'),/Luca Reyes/);
   await page.getByRole('link',{name:/Return to (the )?hotel/i}).click();await page.waitForFunction(()=>window.__hotelReady);
+  assert.equal((await text('day')).toUpperCase(),'DAY 02');assert.equal(await page.locator('#rate-input').inputValue(),'189');
+  await page.getByRole('link',{name:'A guest’s day',exact:true}).click();
+  await page.waitForFunction(()=>window.__guestDayReady,null,{timeout:75000});
+  await fillsViewport('#day-world');
+  await page.locator('#day-guest').selectOption({label:'Jules Hart · Leisure'});
+  await page.getByRole('button',{name:'In town',exact:true}).click();
+  assert.match(await text('day-detail'),/River Quarter/);
+  await page.getByRole('button',{name:'Returning',exact:true}).click();
+  assert.match(await text('day-activity'),/Returning from River Quarter/);
+  await page.getByRole('button',{name:'Evening',exact:true}).click();
+  assert.match(await text('day-detail'),/Returned/);
+  await page.getByRole('link',{name:'Return to hotel',exact:false}).click();await page.waitForFunction(()=>window.__hotelReady);
   assert.equal((await text('day')).toUpperCase(),'DAY 02');assert.equal(await page.locator('#rate-input').inputValue(),'189');
   await page.getByRole('link',{name:'Character motion',exact:true}).click();
   await page.waitForFunction(()=>window.__motionStudyReady,null,{timeout:75000});
@@ -184,7 +202,7 @@ async function checkBrowser() {
   assert.ok(Math.max(...live)-Math.min(...live)<12,'Live textures must stay bounded over six mornings: '+live);
   console.log('Outstanding WebGL textures across six mornings: '+live.join(', '));
   assert.deepEqual(errors,[]);
-  console.log('Verified both hotel days, management controls, WebGL views and all four behavior studies in the production build.');
+  console.log('Verified both hotel days, management controls, WebGL views and all five behavior studies in the production build.');
 }
 try { await checkBrowser(); } finally {
   await browser?.close();await new Promise(r=>server.close(r));

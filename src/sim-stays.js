@@ -1,5 +1,6 @@
 import { DAY, STEP, person, send, hold, roomStation, restInRoom, minuteOfDay, note, charge, post } from './sim-motion.js';
 
+import { advanceTown, leaveForTown, roomActivity, updateDay } from './sim-itinerary.js';
 import { curbPlaces } from './layout.js';
 
 const names = ['Ada Hill','Remy Chen','Jules Hart','Maya Brooks','Luca Reyes','Isla Grant','Alex Lin','Sofia Park','Theo Lake','Amara James','Noor Evans','Felix Cole','Mina Bell','Sol Rivera','Iris Shah','Juno Scott','Owen Hall','Nia Ellis','Ezra Lee','Clara Singh','Sam Wright','Tess Young','Ravi Fox','Ines Ford'];
@@ -29,6 +30,7 @@ export function seedResidents(s) {
     a.room=room.id; room.guestId=a.id; room.status='occupied';
     a.departAt = i === 6 ? 473 : i < 2 ? 596 + 31*i : DAY * (1 + i%2) + 570 + i*7;
     a.wakeAt= 408 + i*6;
+    updateDay(a,s.now);
     a.quotedRate=(i%3===0 ? s.rate-12 : s.rate);
     hold(a,'sleep','Sleeping in room '+room.id,0,'sleep');
     // Opening folios were earned during the preceding night. Their later settlement
@@ -118,6 +120,8 @@ export function advanceDesk(s) {
     r.status='occupied';r.guestId=a.id;a.room=r.id;
     a.departAt=(Math.floor(s.now/DAY)+a.stayNights)*DAY+565+Math.floor(90*s.random());
     a.wakeAt=s.now;
+    a.checkedInAt=s.now;
+    updateDay(a,s.now);
     s.metrics.checkIns++;
     note(s,'frontdesk',a.name+' checked into '+r.id+' · $'+a.quotedRate+' nightly');
     restInRoom(a);
@@ -147,9 +151,31 @@ export function nightAudit(s) {
   note(s,'finance','Night audit posted '+occupied+' occupied rooms');
 }
 
+function visitLounge(s,a,activity) {
+  const seat=loungeSeat(s);
+  if (!seat) return false;
+  a.loungeSeat=seat;
+  a.loungeActivity=activity;
+  send(a,seat,'toLounge','Walking to the reading lounge');
+  return true;
+}
+
 export function advanceGuests(s,tryMeal) {
   for(const a of s.guests) {
+    updateDay(a,s.now);
     if(a.moving)continue;
+    if(a.room && advanceTown(s,a))continue;
+    if(a.state==='fromTown') {
+      a.routine.phase='complete';
+      note(s,'guest',a.name+' returned from '+a.routine.destination);
+      if(!tryMeal(s,a) && !visitLounge(s,a,a.routine.purpose==='Business'?'Writing up meeting notes':'Reading in the lounge after the outing')) restInRoom(a);
+      continue;
+    }
+    if(a.state==='toPack')hold(a,'packing','Packing for checkout',0);
+    if(a.state==='packing') {
+      if(s.now>=a.departAt)joinDesk(s,a,'out');
+      continue;
+    }
     if(a.state==='fromCurb') {
       a.remaining-=STEP;
       if(a.remaining<=0)joinDesk(s,a,'in');
@@ -181,16 +207,17 @@ export function advanceGuests(s,tryMeal) {
       }
       continue;
     }
-    if(a.state==='toRoom')hold(a,'inRoom','Reading in room '+a.room,0,'sit');
+    if(a.state==='toRoom')hold(a,'inRoom',roomActivity(a,s.now),0,'sit');
     if(a.state==='toBed')hold(a,'sleep','Sleeping in room '+a.room,0,'sleep');
     if(a.state==='sleep') {
       if(s.now>=a.wakeAt)restInRoom(a);
       continue;
     }
     if(a.state==='toLounge') {
-      hold(a,'outing','Reading in the lounge',18+(a.number%5)*5,'sit');
+      hold(a,'outing',a.loungeActivity,18+(a.number%5)*5,'sit');
     }
     if(a.state==='outing') {
+      if(leaveForTown(s,a))continue;
       a.remaining-=STEP;
       if(a.remaining<=0){a.loungeSeat=null;restInRoom(a);}
       continue;
@@ -202,11 +229,14 @@ export function advanceGuests(s,tryMeal) {
       a.wakeAt=(day+(t>=1320?1:0))*DAY+408+(a.number%8)*6;
       send(a,roomStation(a)+'Bed','toBed','Turning in for the night');continue;
     }
+    if (a.departAt-s.now<=22) {
+      send(a,roomStation(a)+'Aisle','toPack','Getting ready to check out');continue;
+    }
+    if(leaveForTown(s,a))continue;
     if(a.departAt-s.now>45 && tryMeal(s,a))continue;
     const outingKey='walk'+day;
     if(!a.meals.has(outingKey) && t>610+(a.number%6)*12 && t<690 && a.departAt-s.now>80) {
-      const seat=loungeSeat(s);
-      if(seat){a.loungeSeat=seat;a.meals.add(outingKey);send(a,seat,'toLounge','Walking to the reading lounge');}
+      if(visitLounge(s,a,'Reading in the lounge'))a.meals.add(outingKey);
     }
   }
   s.guests=s.guests.filter(a=>!a.left);

@@ -23,11 +23,15 @@ Use Node 24 and a desktop browser with WebGL 2. From the hotel checkout run `npm
 | Bar | 17:00–23:00 |
 | Room delivery | 07:00–21:30 |
 
+An occupied room belongs to its registered traveler throughout their stay. Business guests leave for client calls, conferences and project visits. Leisure guests take walking tours, browse the market or visit the museum. Their itineraries change on later days and adapt to short arrival evenings and checkout mornings. Guests walk through the lobby onto the town pavement, spend time off the property, and return to eat, read or settle in for the night. The Rooms panel reports each guest’s plans and expected return. Outings also appear in the shift journal.
+
 Each occupied room represents one registered traveler. The default run uses repeatable arrivals and guest preferences, and new bookings respond to vacancy and the nightly quote. Prices are illustrative US dollars. Food uses a common pantry unit and the shift roster represents staffed positions with relief.
 
 ## Study a guest behavior
 
 [People in motion](motion.html) compares two moments from the hotel side by side. Choose the kitchen, bar, front desk, housekeeping, a guest stay, the room-service tray handoff, or diners during the 08:13 breakfast and 18:48 dinner services. Pause and scrub the clock to inspect foot placement and hand contact, or orbit both views together.
+
+[A guest’s day](guest-day.html) follows one of the opening day’s business or leisure travelers. Jump to the departure, time in town, return or evening. The study uses the same simulation and 3D hotel as the game. The room stays booked while the guest is off the map.
 
 [The reading lounge](study.html) isolates one hour of the same seeded simulation. Scrub between 10:40 and 11:40 to see two seats reserved on approach, occupied and released. At 11:08 Jules and Maya occupy separate sofas. At 11:23 Luca has taken Jules’s place.
 

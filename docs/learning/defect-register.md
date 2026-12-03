@@ -25,3 +25,7 @@ The eight suites now have authored windows, furniture arrangements, linens and l
 The former hotel bodies smoothed away the face planes, and the export gave skin and cloth a metallic finish. The game now reuses twelve publisher meshes, including their faces, painted clothing and hardware. Catalog checks verify source identity, human and wardrobe tags, face geometry, color and credit. Pose checks cover the waiter’s apron through a stride and the guest’s gown when seated.
 
 The larger stock hands, pastry shapes and coat profiles change where objects touch. The room-service study replays the waiter offering a cloche and the guest carrying it inside. Contact checks exercise hands and tray edges through a stride, the breakfast pastry at the lips and fingertips, and the sleeping guest’s head and back against three furnished beds. A side-view study revealed heels hovering as much as 13.5 cm above the quilt on the upholstered king. The lower-body gate measures both heels and the underside of the gown across five guest meshes, four heights and all three bed designs.
+
+## Residents spent almost all day sitting in their rooms
+
+Residents had meals and a short lounge visit but no trip beyond the hotel. Business appointments, sightseeing, time in town and an evening return now share the same stay and folio. The daily-routine checks follow disappearing and returning residents, both public entrances to town, different stay lengths, and checkout. The full-day study and the Chrome gate exercise the room register and the replay through their normal controls.

@@ -1,4 +1,5 @@
 import { DAY, STEP, minuteOfDay, rng, person, advancePath, renderPerson, note, post, roundMoney } from './sim-motion.js';
+import { publicRoutine } from './sim-itinerary.js';
 import { seedResidents, advanceGuests, advanceDesk, nightAudit } from './sim-stays.js';
 import { offerMeal, requestRoomMeal, advanceMeals, serviceSnapshot } from './sim-meals.js';
 import { positions, advanceTraffic, advanceLaundry, advanceStaff, orderSupplies } from './sim-operations.js';
@@ -53,7 +54,7 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
 
   function snapshot() {
     const residual=Math.max(0,s.target-s.now);
-    const active=[...Object.values(s.staff).filter(a=>a.duty),...s.guests.filter(a=>!a.left)];
+    const active=[...Object.values(s.staff).filter(a=>a.duty),...s.guests.filter(a=>!a.left && a.state!=='inTown')];
     const agents=active.map(a=>renderPerson(a,residual));
     const diners=new Map(agents.filter(a=>a.pose==='sit' && a.station?.startsWith('table')).map(a=>[a.station,a]));
     for(const [seat,guest] of diners){
@@ -63,7 +64,7 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     const rooms=s.rooms.map(r=>{
       const g=s.guests.find(a=>a.id===r.guestId);
       return {id:r.id,status:r.status,guest:g?.name??null,guestId:r.guestId,rate:g?.quotedRate??s.rate,
-        folio:g?.folio??0,departure:g?.departAt??null,dirtySince:r.dirtySince,
+        routine:publicRoutine(g),folio:g?.folio??0,departure:g?.departAt??null,dirtySince:r.dirtySince,
         activity:g?.activity??(r.status==='ready'?'Available for check-in':r.status==='dirty'?'Awaiting housekeeping':'Turnover in progress')};
     });
     const counts=Object.fromEntries(['occupied','ready','dirty','cleaning'].map(status=>[status,rooms.filter(r=>r.status===status).length]));

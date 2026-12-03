@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { driveway, drivewayHeight } from './driveway.js';
 
 const fade = t => t*t*(3-2*t);
 function noise(x,y,cells,seed) {
@@ -75,6 +76,15 @@ export function landscapePaving(group) {
   cover('East sidewalk',101.75,10.67,.02735,156.54,1.94,sidewalk,3.15);
   cover('Front street',0,14.24,-.12565,360,5.30,tarmac,6.1);
   cover('Service lane',-20,.05,-.12515,3.65,23.8,tarmac,6.1);
+  const {westEdge,eastEdge,slope,back,front}=driveway;
+  for (const start of [westEdge,eastEdge-slope]) {
+    const x1=start, x2=start+slope, y1=drivewayHeight(x1), y2=drivewayHeight(x2);
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute([x1,y1,back,x1,y1,front,x2,y2,front,x2,y2,back],3));
+    geometry.setAttribute('uv',new T.Float32BufferAttribute([x1/3.15,back/3.15,x1/3.15,front/3.15,x2/3.15,front/3.15,x2/3.15,back/3.15],2));
+    geometry.setIndex([0,1,2,0,2,3]); geometry.computeVertexNormals();
+    const ramp=new T.Mesh(geometry,sidewalk);ramp.name='Dropped driveway kerb';ramp.receiveShadow=true;group.add(ramp);
+  }
 }
 
 // A small atlas of one leafy twig. The opaque corner lets each canopy share a

@@ -39,7 +39,8 @@ function seatFor(s,kind,meeting) {
 }
 
 function begin(s,a,kind) {
-  if(a.order || !['inRoom','walkIn'].includes(a.state) || a.moving)return false;
+  if(a.order || !['inRoom','walkIn','fromTown'].includes(a.state) || a.moving)return false;
+  if(kind==='Room service' && a.state!=='inRoom')return false;
   const scheduled=a.role==='Diner'?meetings.get(minuteOfDay(a.waitAt)):null;
   const meeting=scheduled!=null?Math.floor(a.waitAt/DAY)*DAY+scheduled:null;
   const seat=seatFor(s,kind,meeting);
@@ -73,7 +74,7 @@ export function offerMeal(s,a) {
     if(w.name==='Bar' && a.number%3!==1) continue;
     const key=w.name+day;
     if(a.meals.has(key))continue;
-    const kind=w.name!=='Bar' && w.name!=='Breakfast' && (a.number+day+(w.name==='Dinner'?1:0))%4===0 ? 'Room service' : w.name;
+    const kind=a.state==='inRoom' && w.name!=='Bar' && w.name!=='Breakfast' && (a.number+day+(w.name==='Dinner'?1:0))%4===0 ? 'Room service' : w.name;
     if(begin(s,a,kind)) {a.meals.add(key);return true;}
   }
   return false;

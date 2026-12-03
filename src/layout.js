@@ -74,6 +74,16 @@ point('loungeWest',9.43,6.4);point('loungeWestSeat',9.43,4.36);point('loungeEast
 connect('lobby','lobbyFront','entry');connect('lobbyFront','loungeWest','loungeAisle','loungeTurn');
 connect('loungeWest','loungeWestSeat','lounge');connect('loungeAisle','loungeEastSeat','lounge2');
 connect('curb','sidewalkPass','streetExit');
+
+// Residents use the pedestrian aisle behind the shuttle queue, then follow
+// the near pavement. Their trips remain visible beyond the hotel frontage.
+point('eastPavementTurn',3.42,9.56); point('eastPromenade',4.44,10.66);
+point('eastTreeWalk',7.2,10.97);
+point('townEast',154,10.67);
+connect('curbAisle6','eastPavementTurn','eastPromenade','eastTreeWalk','townEast');
+point('westPavementTurn',-5.72,9.56); point('westPromenade',-6.64,10.97);
+point('drivewayCrossing',-20.14,10.75); point('townWest',-154,10.67);
+connect('curbAisle4','westPavementTurn','westPromenade','drivewayCrossing','townWest');
 connect('dining','kitchenPass','service','kitchen','kitchenAisle','kitchenExit','loading');
 connect('kitchenAisle','receiving'); connect('service','serviceDoor','serviceHall'); connect('diningEntry','barEnd','barServe','bar'); connect('barEnd','barFront','barSeatAisle','barSeat');
 connect('laundryHall','laundryDoor','laundry');

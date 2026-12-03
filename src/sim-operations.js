@@ -1,4 +1,4 @@
-import { vehicleRoutes } from './layout.js';
+import { stations, vehicleRoutes } from './layout.js';
 import { DAY, STEP, minuteOfDay, advancePath, send, hold, note, post } from './sim-motion.js';
 import { arrive } from './sim-stays.js';
 
@@ -139,6 +139,18 @@ export function boardShuttle(s,v) {
   }
 }
 
+// Wait outside the simulation until an arriving van has a clear turn. Its
+// rear clears the pavement within 0.30 simulated minutes of entering the road.
+function pedestriansAtDriveway(guests) {
+  const crossing=stations.drivewayCrossing;
+  return guests.some(guest=>{
+    if (!guest.moving) return false;
+    const dx=Math.abs(guest.x-crossing.x);
+    if (dx<3.2 && Math.abs(guest.z-crossing.z)<1.4) return true;
+    return dx<3.2+guest.speed*.30 && guest.path.some(p=>p.x===crossing.x && p.z===crossing.z);
+  });
+}
+
 export function advanceTraffic(s) {
   const t=minuteOfDay(s.now);
   deskTrips(s,t);
@@ -149,7 +161,9 @@ export function advanceTraffic(s) {
       vehicle(s,dir,vehicleRoutes[dir]);s.nextThrough=s.now+3.5+s.random()*8;
     }
   }
-  if(s.supply?.stage==='Ordered' && s.now>=s.supply.eta && !s.vehicles.some(v=>v.kind==='supplier' || v.kind==='trafficEast' || (v.kind==='shuttle' && v.state==='inbound'))) {
+  if(s.supply?.stage==='Ordered' && s.now>=s.supply.eta &&
+    !s.vehicles.some(v=>v.kind==='supplier' || v.kind==='trafficEast' || (v.kind==='shuttle' && v.state==='inbound')) &&
+    !pedestriansAtDriveway(s.guests)) {
     vehicle(s,'supplier',vehicleRoutes.supplierIn);s.supply.stage='In transit';
   }
   for(const v of s.vehicles) {
