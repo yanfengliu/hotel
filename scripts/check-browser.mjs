@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { checkCamera } from './check-camera.mjs';
 import { checkClockLayout } from './check-clock-layout.mjs';
 import { chromium } from 'playwright-core';
+import { build } from 'vite';
 
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
 const capture=fileURLToPath(new URL('../output/browser/',import.meta.url));
@@ -79,6 +80,26 @@ async function checkBrowser() {
       document.querySelector(selector).getAttribute('aria-pressed')==='false',selector);
   }
   if(suite==='people'||suite==='all'){
+    const bundle=await build({configFile:false,logLevel:'error',build:{write:false,lib:{
+      entry:fileURLToPath(new URL('./probe-cutaway.js',import.meta.url)),name:'CutawayProbe',formats:['iife'],
+    }}});
+    const probe=await browser.newPage();
+    try {
+      await probe.addScriptTag({content:bundle[0].output[0].code});
+      const {readings,visible,hidden}=await probe.evaluate(()=>CutawayProbe.sampleCutaway());
+      assert.ok(visible>20 && visible===hidden,'Cutaway must leave camera color and depth untouched');
+      for(const {minute,covered,existing,open} of readings){
+        for(const i of [0,1,2])assert.ok(covered[i]+4<open[i],minute+' sheltered floor '+i+' '+covered+' / '+open);
+        assert.equal(covered[3],existing[3],minute+' pavement keeps its own outdoor light and shade');
+        if(minute===490 || minute===750)assert.ok([0,1,2].some(i=>covered[i]+4<existing[i]),minute+' roof adds real shelter');
+        if(minute===750){
+          assert.ok(Math.abs(covered[4]-open[4])<=2,'Sun must reach the floor through glazing');
+          assert.ok(covered[5]<.8*open[5],'Solid pier must interrupt the sunbeam');
+        }
+      }
+      console.log('Verified cutaway roof, windows and outdoor daylight in the WebGL shadow pass.');
+    } finally {await probe.close();}
+
     await page.goto(base);await page.waitForFunction(()=>window.__hotelReady,null,{timeout:75000});
     await page.locator('#pause').click();await page.getByRole('button',{name:'Operations',exact:true}).click();
     await page.locator('#people summary').click();

@@ -3,12 +3,14 @@ import { rooms, tables } from './layout.js';
 import { makeFloorTexture, makeWeave } from './interior-materials.js';
 import { suiteDesigns, getSuiteLayout, bathHasTub } from './suite-design.js';
 import { addSuiteArchitecture } from './suite-architecture.js';
+import { cutawayEnvelope, doorHead } from './cutaway-shadows.js';
 import { fitDiningRoom } from './dining-room.js';
 import { createLandscape, creekBridge } from './world-landscape.js';
 
 const P = { stone:'#dfceb0', ivory:'#f1e3cb', cap:'#f8e9ce', wood:'#995b3b', oak:'#b78255', dark:'#453b32', pine:'#2d554b', brass:'#a7834e', glass:'#bad4c8' };
 export function createArchitecture(scene) {
   const architecture=new T.Group();scene.add(architecture);architecture.name='Juniper House';
+  const envelope=cutawayEnvelope();
   const geo={
     box:new T.BoxGeometry(), post:new T.CylinderGeometry(.5,.5,1,12)
   };
@@ -28,7 +30,9 @@ export function createArchitecture(scene) {
     const mesh=new T.Mesh(geometry,floors.get(kind));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y,z);
     mesh.receiveShadow=true;architecture.add(mesh);
   }
-  function wall(x1,z1,x2,z2,h=1.8,style=P.ivory){
+  function wall(x1,z1,x2,z2,h=1.8,style=P.ivory,windows){
+    if(windows)envelope.streetWall(x1,x2,windows);
+    else envelope.wallTop(x1,z1,x2,z2,h);
     const len=Math.hypot(x2-x1,z2-z1),yaw=-Math.atan2(z2-z1,x2-x1),x=(x1+x2)/2,z=(z1+z2)/2;
     box(x,h/2,z,len,h,.18,style,yaw);
     box(x,.13,z,len,.26,.202,P.stone,yaw);
@@ -82,6 +86,8 @@ export function createArchitecture(scene) {
   for(const r of rooms){
     addSuiteArchitecture(architecture,r,{box,shape,wall,rug});
     wall(r.x-2,-5.15,r.x-1.36,-5.15,.75);wall(r.x-.06,-5.15,r.x+2,-5.15,.75);
+    envelope.wallTop(r.x-1.36,-5.15,r.x-.06,-5.15,doorHead);
+    envelope.wallTop(r.x+.96,-6.37,r.x+.96,-7.31,doorHead);
     // A bathroom at the side of each suite, with a low tiled divider and an open entry.
     const bathTone=suiteDesigns[r.id].plaster;
     floor(r.x+1.44,-7.18,1.05,3.75,'service',.026);
@@ -101,8 +107,13 @@ export function createArchitecture(scene) {
   wall(16,-12,16,-5.15,1.18);
   for(const [a,b] of [[-16,-12.05],[-10.55,-.78],[.78,8.48],[10.04,16]])wall(a,-2.55,b,-2.55,.97);
   wall(-16,-5.15,-16,-1.94,1.4);wall(-16,-.49,-16,7.55,.72);wall(16,-5.15,16,7.55,.76);
-  wall(-16,7.55,-.93,7.55,.43);wall(.93,7.55,16,7.55,.43);
+  wall(-16,7.55,-.93,7.55,.43,P.ivory,[[-14.9,-12.3],[-10.2,-7.6],[-5.1,-2.55]]);
+  wall(.93,7.55,16,7.55,.43,P.ivory,[[2.55,5.1],[7.6,10.2],[12.3,14.9]]);
+  envelope.wallTop(-.93,7.55,.93,7.55,doorHead);
+  envelope.wallTop(-16,-1.94,-16,-.49,doorHead);
   wall(-16,.58,-12.02,.58,1.06,'#bfd0ba');wall(-10.6,.58,-10.25,.58,1.06,'#bfd0ba');wall(-10.25,-2.55,-10.25,.58,1.2);
+  for(const [a,b] of [[-12.05,-10.55],[-.78,.78],[8.48,10.04]])envelope.wallTop(a,-2.55,b,-2.55,doorHead);
+  envelope.wallTop(-12.02,.58,-10.6,.58,doorHead);
   architecture.userData.writeMenu=fitDiningRoom(architecture,{box,post});
   wall(8.4,-2.55,8.4,.81,1.05);wall(8.4,.81,16,.81,1.1);
   for(const [a,b] of [[-2.5,2.9],[4.95,7.55]])wall(-4.1,a,-4.1,b,.57);
@@ -118,6 +129,7 @@ export function createArchitecture(scene) {
     const mesh=new T.InstancedMesh(geo[k],mat,instances.length);mesh.castShadow=mesh.receiveShadow=true;
     instances.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c);});architecture.add(mesh);
   }
+  architecture.add(envelope.build());
   return architecture;
 }
 

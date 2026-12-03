@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { doorHead, shadowBoxes } from './cutaway-shadows.js';
 import { rooms } from './layout.js';
 
 // In the street-side cutaway the door panels are cut at the same level as
@@ -10,7 +11,9 @@ export function makeGuestDoors(architecture) {
   );
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  architecture.add(mesh);
+  const upper=shadowBoxes(rooms.length,'Cutaway door tops');
+  upper.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  architecture.add(mesh,upper);
   const hinge = new T.Object3D();
   const part = new T.Object3D();
   const swing = rooms.map(() => 0);
@@ -25,6 +28,8 @@ export function makeGuestDoors(architecture) {
     hinge.position.set(r.x-1.36,0,-5.15);
     hinge.rotation.y=swing[index];
     hinge.updateMatrix();
+    part.position.set(.643,(1+doorHead)/2,0);part.scale.set(1.265,doorHead-1,.073);
+    part.updateMatrix();upper.setMatrixAt(index,new T.Matrix4().multiplyMatrices(hinge.matrix,part.matrix));
     for (const [j,[x,y,z,w,h,l,color]] of parts.entries()) {
       part.position.set(x,y,z);
       part.scale.set(w,h,l);
@@ -45,7 +50,7 @@ export function makeGuestDoors(architecture) {
       if(Math.abs(next-swing[i])<.0004)continue;
       swing[i]=next;
       write(i);
-      mesh.instanceMatrix.needsUpdate=true;
+      mesh.instanceMatrix.needsUpdate=true;upper.instanceMatrix.needsUpdate=true;
     }
   };
 }

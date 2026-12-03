@@ -37,3 +37,7 @@ A single actor changed identity at shift boundaries, the kitchen consumed generi
 ## The pause button moved as the clock advanced
 
 The time display took the natural width of each reading. At high speed, Chrome observed 394 different pause-button positions over a single hotel day. The live clock and replay time displays now reserve their width. The browser check measures the pause button at every minute and checks the scrubber on every study against narrow and wide time readings.
+
+## Outdoor shadows crossed roofed hotel rooms
+
+The cutaway removed the roof and the upper walls from the sunlight calculation. The shadow map now includes the roof, the missing wall sections and the moving tops of guest doors. Geometry tests trace the roof footprint, grazing rays and open windows. A production-renderer check measures indoor shade, unroofed pavement and an actual window beam at their floor positions, and checks that the cutaway stays clear in camera color and depth.

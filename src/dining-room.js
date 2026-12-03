@@ -16,7 +16,7 @@ export function fitDiningRoom(group,{box,post}) {
   box(x,.99,z+.06,1.43,.91,.090,'#674a36');
   box(x,.99,z+.106,1.34,.82,.026,'#b89565');
   const slate=new T.Mesh(new T.PlaneGeometry(1.285,.767),new T.MeshStandardMaterial({roughness:.97}));
-  slate.position.set(x,.99,z+.124);group.add(slate);
+  slate.position.set(x,.99,z+.124);slate.receiveShadow=true;group.add(slate);
   box(x,1.489,z+.08,.39,.027,.028,'#967843');
   post(x,1.451,z+.062,.031,.091,'#a78c5d');
   let shown,ctx,texture;
