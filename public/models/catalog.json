@@ -6,6 +6,48 @@
   "publisherLicense": "CC BY 4.0",
   "credits": "LICENSE.txt",
   "models": {
+    "alcove-bookcase-83894d": {
+      "title": "Alcove Bookcase",
+      "tags": [
+        "bedroom",
+        "bookcase",
+        "books",
+        "furniture",
+        "interior",
+        "library",
+        "prop",
+        "storage",
+        "suite"
+      ],
+      "pack": "open-plan-b2ebd3",
+      "triangles": 520,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.5,
+          -9.536743306171047e-8,
+          -0.15000000596046448
+        ],
+        [
+          0.5,
+          2.200000047683716,
+          0.520794163942337
+        ]
+      ],
+      "bytes": 7889,
+      "sha256": "83b15782a9727bb51bfa76504697169fd906f96683fe2582dabcbac92468b750",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "alcove-bookcase-83894d",
+        "title": "Alcove Bookcase",
+        "page": "https://polyfork.dev/asset/alcove-bookcase-83894d",
+        "download": "https://polyfork.dev/cdn/alcove-bookcase-83894d.glb",
+        "sha256": "d7080400d4ed9c2a8695fea69c9fc85052a2038314e76cdf091c7975f42ae83f",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
     "arched-floor-mirror": {
       "title": "Arched Brass Cheval Floor Mirror",
       "code": "HR-14",
@@ -300,6 +342,46 @@
       "bytes": 15304,
       "sha256": "d73fa74a885983b21e572d414a89d52806596f301d3d31fc1212b2365f231a0d"
     },
+    "bicycle-parking-rack-282058": {
+      "title": "Bicycle Parking Rack",
+      "tags": [
+        "bicycle",
+        "commute",
+        "exterior",
+        "hotel",
+        "prop",
+        "rack",
+        "street"
+      ],
+      "pack": "japanese-suburban-city-street-baa482",
+      "triangles": 460,
+      "joints": 0,
+      "bounds": [
+        [
+          -1.0149999856948853,
+          0,
+          -0.3449999988079071
+        ],
+        [
+          1.0149999856948853,
+          0.48246169090270996,
+          0.3449999988079071
+        ]
+      ],
+      "bytes": 7688,
+      "sha256": "24b138d16ea03dc00b6068e2a8a94e3974bd48c3fdfd28e0a79fca025ca1d15d",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "bicycle-parking-rack-282058",
+        "title": "Bicycle Parking Rack",
+        "page": "https://polyfork.dev/asset/bicycle-parking-rack-282058",
+        "download": "https://polyfork.dev/cdn/bicycle-parking-rack-282058.glb",
+        "sha256": "587f06f7fca423ffb8831d1394c7dd093e01abc2ce8ca94029188bb1db55d451",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
     "brass-arc-floor-lamp": {
       "title": "Sculptural Brass Arc Floor Lamp",
       "code": "HR-18",
@@ -499,6 +581,81 @@
       "bytes": 76440,
       "sha256": "d52eb11685f308086bcbf6729a94d78eb115a4bab3b1c9211766cceaa935d226"
     },
+    "butter-croissant": {
+      "title": "Butter Croissant",
+      "tags": [
+        "bakery",
+        "breakfast",
+        "food",
+        "pastry"
+      ],
+      "triangles": 256,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.04944474250078201,
+          0,
+          -0.041600193828344345
+        ],
+        [
+          0.04944474250078201,
+          0.04015110060572624,
+          0.041600193828344345
+        ]
+      ],
+      "bytes": 6871,
+      "sha256": "4248c33638b8faa153c67f232f85169d75344896b9bac63714c23d6a30b44be9",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "croissant-758d69",
+        "title": "Croissant",
+        "page": "https://polyfork.dev/asset/croissant-758d69",
+        "download": "https://polyfork.dev/cdn/croissant-758d69.glb",
+        "sha256": "fdf682bcbe3614bf5951e1343e408a35d8f8229341000a001dab906a56d4f52d",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
+    "camp-dutch-oven-843dda": {
+      "title": "Camp Dutch Oven",
+      "tags": [
+        "cookware",
+        "dutch-oven",
+        "hotel",
+        "kitchen",
+        "pot",
+        "prop"
+      ],
+      "pack": "campground-lake-ad32b0",
+      "triangles": 705,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.2021999955177307,
+          0,
+          -0.21147998452186584
+        ],
+        [
+          0.2021999955177307,
+          0.40924487233161927,
+          0.15454813838005066
+        ]
+      ],
+      "bytes": 12447,
+      "sha256": "0cd078e9c74541b3b874f9d915b65a983fb783cc6b1d7803e7810ec54dcdbc81",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "camp-dutch-oven-843dda",
+        "title": "Camp Dutch Oven",
+        "page": "https://polyfork.dev/asset/camp-dutch-oven-843dda",
+        "download": "https://polyfork.dev/cdn/camp-dutch-oven-843dda.glb",
+        "sha256": "5889109ff40c1d77e533ec19706633080b570f9ac03d882adefe040cb57ae07c",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
     "cast-iron-gas-range": {
       "title": "Cast-Iron Gas Range",
       "code": "KA-02",
@@ -606,6 +763,123 @@
       "bytes": 1568,
       "sha256": "4932f39c4f974d7ade0681cd172274e66326054844d68ea795fc1ad3b357de6d"
     },
+    "chocolate-muffin": {
+      "title": "Chocolate Chip Muffin",
+      "tags": [
+        "bakery",
+        "breakfast",
+        "chocolate",
+        "food",
+        "muffin"
+      ],
+      "triangles": 162,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.04699999839067459,
+          0,
+          -0.04699999839067459
+        ],
+        [
+          0.04699999839067459,
+          0.07383283227682114,
+          0.04699999839067459
+        ]
+      ],
+      "bytes": 4386,
+      "sha256": "f0ed2fecc7bf784b341b8540e730b14625dc64d5047cd9000ba12ea003747748",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "muffin-e3bd16",
+        "title": "Muffin",
+        "page": "https://polyfork.dev/asset/muffin-e3bd16",
+        "download": "https://polyfork.dev/cdn/muffin-e3bd16.glb",
+        "sha256": "bf846d12a8fed377eaf8db6ba94ffc0b0335e03c33cc49f9ffc6a3e003474a2d",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
+    "city-bicycle-5b67d1": {
+      "title": "City Bicycle",
+      "tags": [
+        "bicycle",
+        "commute",
+        "exterior",
+        "hotel",
+        "prop",
+        "street",
+        "vehicle"
+      ],
+      "pack": "japanese-suburban-city-street-baa482",
+      "triangles": 1670,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.32073381543159485,
+          -7.152557379708213e-9,
+          -0.8429033803939819
+        ],
+        [
+          0.32073381543159485,
+          1.044498324394226,
+          0.8500000071525574
+        ]
+      ],
+      "bytes": 23640,
+      "sha256": "d6d045a8d45fee047a2b998edc406fe8d07a57ae0d9938cdb07daa0cb2198dff",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "city-bicycle-5b67d1",
+        "title": "City Bicycle",
+        "page": "https://polyfork.dev/asset/city-bicycle-5b67d1",
+        "download": "https://polyfork.dev/cdn/city-bicycle-5b67d1.glb",
+        "sha256": "478db923c3b539500688e6cc3ec33f51da8428ec2af0aa5749dfdaa1e1cf0a1d",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
+    "city-taxi-eefa91": {
+      "title": "City Taxi",
+      "tags": [
+        "automobile",
+        "car",
+        "exterior",
+        "street",
+        "taxi",
+        "traffic",
+        "vehicle"
+      ],
+      "pack": "japanese-suburban-city-street-baa482",
+      "triangles": 1970,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.9099357724189758,
+          1.076623157292289e-8,
+          -2.200000047683716
+        ],
+        [
+          0.9099357724189758,
+          1.690500020980835,
+          2.200000047683716
+        ]
+      ],
+      "bytes": 21063,
+      "sha256": "e4f3f88a9ce74566c405e3d38a01c3564bbb410a57041b27674dc44a1719e130",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "city-taxi-eefa91",
+        "title": "City Taxi",
+        "page": "https://polyfork.dev/asset/city-taxi-eefa91",
+        "download": "https://polyfork.dev/cdn/city-taxi-eefa91.glb",
+        "sha256": "41a25d7aa7e8e15722cbe08dd6e18bc0a5b2e0df678283de30e077f9ba4b2d01",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
     "cocktail-shaker": {
       "title": "Cobbler Cocktail Shaker",
       "code": "HP-08",
@@ -632,6 +906,44 @@
       ],
       "bytes": 3710,
       "sha256": "80bf2bd52c316f9c05e854b2d176cbdbda2349d925af78c56fb77529908b2323"
+    },
+    "coffee-grinder-6f962a": {
+      "title": "Coffee Grinder",
+      "tags": [
+        "appliance",
+        "coffee",
+        "hotel",
+        "kitchen",
+        "restaurant"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 492,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.12999999523162842,
+          0,
+          -0.12999999523162842
+        ],
+        [
+          0.1340000033378601,
+          0.4480000138282776,
+          0.18199999630451202
+        ]
+      ],
+      "bytes": 7998,
+      "sha256": "3f2d99e5abf554561365a22d6eb28c679c07f397c996730d75baa3529dfb01d5",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "coffee-grinder-6f962a",
+        "title": "Coffee Grinder",
+        "page": "https://polyfork.dev/asset/coffee-grinder-6f962a",
+        "download": "https://polyfork.dev/cdn/coffee-grinder-6f962a.glb",
+        "sha256": "fdd98c2de0ba1539208aaa67b2534a04d5e9e063597adbd1b00ce59f5d287e64",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
     },
     "commercial-front-load-washer": {
       "title": "Commercial Front-Load Washer",
@@ -669,6 +981,45 @@
       ],
       "bytes": 14917,
       "sha256": "451f90b47c1741893a4fa2eed36949ada7749cb81dabe37e0d2a460b1b3bdede"
+    },
+    "compact-hatchback-386417": {
+      "title": "Compact Hatchback",
+      "tags": [
+        "automobile",
+        "car",
+        "exterior",
+        "street",
+        "traffic",
+        "vehicle"
+      ],
+      "pack": "nyc-city-kit-fbca88",
+      "triangles": 1876,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.9850000143051147,
+          -2.384185793236071e-9,
+          -2
+        ],
+        [
+          0.9850000143051147,
+          1.600000023841858,
+          2
+        ]
+      ],
+      "bytes": 22653,
+      "sha256": "f7b3a7d65abbdb01987a32417af8058f9a63388a32d25f46534dffdb38dee566",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "compact-hatchback-386417",
+        "title": "Compact Hatchback",
+        "page": "https://polyfork.dev/asset/compact-hatchback-386417",
+        "download": "https://polyfork.dev/cdn/compact-hatchback-386417.glb",
+        "sha256": "df79f331e89d597ea4748fb87bcdebd4c4c9e0f7f7f6789ea861f747ecac2cd8",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
     },
     "compact-minibar-fridge": {
       "title": "Glass-Door Minibar Cooler",
@@ -933,6 +1284,44 @@
       ],
       "bytes": 20498,
       "sha256": "a9decc57da09f89d032c76d75b65e7fb966b4148d5268e3c5234446b7ec799a0"
+    },
+    "espresso-machine-a2db84": {
+      "title": "Espresso Machine",
+      "tags": [
+        "appliance",
+        "coffee",
+        "hotel",
+        "kitchen",
+        "restaurant"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 668,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.3700000047683716,
+          0,
+          -0.2930000126361847
+        ],
+        [
+          0.3700000047683716,
+          0.7121049761772156,
+          0.2905917811393738
+        ]
+      ],
+      "bytes": 11480,
+      "sha256": "b1c4e1eead13baa9d8f606c1a49375c43ff3503d7eb096dd4cf3b02e2786c1e6",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "espresso-machine-a2db84",
+        "title": "Espresso Machine",
+        "page": "https://polyfork.dev/asset/espresso-machine-a2db84",
+        "download": "https://polyfork.dev/cdn/espresso-machine-a2db84.glb",
+        "sha256": "7305a81ed64815705af4873bbb47116ffd6acce23e2f911e10f25789571b76b7",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
     },
     "executive-shuttle-minibus": {
       "title": "Executive Shuttle Van",
@@ -1657,6 +2046,47 @@
       "bytes": 1200,
       "sha256": "965f8ee803df3df69eff035a352cda7c49708fc79fcec96cef899b895ea19b7d"
     },
+    "harbour-lamp-post-3d8032": {
+      "title": "Harbour Lamp Post",
+      "tags": [
+        "curb",
+        "exterior",
+        "iron",
+        "lamp",
+        "lantern",
+        "lighting",
+        "prop",
+        "street"
+      ],
+      "pack": "mediterranean-island-village-4ac936",
+      "triangles": 754,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.25,
+          0,
+          -0.25
+        ],
+        [
+          0.25,
+          3.5,
+          0.6350000035762786
+        ]
+      ],
+      "bytes": 12919,
+      "sha256": "d409159e8dbd2963620f5035bc85d00cbddca5a2e26f9ecf0f4ccc10211a4cd0",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "harbour-lamp-post-3d8032",
+        "title": "Harbour Lamp Post",
+        "page": "https://polyfork.dev/asset/harbour-lamp-post-3d8032",
+        "download": "https://polyfork.dev/cdn/harbour-lamp-post-3d8032.glb",
+        "sha256": "e023a60ab917bceb64cd6b23b8e6e236d5e7382803df36ce0f81cdc6112711d2",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
     "hotel-bellhop-porter": {
       "title": "Bellhop & Porter Attendant",
       "code": "HP-16",
@@ -1870,6 +2300,46 @@
       ],
       "bytes": 85904,
       "sha256": "8cce8b8626b53c5577811328810968660728e7bfaebc78778f365863a166f781"
+    },
+    "illuminated-bollard-9af752": {
+      "title": "Illuminated Bollard",
+      "tags": [
+        "bollard",
+        "exterior",
+        "garden",
+        "lamp",
+        "lighting",
+        "path",
+        "prop"
+      ],
+      "pack": "hospital-kit-2ebfcb",
+      "triangles": 596,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.23600000143051147,
+          0,
+          -0.23600000143051147
+        ],
+        [
+          0.23600000143051147,
+          1.0199999809265137,
+          0.23600000143051147
+        ]
+      ],
+      "bytes": 11006,
+      "sha256": "16f94d977550cebfb81d7db13a35c30715a870b09810cbb35eec946008a6a96c",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "illuminated-bollard-9af752",
+        "title": "Illuminated Bollard",
+        "page": "https://polyfork.dev/asset/illuminated-bollard-9af752",
+        "download": "https://polyfork.dev/cdn/illuminated-bollard-9af752.glb",
+        "sha256": "95bd783ecd376220df0a4360f3a2323a6a8f85fb8adddf1f3eae9e48155b8ade",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
     },
     "japanese-maple-planter": {
       "title": "Dwarf Crimson Maple Planter",
@@ -2149,6 +2619,47 @@
       ],
       "bytes": 40249,
       "sha256": "94bdd1e3c400590615a04295f137f53c5f71bd42249d6c5b908c6c4b0820f7ec"
+    },
+    "moat-bridge-4fbcd9": {
+      "title": "Moat Bridge",
+      "tags": [
+        "bridge",
+        "creek",
+        "exterior",
+        "footbridge",
+        "garden",
+        "landscape",
+        "pedestrian",
+        "timber"
+      ],
+      "pack": "medieval-japan-cb01ad",
+      "triangles": 1606,
+      "joints": 0,
+      "bounds": [
+        [
+          -5,
+          0,
+          -1
+        ],
+        [
+          5,
+          3.072999954223633,
+          1
+        ]
+      ],
+      "bytes": 27543,
+      "sha256": "dde58e77701fa6b331c6adb70760cc7b8ea9404a4e3faf7e2b184b8abef700b5",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "moat-bridge-4fbcd9",
+        "title": "Moat Bridge",
+        "page": "https://polyfork.dev/asset/moat-bridge-4fbcd9",
+        "download": "https://polyfork.dev/cdn/moat-bridge-4fbcd9.glb",
+        "sha256": "36e49b0d51eacac6404462d0376d3739f78e622165189ca9ceda21263bc620ea",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
     },
     "modern-bidet-toilet": {
       "title": "Modern Ceramic Bidet Toilet",
@@ -2833,6 +3344,84 @@
       "bytes": 12448,
       "sha256": "27ed7d8f29720bed82f5951c8b4fffff5ebfd1cc7e592d6338b25af9f8c52a39"
     },
+    "spinner-suitcase-1a55f1": {
+      "title": "Spinner Suitcase",
+      "tags": [
+        "baggage",
+        "guest",
+        "hotel",
+        "luggage",
+        "prop",
+        "suitcase",
+        "travel"
+      ],
+      "pack": "casino-3dd029",
+      "triangles": 838,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.25999999046325684,
+          -1.8477439855946187e-9,
+          -0.15800000727176666
+        ],
+        [
+          0.2980000078678131,
+          0.9200000166893005,
+          0.15800000727176666
+        ]
+      ],
+      "bytes": 12010,
+      "sha256": "139b3811a2826d3c7c09f3e375e85145be2aaa0048555d8beb62f60ac7be67eb",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "spinner-suitcase-1a55f1",
+        "title": "Spinner Suitcase",
+        "page": "https://polyfork.dev/asset/spinner-suitcase-1a55f1",
+        "download": "https://polyfork.dev/cdn/spinner-suitcase-1a55f1.glb",
+        "sha256": "88ea3d70511fb04212e9ae135730507756cb1fc29746365e64cfcf00a1541483",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
+    "stainless-prep-table-5254d2": {
+      "title": "Stainless Prep Table",
+      "tags": [
+        "furniture",
+        "hotel",
+        "kitchen",
+        "prep",
+        "table"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 334,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.75,
+          0,
+          -0.42500001192092896
+        ],
+        [
+          0.75,
+          1.2000000476837158,
+          0.42500001192092896
+        ]
+      ],
+      "bytes": 5705,
+      "sha256": "2afe7f4db9edaa595f09baa97e66ad274b1c17c744095557adb94f0c8e118d17",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "stainless-prep-table-5254d2",
+        "title": "Stainless Prep Table",
+        "page": "https://polyfork.dev/asset/stainless-prep-table-5254d2",
+        "download": "https://polyfork.dev/cdn/stainless-prep-table-5254d2.glb",
+        "sha256": "12ba954cdb6e76dfaf0e46d4a5b965a559543700fb6078cae1209510d4a7faa9",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
     "stemmed-flute": {
       "title": "Champagne Flute",
       "code": "HP-15",
@@ -2861,6 +3450,46 @@
       ],
       "bytes": 5389,
       "sha256": "abf058bc50bf90a134445be996b836da9a3bf0180d1431ec442eea5c066be28c"
+    },
+    "suitcase-6c392f": {
+      "title": "Suitcase",
+      "tags": [
+        "baggage",
+        "guest",
+        "hotel",
+        "luggage",
+        "prop",
+        "suitcase",
+        "travel"
+      ],
+      "pack": "racing-cars-kit-660d53",
+      "triangles": 620,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.30000001192092896,
+          0,
+          -0.14000000059604645
+        ],
+        [
+          0.30000001192092896,
+          0.4466652274131775,
+          0.15199999511241913
+        ]
+      ],
+      "bytes": 8152,
+      "sha256": "eac2fd39096485ee429c4661e701a86d44c8d566e639ad3f159f0ca6f8320d9a",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "suitcase-6c392f",
+        "title": "Suitcase",
+        "page": "https://polyfork.dev/asset/suitcase-6c392f",
+        "download": "https://polyfork.dev/cdn/suitcase-6c392f.glb",
+        "sha256": "74bdfc5f28d3e41876d6a66b7aa1f978075eacc91c84ba0163f346f0c4fcf0f5",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
     },
     "summer-resort-vacationer": {
       "title": "Resort Summer Vacationer",
@@ -2947,6 +3576,47 @@
       ],
       "bytes": 84892,
       "sha256": "627fdd1db29171bb6f1583f9826151a79e4d2dc273ddeb49699c20f3ad6a2b98"
+    },
+    "table-candle-lantern-a7b5af": {
+      "title": "Table Candle Lantern",
+      "tags": [
+        "candle",
+        "dining",
+        "evening",
+        "hotel",
+        "lantern",
+        "lighting",
+        "prop",
+        "restaurant"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 442,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.06499999761581421,
+          0,
+          -0.06499999761581421
+        ],
+        [
+          0.06499999761581421,
+          0.2498999983072281,
+          0.06499999761581421
+        ]
+      ],
+      "bytes": 8717,
+      "sha256": "02eac98c750f701bc8eae08be359e1b54219167d6e74ba127130877cd22ecc21",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "table-candle-lantern-a7b5af",
+        "title": "Table Candle Lantern",
+        "page": "https://polyfork.dev/asset/table-candle-lantern-a7b5af",
+        "download": "https://polyfork.dev/cdn/table-candle-lantern-a7b5af.glb",
+        "sha256": "0307ab0e3cc44426858573181ffb4d769571a52749429234d50aba649e20d7e1",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
     },
     "table-fork": {
       "title": "Walnut Dinner Fork",
@@ -3208,158 +3878,6 @@
       "bytes": 10366,
       "sha256": "97d4e3f807f8e9c69d3ae4c7e8ec6a3750fb2b8d75a8a619e992071a2bbc2a2e"
     },
-    "wrought-iron-bistro-table": {
-      "title": "Cast-Iron Garden Bistro Set",
-      "code": "GP-03",
-      "tags": [
-        "bistro",
-        "cafe",
-        "ceramic",
-        "chair",
-        "courtyard",
-        "exterior",
-        "furniture",
-        "garden",
-        "iron",
-        "metal",
-        "patio",
-        "prop",
-        "restaurant",
-        "table",
-        "tea"
-      ],
-      "pack": "garden-patio",
-      "triangles": 2380,
-      "joints": 0,
-      "bounds": [
-        [
-          -0.7826598286628723,
-          -3.5762786065873797e-9,
-          -0.3799999952316284
-        ],
-        [
-          0.7826598286628723,
-          0.8822770714759827,
-          0.3799999952316284
-        ]
-      ],
-      "bytes": 37378,
-      "sha256": "274e16bc7407ecbc53635b162ef15805c70485d38338174c8083731ae56dfe4c"
-    },
-    "coffee-grinder-6f962a": {
-      "title": "Coffee Grinder",
-      "tags": [
-        "appliance",
-        "coffee",
-        "hotel",
-        "kitchen",
-        "restaurant"
-      ],
-      "pack": "modern-restaurant-cafe-01ea4c",
-      "triangles": 492,
-      "joints": 0,
-      "bounds": [
-        [
-          -0.12999999523162842,
-          0,
-          -0.12999999523162842
-        ],
-        [
-          0.1340000033378601,
-          0.4480000138282776,
-          0.18199999630451202
-        ]
-      ],
-      "bytes": 7998,
-      "sha256": "3f2d99e5abf554561365a22d6eb28c679c07f397c996730d75baa3529dfb01d5",
-      "publisherSource": {
-        "publisher": "Polyfork",
-        "id": "coffee-grinder-6f962a",
-        "title": "Coffee Grinder",
-        "page": "https://polyfork.dev/asset/coffee-grinder-6f962a",
-        "download": "https://polyfork.dev/cdn/coffee-grinder-6f962a.glb",
-        "sha256": "fdd98c2de0ba1539208aaa67b2534a04d5e9e063597adbd1b00ce59f5d287e64",
-        "license": "CC BY 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "modifications": "Original standard GLB, repackaged with gzip"
-      }
-    },
-    "espresso-machine-a2db84": {
-      "title": "Espresso Machine",
-      "tags": [
-        "appliance",
-        "coffee",
-        "hotel",
-        "kitchen",
-        "restaurant"
-      ],
-      "pack": "modern-restaurant-cafe-01ea4c",
-      "triangles": 668,
-      "joints": 0,
-      "bounds": [
-        [
-          -0.3700000047683716,
-          0,
-          -0.2930000126361847
-        ],
-        [
-          0.3700000047683716,
-          0.7121049761772156,
-          0.2905917811393738
-        ]
-      ],
-      "bytes": 11480,
-      "sha256": "b1c4e1eead13baa9d8f606c1a49375c43ff3503d7eb096dd4cf3b02e2786c1e6",
-      "publisherSource": {
-        "publisher": "Polyfork",
-        "id": "espresso-machine-a2db84",
-        "title": "Espresso Machine",
-        "page": "https://polyfork.dev/asset/espresso-machine-a2db84",
-        "download": "https://polyfork.dev/cdn/espresso-machine-a2db84.glb",
-        "sha256": "7305a81ed64815705af4873bbb47116ffd6acce23e2f911e10f25789571b76b7",
-        "license": "CC BY 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "modifications": "Original standard GLB, repackaged with gzip"
-      }
-    },
-    "stainless-prep-table-5254d2": {
-      "title": "Stainless Prep Table",
-      "tags": [
-        "furniture",
-        "hotel",
-        "kitchen",
-        "prep",
-        "table"
-      ],
-      "pack": "modern-restaurant-cafe-01ea4c",
-      "triangles": 334,
-      "joints": 0,
-      "bounds": [
-        [
-          -0.75,
-          0,
-          -0.42500001192092896
-        ],
-        [
-          0.75,
-          1.2000000476837158,
-          0.42500001192092896
-        ]
-      ],
-      "bytes": 5705,
-      "sha256": "2afe7f4db9edaa595f09baa97e66ad274b1c17c744095557adb94f0c8e118d17",
-      "publisherSource": {
-        "publisher": "Polyfork",
-        "id": "stainless-prep-table-5254d2",
-        "title": "Stainless Prep Table",
-        "page": "https://polyfork.dev/asset/stainless-prep-table-5254d2",
-        "download": "https://polyfork.dev/cdn/stainless-prep-table-5254d2.glb",
-        "sha256": "12ba954cdb6e76dfaf0e46d4a5b965a559543700fb6078cae1209510d4a7faa9",
-        "license": "CC BY 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "modifications": "Original standard GLB, repackaged with gzip"
-      }
-    },
     "wire-shelving-rack-799aec": {
       "title": "Wire Shelving Rack",
       "tags": [
@@ -3398,202 +3916,43 @@
         "modifications": "Original standard GLB, repackaged with gzip"
       }
     },
-    "chocolate-muffin": {
-      "title": "Chocolate Chip Muffin",
+    "wrought-iron-bistro-table": {
+      "title": "Cast-Iron Garden Bistro Set",
+      "code": "GP-03",
       "tags": [
-        "bakery",
-        "breakfast",
-        "chocolate",
-        "food",
-        "muffin"
-      ],
-      "triangles": 162,
-      "joints": 0,
-      "bounds": [
-        [
-          -0.04699999839067459,
-          0,
-          -0.04699999839067459
-        ],
-        [
-          0.04699999839067459,
-          0.07383283227682114,
-          0.04699999839067459
-        ]
-      ],
-      "bytes": 4386,
-      "sha256": "f0ed2fecc7bf784b341b8540e730b14625dc64d5047cd9000ba12ea003747748",
-      "publisherSource": {
-        "publisher": "Polyfork",
-        "id": "muffin-e3bd16",
-        "title": "Muffin",
-        "page": "https://polyfork.dev/asset/muffin-e3bd16",
-        "download": "https://polyfork.dev/cdn/muffin-e3bd16.glb",
-        "sha256": "bf846d12a8fed377eaf8db6ba94ffc0b0335e03c33cc49f9ffc6a3e003474a2d",
-        "license": "CC BY 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "modifications": "Original standard GLB, repackaged with gzip"
-      }
-    },
-    "butter-croissant": {
-      "title": "Butter Croissant",
-      "tags": [
-        "bakery",
-        "breakfast",
-        "food",
-        "pastry"
-      ],
-      "triangles": 256,
-      "joints": 0,
-      "bounds": [
-        [
-          -0.04944474250078201,
-          0,
-          -0.041600193828344345
-        ],
-        [
-          0.04944474250078201,
-          0.04015110060572624,
-          0.041600193828344345
-        ]
-      ],
-      "bytes": 6871,
-      "sha256": "4248c33638b8faa153c67f232f85169d75344896b9bac63714c23d6a30b44be9",
-      "publisherSource": {
-        "publisher": "Polyfork",
-        "id": "croissant-758d69",
-        "title": "Croissant",
-        "page": "https://polyfork.dev/asset/croissant-758d69",
-        "download": "https://polyfork.dev/cdn/croissant-758d69.glb",
-        "sha256": "fdf682bcbe3614bf5951e1343e408a35d8f8229341000a001dab906a56d4f52d",
-        "license": "CC BY 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "modifications": "Original standard GLB, repackaged with gzip"
-      }
-    },
-    "moat-bridge-4fbcd9": {
-      "title": "Moat Bridge",
-      "tags": [
-        "bridge",
-        "creek",
+        "bistro",
+        "cafe",
+        "ceramic",
+        "chair",
+        "courtyard",
         "exterior",
-        "footbridge",
-        "garden",
-        "landscape",
-        "pedestrian",
-        "timber"
-      ],
-      "pack": "medieval-japan-cb01ad",
-      "triangles": 1606,
-      "joints": 0,
-      "bounds": [
-        [
-          -5,
-          0,
-          -1
-        ],
-        [
-          5,
-          3.072999954223633,
-          1
-        ]
-      ],
-      "bytes": 27543,
-      "sha256": "dde58e77701fa6b331c6adb70760cc7b8ea9404a4e3faf7e2b184b8abef700b5",
-      "publisherSource": {
-        "publisher": "Polyfork",
-        "id": "moat-bridge-4fbcd9",
-        "title": "Moat Bridge",
-        "page": "https://polyfork.dev/asset/moat-bridge-4fbcd9",
-        "download": "https://polyfork.dev/cdn/moat-bridge-4fbcd9.glb",
-        "sha256": "36e49b0d51eacac6404462d0376d3739f78e622165189ca9ceda21263bc620ea",
-        "license": "CC BY 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "modifications": "Original standard GLB, repackaged with gzip"
-      }
-    },
-    "harbour-lamp-post-3d8032": {
-      "title": "Harbour Lamp Post",
-      "tags": [
-        "curb",
-        "exterior",
-        "iron",
-        "lamp",
-        "lantern",
-        "lighting",
-        "prop",
-        "street"
-      ],
-      "pack": "mediterranean-island-village-4ac936",
-      "triangles": 754,
-      "joints": 0,
-      "bounds": [
-        [
-          -0.25,
-          0,
-          -0.25
-        ],
-        [
-          0.25,
-          3.5,
-          0.6350000035762786
-        ]
-      ],
-      "bytes": 12919,
-      "sha256": "d409159e8dbd2963620f5035bc85d00cbddca5a2e26f9ecf0f4ccc10211a4cd0",
-      "publisherSource": {
-        "publisher": "Polyfork",
-        "id": "harbour-lamp-post-3d8032",
-        "title": "Harbour Lamp Post",
-        "page": "https://polyfork.dev/asset/harbour-lamp-post-3d8032",
-        "download": "https://polyfork.dev/cdn/harbour-lamp-post-3d8032.glb",
-        "sha256": "e023a60ab917bceb64cd6b23b8e6e236d5e7382803df36ce0f81cdc6112711d2",
-        "license": "CC BY 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "modifications": "Original standard GLB, repackaged with gzip"
-      }
-    },
-    "alcove-bookcase-83894d": {
-      "title": "Alcove Bookcase",
-      "tags": [
-        "bedroom",
-        "bookcase",
-        "books",
         "furniture",
-        "interior",
-        "library",
+        "garden",
+        "iron",
+        "metal",
+        "patio",
         "prop",
-        "storage",
-        "suite"
+        "restaurant",
+        "table",
+        "tea"
       ],
-      "pack": "open-plan-b2ebd3",
-      "triangles": 520,
+      "pack": "garden-patio",
+      "triangles": 2380,
       "joints": 0,
       "bounds": [
         [
-          -0.5,
-          -9.536743306171047e-8,
-          -0.15000000596046448
+          -0.7826598286628723,
+          -3.5762786065873797e-9,
+          -0.3799999952316284
         ],
         [
-          0.5,
-          2.200000047683716,
-          0.520794163942337
+          0.7826598286628723,
+          0.8822770714759827,
+          0.3799999952316284
         ]
       ],
-      "bytes": 7889,
-      "sha256": "83b15782a9727bb51bfa76504697169fd906f96683fe2582dabcbac92468b750",
-      "publisherSource": {
-        "publisher": "Polyfork",
-        "id": "alcove-bookcase-83894d",
-        "title": "Alcove Bookcase",
-        "page": "https://polyfork.dev/asset/alcove-bookcase-83894d",
-        "download": "https://polyfork.dev/cdn/alcove-bookcase-83894d.glb",
-        "sha256": "d7080400d4ed9c2a8695fea69c9fc85052a2038314e76cdf091c7975f42ae83f",
-        "license": "CC BY 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "modifications": "Original standard GLB, repackaged with gzip"
-      }
+      "bytes": 37378,
+      "sha256": "274e16bc7407ecbc53635b162ef15805c70485d38338174c8083731ae56dfe4c"
     }
   }
 }
