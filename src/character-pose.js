@@ -6,6 +6,7 @@ const point = new Vector3(), pole = new Vector3(), inverse = new Quaternion();
 const local = new Quaternion(), euler = new Euler();
 
 export const sides = ['Right', 'Left'];
+const neutralPalm=new Vector3(0,-.065,.007);
 
 export function rotate(actor, name, x, y = 0, z = 0) {
   actor.bones.get(name)?.bone.rotation.set(x, y, z);
@@ -72,10 +73,33 @@ export function seatFeet(actor,groundAboveMarker) {
   }
 }
 
-// Targets are contact points inside the palm, expressed in metres relative to the foot marker.
-export function reach(actor, side, x, y, z, pitch, yaw = 0, roll = 0) {
+// A rigid glove and an open hand have different support points. Measure the
+// actual hand in its bind frame and reuse that point across animation frames.
+export function palmSurface(actor, side, pitch, yaw, roll, axis, direction) {
+  actor.handSurfaces ??= new Map();
+  const key=[side,pitch,yaw,roll,axis,direction].join('/');
+  if (actor.handSurfaces.has(key)) return actor.handSurfaces.get(key);
+  const skin=actor.object.getObjectByProperty('isSkinnedMesh',true);
+  const {position,skinIndex,skinWeight}=skin.geometry.attributes;
+  const joint=skin.skeleton.bones.findIndex(b=>b.name===side+'Hand');
+  const point=new Vector3(),oriented=new Vector3(),contact=new Vector3();
+  const rotation=new Euler(pitch,yaw,roll);
+  let best=-Infinity;
+  for(let i=0;i<position.count;i++) {
+    if(skinIndex.getX(i)!==joint || skinWeight.getX(i)<.97) continue;
+    point.fromBufferAttribute(position,i).applyMatrix4(skin.bindMatrix).applyMatrix4(skin.skeleton.boneInverses[joint]);
+    oriented.copy(point).applyEuler(rotation);
+    const score=axis==='palm' ? -point.distanceToSquared(neutralPalm) : oriented[axis]*direction;
+    if(score>best) { best=score;contact.copy(point); }
+  }
+  actor.handSurfaces.set(key,contact);
+  return contact;
+}
+
+// Target positions are expressed in metres relative to the foot marker.
+export function reach(actor, side, x, y, z, pitch, yaw = 0, roll = 0, contact = neutralPalm) {
   const sign = side === 'Left' ? 1 : -1;
-  point.set(0, -.065, .007).multiplyScalar(actor.pivot.scale.y)
+  point.copy(contact).multiplyScalar(actor.pivot.scale.y)
     .applyEuler(euler.set(pitch, yaw, roll)).negate();
   point.x += x; point.y += y; point.z += z;
   solve(actor, side+'Arm', side+'ForeArm', side+'Hand', point, pole.set(sign*.75, -.85, -.55));

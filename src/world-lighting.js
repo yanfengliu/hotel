@@ -70,22 +70,39 @@ export function createHotelLighting(scene,renderer) {
   light('Reception',1.90,3.45,2.2,37,12.8,'#ffe0af');
   light('Lounge',11.65,3.15,4.1,27,10.6,'#ffcf98');
 
-  // The streetlights cast broad pools on the paving in one draw. Reserve the
-  // real point lights for rooms, where the light must wrap around furniture.
+  // Reuse the four amber panes of the installed publisher lantern. Their
+  // vertices and center follow the pole's placement, rotation and scale.
   const spill=new T.MeshBasicMaterial({map,color:'#efbd84',transparent:true,depthWrite:false,blending:T.AdditiveBlending});
-  const paving=new T.PlaneGeometry(),street=[-15,5.5,15];
-  const pools=new T.InstancedMesh(paving,spill,street.length);
-  pools.name='Streetlight pools';
-  const glass=new T.CylinderGeometry(.199,.199,.386,12,1,true);
-  const lanterns=new T.InstancedMesh(glass,linen,street.length);
-  lanterns.name='Lit street lanterns';fixtures.add(pools,lanterns);
-  street.forEach((x,i)=>{
-    bulb(x,2.8,10.35,1.04);
-    placement.rotation.set(0,0,0);placement.scale.set(1,1,1);placement.position.set(x,2.8,10.35);
-    placement.updateMatrix();lanterns.setMatrixAt(i,placement.matrix);
-    placement.position.set(x,.031,10.0);placement.scale.set(5.15,3.10,1);
-    placement.rotation.x=-Math.PI/2;placement.updateMatrix();pools.setMatrixAt(i,placement.matrix);
-  });
+  const glazing=linen.clone();
+  glazing.polygonOffset=true;glazing.polygonOffsetFactor=-1;glazing.polygonOffsetUnits=-1;
+  const paving=new T.PlaneGeometry();
+  let pools,lanterns,glass;
+  function fitStreetLamps(models) {
+    if (!models.length) return;
+    const source=models[0].getObjectByName('lantern-body').geometry;
+    const {position,color}=source.attributes;
+    const panes=[],bounds=new T.Box3(),point=new T.Vector3();
+    for (let i=0;i<source.index.count;i+=3) {
+      const a=source.index.getX(i);
+      // The original uses warm amber for glazing and dark iron for the frame.
+      if(color.getX(a)<.25) continue;
+      for(let j=0;j<3;j++) {
+        const k=source.index.getX(i+j);panes.push(k);bounds.expandByPoint(point.fromBufferAttribute(position,k));
+      }
+    }
+    glass=new T.BufferGeometry();glass.setAttribute('position',position);glass.setIndex(panes);
+    lanterns=new T.InstancedMesh(glass,glazing,models.length);lanterns.name='Lit street lanterns';
+    pools=new T.InstancedMesh(paving,spill,models.length);pools.name='Streetlight pools';fixtures.add(lanterns,pools);
+    const center=bounds.getCenter(new T.Vector3());
+    models.forEach((model,i)=>{
+      const mesh=model.getObjectByName('lantern-body');
+      mesh.updateWorldMatrix(true,false);lanterns.setMatrixAt(i,mesh.matrixWorld);
+      point.copy(center).applyMatrix4(mesh.matrixWorld);
+      bulb(point.x,point.y,point.z,1.04);
+      placement.position.set(point.x,.031,point.z);placement.scale.set(5.15,3.10,1);
+      placement.rotation.set(-Math.PI/2,0,0);placement.updateMatrix();pools.setMatrixAt(i,placement.matrix);
+    });
+  }
 
   const latitude=T.MathUtils.degToRad(43),declination=T.MathUtils.degToRad(14);
   const cosLat=Math.cos(latitude),sinLat=Math.sin(latitude);
@@ -112,13 +129,13 @@ export function createHotelLighting(scene,renderer) {
     fixtures.visible=on>.001;
     for(const {lamp,power} of points)lamp.intensity=power*on;
     if(fixtures.visible){
-      glow.opacity=.55*on;linen.opacity=.74*on;spill.opacity=.48*on;
+      glow.opacity=.55*on;linen.opacity=.74*on;glazing.opacity=.74*on;spill.opacity=.48*on;
     }
   }
   setTime(490);
-  return {setTime,dispose(){
+  return {setTime,fitStreetLamps,dispose(){
     fixtures.removeFromParent();sunlight.removeFromParent();sky.removeFromParent();
     map.dispose();glow.dispose();linen.dispose();spill.dispose();shade.dispose();paving.dispose();
-    shades.dispose();pools.dispose();glass.dispose();lanterns.dispose();sunlight.shadow.dispose();
+    shades.dispose();pools?.dispose();glass?.dispose();glazing.dispose();lanterns?.dispose();sunlight.shadow.dispose();
   }};
 }

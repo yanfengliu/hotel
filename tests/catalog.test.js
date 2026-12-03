@@ -12,7 +12,7 @@ const folder=new URL('../public/models/',import.meta.url);
 const manifest=JSON.parse(await readFile(new URL('catalog.json',folder)));
 test('every furnishing and employee resolves to a local catalog entry',()=>{
   for(const id of [...furnishings().map(f=>f.id),...positions.map(p=>p[3])])assert.ok(manifest.models[id],id);
-  assert.match(manifest.revision,/^[0-9a-f]{40}$/);assert.equal(manifest.license,'MIT');
+  assert.match(manifest.revision,/^[0-9a-f]{40}$/);assert.equal(manifest.defaultLicense,'MIT');assert.equal(manifest.publisherLicense,'CC BY 4.0');
 });
 
 // Read the shipped geometry through the same loader as the game. glTF has no
@@ -49,12 +49,15 @@ test('the catalog matches the packed bytes, self-contained glTF and human rig ta
     assert.ok(doc.meshes.length>0,id);
     assert.ok([...(doc.buffers||[]),...(doc.images||[])].every(r=>!r.uri||r.uri.startsWith('data:')),id+' has an external resource');
     if(entry.tags.includes('human')){
-      assert.ok(!entry.tags.includes('robot'),id);assert.equal(entry.sourceModel,'hospitality-person',id);
-      assert.equal(entry.appearance.variation, 'hotel-cast', id);
-      assert.equal(entry.appearance.params.cut, 'faceted', id);
+      assert.ok(!entry.tags.includes('robot'),id);
+      assert.equal(entry.sourceModel,entry.publisherSource.id,id);
+      assert.equal(entry.motionRig,'hospitality-person',id);
+      assert.equal(entry.rigVariation,'hotel-cast',id);
+      assert.equal(entry.publisherSource.license,'CC BY 4.0',id);
+      assert.deepEqual(doc.nodes.find(n=>n.extras?.publisherSource)?.extras.publisherSource,entry.publisherSource,id);
       await checkCastSurface(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), id);
       assert.ok(doc.skins?.length>0,id);assert.ok(doc.animations?.some(clip=>clip.name==='Walk'),id);
-      assert.ok(doc.animations?.some(clip=>clip.name==='Idle'),id);appearances.push(JSON.stringify(entry.appearance));
+      assert.ok(doc.animations?.some(clip=>clip.name==='Idle'),id);appearances.push(entry.publisherSource.id);
     }
   }
   assert.ok(new Set(appearances).size>=12,'Expected a distinct cast for seven staff roles and five guest appearances');

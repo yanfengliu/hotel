@@ -22,4 +22,6 @@ The eight suites now have authored windows, furniture arrangements, linens and l
 
 ## The hotel cast lost the facial shapes and material finish of the PolyFork references
 
-The earlier bodies had smooth normals, and the hotel baker applied a partly metallic finish to skin and cloth. The hotel now resolves the versioned Hotel Cast recipe. Catalog tests inspect the shipped geometry, including its face normals, matte material, correct human identity and visible wardrobe tags. During room service the old carry pose also left both guest palms above the cloche. The guest tray study replays the server offering the tray and the guest carrying it inside. Contact checks use the exported tray and hands at hotel guest heights and through the stride.
+The former hotel bodies smoothed away the face planes, and the export gave skin and cloth a metallic finish. The game now reuses twelve publisher meshes, including their faces, painted clothing and hardware. Catalog checks verify source identity, human and wardrobe tags, face geometry, color and credit. Pose checks cover the waiter’s apron through a stride and the guest’s gown when seated.
+
+The larger stock hands, pastry shapes and coat profiles change where objects touch. The room-service study replays the waiter offering a cloche and the guest carrying it inside. Contact checks exercise hands and tray edges through a stride, the breakfast pastry at the lips and fingertips, and the sleeping guest’s head and back against three furnished beds.

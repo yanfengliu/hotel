@@ -1,7 +1,8 @@
 import { MathUtils } from 'three';
-import { grip, plantStance, reach, rotate, sides, toolAt } from './character-pose.js';
-import { suiteDesigns, pillowFit } from './suite-design.js';
+import { grip, palmSurface, plantStance, reach, rotate, sides, toolAt } from './character-pose.js';
+import { suiteDesigns } from './suite-design.js';
 import { groundHeight } from './actor-floor.js';
+import { settleSleeper } from './bed-contact.js';
 
 export const workTools = {
   'artisan-chef': ['chef-skillet', .46],
@@ -108,36 +109,15 @@ function checkIn(actor,t) {
   rotate(actor,'LeftHand',.08,-.09);
 }
 
-function sleepSupport(actor) {
-  const skin=actor.object.getObjectByProperty('isSkinnedMesh',true);
-  // A bun or hat may extend behind the body. Align the back of the torso
-  // with the duvet, and let the neck follow the height of the real pillow.
-  const a=skin.geometry.attributes;
-  const spine=skin.skeleton.bones.findIndex(b=>b.name==='Spine');
-  const chest=skin.skeleton.bones.findIndex(b=>b.name==='Chest');
-  const head=skin.skeleton.bones.findIndex(b=>b.name==='Head');
-  let rear=Infinity, headRear=Infinity;
-  for(let i=0;i<a.position.count;i++){
-    const joint=a.skinIndex.getX(i);
-    if(joint===spine||joint===chest)rear=Math.min(rear,a.position.getZ(i));
-    if(joint===head)headRear=Math.min(headRear,a.position.getZ(i));
-  }
-  // Longer hair at the nape lifts the head relative to the shoulder contact.
-  return { back: -(actor.pivot.children[0].position.z+rear)*actor.pivot.scale.z,
-    neck: Math.atan2(Math.max(0,rear-headRear), .25) };
-}
-
-function restOnPillow(actor,station) {
-  const design=suiteDesigns[/room(\d+)Bed/.exec(station)?.[1]];
-  if(!design)return;
-  const support=actor.sleepSupport??=sleepSupport(actor);
-  const fit=pillowFit[design.bed];
-  actor.pivot.position.y=support.back+fit.quiltHeight;
-  rotate(actor,'Spine',.035);rotate(actor,'Chest',fit.incline);rotate(actor,'Neck',.12+fit.incline*.45+support.neck);
+function restOnPillow(actor,station,make) {
+  const room = /room(\d+)Bed/.exec(station)?.[1];
+  if (!suiteDesigns[room]) return;
+  rotate(actor,'Spine',.035);
   // Loosen the arms and allow the far knee to open slightly against the quilt.
   rotate(actor,'LeftArm',-.09,.012,-.08);rotate(actor,'LeftForeArm',-.24,-.06);
   rotate(actor,'RightArm',-.16,-.02,.13);rotate(actor,'RightForeArm',-.54,.20);
   rotate(actor,'LeftUpLeg',-.11,-.08,.045);rotate(actor,'LeftLeg',.17);
+  settleSleeper(actor,room,make);
 }
 
 function clean(actor,t,station) {
@@ -154,7 +134,8 @@ function clean(actor,t,station) {
   rotate(actor,'Neck',-.23);rotate(actor,'Head',.20,-.14+.28*stroke);
   // One palm holds the edge in place as the other smooths the duvet and lifts on return.
   const palmHeight = .045 * actor.pivot.scale.y;
-  reach(actor,'Left',.189,top+palmHeight,.443,-1.43,-.07,.045);
+  const brace=palmSurface(actor,'Left',-1.43,-.07,.045,'y',-1);
+  reach(actor,'Left',.189,top,.443,-1.43,-.07,.045,brace);
   reach(actor,'Right',-.194+.258*stroke,top+palmHeight+.075*lift,.437+.088*stroke,
     -1.44+.31*lift,.24+.23*stroke,-.045);
 }
@@ -181,7 +162,7 @@ function offerTray(actor,t,receiving) {
   } else {
     // The platter is rigidly attached 12 cm forward of the right wrist.
     // Keeping that wrist level keeps the covered meal level through the exchange.
-    reach(actor,'Right',-.067,.902,.434,0);
+    reach(actor,'Right',-.067,.902,.452,0);
     reach(actor,'Left',.088,.936,.485,-1.33,-.22,.12);
   }
 }
@@ -201,7 +182,7 @@ function readBook(actor,t) {
   grip(actor,'Left',-.098,.054,.107,-.70,-.20,.16);
 }
 
-export function characterMotion(actor,pose,seconds,context) {
+export function characterMotion(actor,pose,seconds,context,make) {
   const id = context.id ?? actor.object.name;
   if (actor.motionId !== id) {
     actor.motionId = id;
@@ -209,7 +190,7 @@ export function characterMotion(actor,pose,seconds,context) {
     actor.stagger = actor.variation<.5 ? -.035 : .035;
   }
   const t = seconds + actor.variation*47;
-  if (pose==='sleep') return restOnPillow(actor,context.station);
+  if (pose==='sleep') return restOnPillow(actor,context.station,make);
   if (reading(pose,context) && actor.tool?.name==='guest-reading-book') return readBook(actor,t);
   if (pose==='carry' && context.state==='handoff') return offerTray(actor,t,false);
   if (pose==='idle' && context.state==='receivingTray') return offerTray(actor,t,true);

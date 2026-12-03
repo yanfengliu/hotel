@@ -1,7 +1,7 @@
-import { Box3, Group, MathUtils, Vector3 } from 'three';
+import { Box3, Group, MathUtils, Raycaster, Vector3 } from 'three';
 import { suiteDesigns } from './suite-design.js';
 import { dishes } from './dining-menu.js';
-import { reach, rotate, sides } from './character-pose.js';
+import { palmSurface, reach, rotate, sides } from './character-pose.js';
 
 // All locations are relative to the seated actor, facing +Z. Tabletops are
 // measured on the actual dining, bar and guest-room furniture.
@@ -25,6 +25,15 @@ function assemble(actor,dish,make) {
   if(dish.food==='silver-room-service-cloche')food.getObjectByName('ClocheDome').visible=false;
   const drink=add(dish.drink,dish.drink==='breakfast-cup'?.142:dish.drink==='orange-juice'?.09:.08);
   food?.updateMatrixWorld(true);
+  let holds;
+  if (food && dish.handheld) {
+    const box=new Box3().setFromObject(food),mid=box.getCenter(new Vector3());
+    holds=[-1,1].map(sign=>{
+      const origin=new Vector3(sign,mid.y,mid.z);
+      const hit=new Raycaster(origin,new Vector3(-sign,0,0)).intersectObject(food)[0];
+      return hit?.point ?? mid.clone();
+    });
+  }
   const edible=food?.getObjectByName('EdiblePortion');
   const foodHeight=edible?new Box3().setFromObject(edible).max.y:0;
   const fork=dish.bite?make('table-fork',{width:.024,height:.18,depth:.014}):null;
@@ -32,7 +41,7 @@ function assemble(actor,dish,make) {
   if(fork)group.add(fork);
   const drinkSize=new Box3().setFromObject(drink).getSize(new Vector3());
   actor.object.add(group);
-  return {group,plate,food,drink,dish,edible,foodHeight,fork,bite,drinkHeight:drinkSize.y,drinkRadius:drinkSize.z*.42};
+  return {group,plate,food,drink,dish,holds,edible,foodHeight,fork,bite,drinkHeight:drinkSize.y,drinkRadius:drinkSize.z*.42};
 }
 
 function smooth(t,from,to){return MathUtils.smootherstep(t,from,to);}
@@ -62,10 +71,10 @@ function carryGuestTray(actor, pose, person, make) {
   const tray=actor.roomTray??=make('silver-room-service-cloche',{width:.34});
   if (!tray.parent) actor.object.add(tray);
   tray.position.set(0,actor.height*.60+actor.pivot.position.y,.32);
-  const palmY=tray.position.y+.011-.045*actor.pivot.scale.y;
   for (const side of sides) {
     const sign=side==='Left'?1:-1;
-    reach(actor,side,sign*.145,palmY,tray.position.z,-1.23,0,-sign*.72);
+    const palm=palmSurface(actor,side,-1.23,0,-sign*.72,'y',1);
+    reach(actor,side,sign*.14,tray.position.y+.011,tray.position.z,-1.23,0,-sign*.72,palm);
   }
 }
 
@@ -153,8 +162,15 @@ export function updateDining(actor,pose,seconds,person,make) {
     grabY=prop.position.y+(sip?.045:.038);
     grabZ=prop.position.z-.018;
   }
+  let grasp;
+  if(handheld && !sip) {
+    const point=actor.pastryGrip??=new Vector3();
+    point.copy(actor.place.holds[sign>0?1:0]).multiply(food.scale).applyQuaternion(food.quaternion).add(food.position);
+    grabX=point.x;grabY=point.y;grabZ=point.z;
+    grasp=palmSurface(actor,side,-1.21,sign*.23,0,'palm',0);
+  }
   reach(actor,side,MathUtils.lerp(sign*.165,grabX,grip),MathUtils.lerp(.565,grabY,grip),
-    MathUtils.lerp(.235,grabZ,grip),-.91-.30*grip,sign*.23);
+    MathUtils.lerp(.235,grabZ,grip),-.91-.30*grip,sign*.23,0,grasp);
   const other=side==='Right'?'Left':'Right';
   if(v>.46)reach(actor,other,-sign*.177,top.y+.024,top.z-.18,-1.34,-sign*.15);
 }

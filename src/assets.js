@@ -192,7 +192,7 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
     }
     rotate(actor, 'Head', 0.08, Math.sin(seconds * 0.9) * 0.08);
   }
-  characterMotion(actor,pose,seconds,context);
+  characterMotion(actor,pose,seconds,context,makeModel);
   updateDining(actor,pose,seconds,context,makeModel);
   if (actor.transition) {
     const {start,joints,hips,tool} = actor.transition;

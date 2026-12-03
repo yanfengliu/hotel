@@ -83,22 +83,6 @@ export function addSuiteArchitecture(architecture, room, {box,shape,wall,rug}) {
       for(let j=0;j<12;j++)box(sx,1.19+j*.107,frontZ+.112,.26,.055,.041,d.plaster);
     }
   }
-  if(d.storage==='library'){
-    const bx=layout.storage.x,bz=-11.47;
-    box(bx,.88,bz+.06,1.04,1.61,.12,timber);
-    for(const side of [-1,1])box(bx+side*.52,.90,bz+.22,.057,1.76,.37,timber);
-    const bindings=[d.throw,'#80684d','#a08e70','#5e6860','#825f55','#c5b798','#7b8073'];
-    for(let row=0;row<4;row++){
-      const y=.18+row*.381;
-      box(bx,y,bz+.23,1.10,.056,.41,timber);
-      for(let j=0;j<8-row%2;j++){
-        const h=.18+((j*3+row*7)%7)*.021,xx=bx-.45+j*.11;
-        box(xx,y+.03+h/2,bz+.32,.077,h,.20,bindings[(j+row*2)%bindings.length]);
-        if(j%3===0)box(xx,y+.07,bz+.424,.066,.012,.011,trim);
-      }
-    }
-    box(bx,1.77,bz+.2,1.15,.085,.44,timber);
-  }
   // A print on the partition belongs to the bed in this room. Recessed trim
   // and the edge of the frame cast a physical shadow in morning light.
   const rearHeight=room.id==='101'?1.95:1.75;
@@ -109,7 +93,7 @@ export function addSuiteArchitecture(architecture, room, {box,shape,wall,rug}) {
   box(x-1.872,1.34,artZ,.077,.76,1.04,timber);
   box(x-1.823,1.34,artZ,.025,.691,.977,'#e4d6b5');
   art.rotation.y=Math.PI/2;art.position.set(x-1.805,1.34,artZ);art.receiveShadow=true;architecture.add(art);
-  if(d.storage!=='library'){
+  if(d.storage==='open-wardrobe-closet' || d.storage==='compact-minibar-fridge'){
     const bx=layout.storage.x;
     box(bx,2.17,frontZ+.04,.62,.40,.077,timber);
     box(bx,2.17,frontZ+.091,.54,.318,.018,'#d9c6a6');

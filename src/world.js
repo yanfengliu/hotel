@@ -116,7 +116,12 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   const loadedIds=new Set([...props.map(p=>p.id),...dishModels,...actorModels,'silver-room-service-cloche','folded-linen-bundle','detachable-supply-crate','vintage-roadster-coupe']);
   await loadModels(loadedIds,onProgress);
   if(closed)return;
-  for(const p of props){const m=makeModel(p.id,p);m.position.set(p.x,p.y||.032,p.z);m.rotation.y=p.ry;scene.add(m);}
+  const streetLamps=[];
+  for(const p of props){
+    const m=makeModel(p.id,p);m.position.set(p.x,p.y||.032,p.z);m.rotation.y=p.ry;scene.add(m);
+    if(p.id==='harbour-lamp-post-3d8032')streetLamps.push(m);
+  }
+  lighting.fitStreetLamps(streetLamps);
   const people=new Map(),cars=new Map(), pending=new Map(), failures=new Map();
   const carriedProps = {
     Housekeeper: { id:'folded-linen-bundle', width:.48, y:.86, z:.32 },

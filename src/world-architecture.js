@@ -4,15 +4,13 @@ import { makeFloorTexture, makeWeave } from './interior-materials.js';
 import { suiteDesigns, getSuiteLayout, bathHasTub } from './suite-design.js';
 import { addSuiteArchitecture } from './suite-architecture.js';
 import { fitDiningRoom } from './dining-room.js';
-import { createLandscape } from './world-landscape.js';
+import { createLandscape, creekBridge } from './world-landscape.js';
 
 const P = { stone:'#dfceb0', ivory:'#f1e3cb', cap:'#f8e9ce', wood:'#995b3b', oak:'#b78255', dark:'#453b32', pine:'#2d554b', brass:'#a7834e', glass:'#bad4c8' };
 export function createArchitecture(scene) {
   const architecture=new T.Group();scene.add(architecture);architecture.name='Juniper House';
   const geo={
-    box:new T.BoxGeometry(), post:new T.CylinderGeometry(.5,.5,1,12),
-    leaves:new T.IcosahedronGeometry(.5,1), ball:new T.SphereGeometry(.5,14,9),
-    cone:new T.ConeGeometry(.5,1,10)
+    box:new T.BoxGeometry(), post:new T.CylinderGeometry(.5,.5,1,12)
   };
   const batches=new Map(),d=new T.Object3D();
   function shape(key,x,y,z,w,h,depth,color,rot=0,tilt=0) {
@@ -115,11 +113,6 @@ export function createArchitecture(scene) {
   for(const x of [-1.62,1.62]){post(x,1.19,8.90,.095,2.46,P.brass);post(x,.13,8.90,.20,.25,P.stone);}
   box(0,2.48,8.19,3.75,.15,1.75,P.pine);box(0,2.37,8.99,3.77,.13,.12,P.brass);
   for(let i=-3;i<=3;i++)box(i*.50,2.567,8.19,.17,.013,1.67,'#78927b');
-  function light(x,z) {
-    post(x,.12,z,.32,.25,P.dark);post(x,1.39,z,.085,2.72,'#394c46');
-    post(x,2.8,z,.39,.39,'#f5d391');shape('cone',x,3.05,z,.60,.30,.60,'#394c46');
-  }
-  for(const x of [-15,5.5,15])light(x,10.35);
   for(const [k,instances] of batches){
     const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.86});
     const mesh=new T.InstancedMesh(geo[k],mat,instances.length);mesh.castShadow=mesh.receiveShadow=true;
@@ -129,14 +122,16 @@ export function createArchitecture(scene) {
 }
 
 export function furnishings(){
-  const list=[];
+  const list=[creekBridge];
   const add=(id,x,z,width,height,depth,ry=0,y=0)=>list.push({id,x,z,width,height,depth,ry,y});
   for(const r of rooms){
     const d=suiteDesigns[r.id],{bed,lamp,chair,table,storage,height}=getSuiteLayout(r);
     const start=list.length;
     add(d.bed,bed.x,bed.z,1.82,height,2.55,0,.08);
     add('fluted-nightstand-lamp',lamp.x,lamp.z,.50,.91,.53);
-    if(d.storage!=='library'){
+    if(d.storage==='slatted-bookcase' || d.storage==='alcove-bookcase-83894d'){
+      add(d.storage,storage.x,storage.z+.20,1.10,1.81,.49);
+    } else {
       const minibar=d.storage==='compact-minibar-fridge';
       add(d.storage,storage.x,storage.z,minibar?.72:.96,minibar?.85:1.58,minibar?.57:.65);
     }
@@ -187,6 +182,7 @@ export function furnishings(){
   add('rolling-laundry-hamper',15.36,-.47,.92,.98,.71);
   add('room-service-trolley',-9.23,-1.95,1.02,1.02,.64);
   add('vintage-roadster-coupe',21.87,-.19,1.72,undefined,undefined,Math.PI,.023);
+  for(const x of [-15,5.5,15])add('harbour-lamp-post-3d8032',x,9.95,undefined,3.18,undefined,Math.PI/2);
   add('slatted-teak-garden-bench',8.50,9.14,2.1,.9,.84,Math.PI);
   add('slatted-teak-garden-bench',-8.9,9.13,2.1,.9,.84,Math.PI);
   add('mediterranean-olive-urn',-2.62,8.4,.89,1.55,.9);

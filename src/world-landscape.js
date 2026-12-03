@@ -6,6 +6,11 @@ const lawn=-.19,extent=188;
 const stream=x=>-26.2+3.9*Math.sin(x*.063+.48)+.83*Math.sin(x*.17);
 const bankWidth=x=>2.62+.46*Math.sin(x*.14-.6)+.17*Math.sin(x*.51+.82);
 const waterY=lawn-.415;
+const bridgeX=9.5,bridgeZ=stream(bridgeX),bridgeHalf=bankWidth(bridgeX)+1.02;
+// The published 10 m span has its end tread 1.695372 m above the foundation.
+const bridgeSpan=bridgeHalf*2;
+export const creekBridge={id:'moat-bridge-4fbcd9',x:bridgeX,z:bridgeZ,width:bridgeSpan,
+  y:lawn+.015-1.695372*bridgeSpan/10,ry:Math.PI/2};
 
 function heightAt(x,z) {
   const pastStream=T.MathUtils.smoothstep(stream(x)-z,3,24);
@@ -78,7 +83,6 @@ export function createLandscape(architecture) {
     if(!batches.has(key))batches.set(key,{kind,items:[]});
     batches.get(key).items.push([object.matrix.clone(),new T.Color(color)]);
   }
-  const bridgeX=9.5,bridgeZ=stream(bridgeX),bridgeHalf=bankWidth(bridgeX)+1.02;
   const probe=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0));
   const gravel=gardenMaterial('gravel');
   function path(points) {
@@ -102,16 +106,6 @@ export function createLandscape(architecture) {
   }
   path([[5,-14],[5,-15.8],[6.4,-17.15],[8.65,-17.8],[bridgeX,bridgeZ+bridgeHalf]]);
   path([[bridgeX,bridgeZ-bridgeHalf],[10,-27.5],[12.7,-30],[15,-32.1],[15.9,-35.7],[18,-40],[15,-44],[12,-47]]);
-  for(let j=0;j<25;j++){
-    const z=bridgeZ-bridgeHalf+(j+.5)*bridgeHalf/12.5,arch=.10*Math.sin(Math.PI*j/24);
-    add('box',bridgeX,.025+arch,z,1.55,.12,bridgeHalf/12.5-.015,j%4?'#907659':'#a58869');
-  }
-  for(const side of [-1,1]){
-    const x=bridgeX+side*.71;
-    for(const dx of [-1,-.5,0,.5,1])add('box',x,.43,bridgeZ+dx*bridgeHalf,.105,1.00,.115,'#76624b');
-    for(const h of [.42,.86])add('box',x,h,bridgeZ,.086,.075,bridgeHalf*2+.17,'#a28a69');
-  }
-
   const locusts=['#fafbe6','#e6eddc','#eff2df','#e9edd1'],pines=['#f2f6e6','#dfeade','#f4eed5'];
   function tree(kind,x,z,h,spread=1,base=heightAt(x,z)) {
     const tones=kind.includes('Cedar')||kind==='cedar'?pines:locusts;

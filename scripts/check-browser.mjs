@@ -21,8 +21,10 @@ const server=createServer(async(req,res)=>{
   catch{res.writeHead(404).end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const suite = process.argv[2] ?? 'all';
+assert.ok(['all','camera','hotel'].includes(suite), 'Expected the all, camera or hotel browser suite');
 let browser;
-try{
+async function checkBrowser() {
   const candidates=[process.env.CHROME_BIN,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].filter(Boolean);
   const executablePath=candidates.find(existsSync);
   assert.ok(executablePath,'Install Chrome or set CHROME_BIN to its executable');
@@ -79,8 +81,11 @@ try{
   await fillsViewport('#world');
   await checkImage('morning','#world');
   await page.setViewportSize({width:1024,height:768});await fillsViewport('#world');
-  await checkCamera(page,capture);
-  console.log('Verified primary and secondary drags, wheel gestures on both axes, direct touch and pinch.');
+  if (suite !== 'hotel') {
+    await checkCamera(page,capture);
+    console.log('Verified primary and secondary drags, wheel gestures on both axes, direct touch and pinch.');
+    if (suite === 'camera') { assert.deepEqual(errors,[]); return; }
+  }
   await page.setViewportSize({width:1460,height:990});await fillsViewport('#world');
   await nativeFullscreen('#fullscreen');
   await page.keyboard.press('h');assert.equal(await page.locator('#game-hud').isVisible(),false);
@@ -180,6 +185,7 @@ try{
   console.log('Outstanding WebGL textures across six mornings: '+live.join(', '));
   assert.deepEqual(errors,[]);
   console.log('Verified both hotel days, management controls, WebGL views and all four behavior studies in the production build.');
-} finally {
+}
+try { await checkBrowser(); } finally {
   await browser?.close();await new Promise(r=>server.close(r));
 }

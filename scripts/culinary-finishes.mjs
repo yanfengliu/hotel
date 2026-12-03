@@ -20,19 +20,6 @@ export function finishServing(model,id) {
     }
     const leaf=oval(-.434,.917,.079,.014,.003,.006,'#668451');leaf.rotation.y=-.51;
   }
-  if(id==='butter-croissant') {
-    for(let i=-3;i<=3;i++){
-      const x=i*.023,profile=Math.cos(i*.33);
-      const fold=oval(-.48+x,.065,.001+i*i*.002,.022,.044*profile,.060*profile,['#bc722d','#d89644','#e2a653'][Math.abs(i)%3]);
-      fold.rotation.z=-i*.14;fold.rotation.y=-i*.16;
-    }
-  }
-  if(id==='chocolate-muffin'){
-    for(let i=0;i<12;i++){
-      const a=i*2.4,r=.015*Math.sqrt(i);
-      oval(-.48+r*Math.cos(a),1.420-.43*r,.02+r*Math.sin(a),.009,.007,.009,i%2?'#503021':'#74452d');
-    }
-  }
   if(id==='orange-juice'){
     const cup=mesh(new T.CylinderGeometry(.047,.042,.18,24,1,true),'#e4eef1',-.16,1.562,.02);
     cup.material.transparent=true;cup.material.opacity=.22;cup.material.depthWrite=false;

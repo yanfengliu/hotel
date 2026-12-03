@@ -7,12 +7,15 @@ import { finishServing, prepareDiningGeometry } from './culinary-finishes.mjs';
 import { diningParts } from './dining-parts.mjs';
 import { gzipSync } from 'node:zlib';
 import * as T from 'three';
+import { publisherCast, dressWithPublisherModel } from './polyfork-cast.mjs';
+import { bakeStaticModels } from './polyfork-static.mjs';
+import { creditText, polyforkCredit } from './polyfork-source.mjs';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 
 export const REVISION = 'b0c29beb6b70b7bd449b474a3a93c703f7339ad7';
 const ids = `
   freestanding-soaking-tub modern-canopy-bed folding-luggage-rack modern-writing-desk arched-floor-mirror brass-arc-floor-lamp tufted-foot-bench compact-minibar-fridge
-  upholstered-king-bed panel-twin-bed fluted-nightstand-lamp open-wardrobe-closet
+  slatted-bookcase upholstered-king-bed panel-twin-bed fluted-nightstand-lamp open-wardrobe-closet
   walk-in-rain-shower folded-linen-bundle modern-bidet-toilet double-marble-vanity curved-reception-desk concierge-key-cabinet
   curved-velvet-sofa travertine-coffee-table fluted-palm-planter brass-bellman-cart
   fluted-cocktail-bar-counter velvet-brass-bar-stool architectural-wine-cabinet
@@ -36,35 +39,16 @@ const parts = {
   'folded-linen-bundle': { model: 'rolling-laundry-hamper', node: 'LinenBundle', title: 'Folded Linen Bundle', tags: ['linen', 'laundry', 'housekeeping', 'detachable'] },
 };
 
-// Each role keeps its catalog wardrobe colors. Proportion is the Foundry recipe’s shoulder-to-height scale.
-const uniforms = {
-  reception: 'staff service lobby front-desk receptionist jacket uniform',
-  porter: 'staff service lobby porter bellhop cap jacket uniform',
-  housekeeping: 'staff service housekeeping cleaning apron uniform',
-  maintenance: 'staff service maintenance technician cap uniform',
-  dining: 'staff service restaurant dining waiter apron serving-tray cloche uniform',
-  bar: 'staff service restaurant bar bartender apron waistcoat bow-tie uniform',
-  chef: 'staff service restaurant kitchen chef culinary jacket neckerchief toque uniform',
-  resort: 'guest traveler resort summer vacation sun-hat casual',
-  evening: 'guest formal evening gala skirt shawl',
-  leisure: 'guest leisure lounge jacket',
-  business: 'guest traveler business suit jacket',
-  travel: 'guest traveler backpacker backpack travel casual',
-};
-const castVariation = 'hotel-cast';
-const cast = {
-  'front-desk-receptionist': ['reception', 'umber', 'bun', 0.97],
-  'hotel-bellhop-porter': ['porter', 'sienna', 'crop', 1.05],
-  'housekeeping-attendant': ['housekeeping', 'ebony', 'bun', 1.02],
-  'facility-maintenance-tech': ['maintenance', 'peach', 'silver', 1.1],
-  'formal-dining-waiter': ['dining', 'olive', 'crop', 0.97],
-  'lounge-mixologist-bartender': ['bar', 'sienna', 'curls', 1.06],
-  'artisan-chef': ['chef', 'umber', 'crop', 1.11],
-  'summer-resort-vacationer': ['resort', 'olive', 'curls', 0.99],
-  'formal-evening-gala-guest': ['evening', 'ebony', 'bob', 0.95],
-  'luxury-first-class-guest': ['leisure', 'peach', 'silver', 1.06],
-  'business-flyer': ['business', 'sienna', 'bun', 1],
-  'backpacker-traveller': ['travel', 'umber', 'bob', 1.04],
+// The Foundry recipe supplies the work rig and detachable hotel serving tray.
+// The visible person and clothing come from the pinned publisher GLB.
+const castVariation='hotel-cast';
+const cast={
+  'front-desk-receptionist':['reception',.97], 'hotel-bellhop-porter':['porter',1.05],
+  'housekeeping-attendant':['housekeeping',1.02], 'facility-maintenance-tech':['maintenance',1.1],
+  'formal-dining-waiter':['dining',.97], 'lounge-mixologist-bartender':['bar',1.06],
+  'artisan-chef':['chef',1.11], 'summer-resort-vacationer':['resort',.99],
+  'formal-evening-gala-guest':['evening',.95], 'luxury-first-class-guest':['leisure',1.06],
+  'business-flyer':['business',1], 'backpacker-traveller':['travel',1.04],
 };
 
 class BinaryReader {
@@ -239,9 +223,13 @@ export async function bakeModels(source, output) {
     }
     const wardrobe = role ? catalog.find(item => item.id === id) : undefined;
     const recipe = role ? resolveVariationRecipe(sourceId, castVariation) : entry.recipe;
-    const appearance = role ? { variation: recipe.variation, params: { ...recipe.params, outfit: role[0], complexion: role[1], hair: role[2] },
-      proportion: role[3], primary: wardrobe.recipe.primary, accent: wardrobe.recipe.accent } : undefined;
-    const original = createAsset({ ...recipe, ...appearance, quality: 'standard', detail: true });
+    const rigParams = role ? { params: { ...recipe.params, outfit:role[0] }, proportion:role[1] } : {};
+    const original = createAsset({ ...recipe, ...rigParams, quality:'standard', detail:true });
+    const publisher = publisherCast[id];
+    if(role) {
+      assert.ok(publisher,'Missing published character model: '+id);
+      await dressWithPublisherModel(original,publisher);
+    }
     let model = original;
     if (part) {
       const [node, ...path] = part.node.split('/');
@@ -298,21 +286,25 @@ export async function bakeModels(source, output) {
     assert.ok(!joints || (entry.tags.includes('human') && clips.length === 2));
     const walk = clips.find(clip => clip.name === 'Walk');
     const walkGround = walk ? contactOffsets(root, walk, bounds.min.y) : undefined;
+    if(publisher) root.userData.publisherSource=polyforkCredit(publisher);
     const bytes = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips });
     const packed = gzipSync(Buffer.from(bytes), { level: 9 });
     assert.ok(packed.length <= 512 * 1024, 'File budget: ' + id);
     await writeFile(join(output, id + '.glb.gz'), packed);
     records[id] = { title: wardrobe?.recipe.name ?? part?.title ?? entry.recipe.name, code: entry.code,
       ...(part ? { sourceModel: sourceId, sourcePart: part.node, ...(part.pick ? {sourceRegion:part.pick}: {}), ...(part.sourceVertices ? {sourceVertices:part.sourceVertices}: {}) } : {}),
-      ...(role ? { sourceModel: sourceId, roleTemplate: id, appearance, bodyHeight: body.bodyHeight } : {}),
+      ...(role ? { sourceModel:publisher.id, publisherSource:polyforkCredit(publisher), motionRig:sourceId,
+        rigVariation:castVariation, rigOutfit:role[0], rigProportion:role[1], bodyHeight:body.bodyHeight } : {}),
       ...(moving.length ? { movableParts: moving.map(piece => piece.name) } : {}),
-      tags: role ? ['character', 'hotel', 'hospitality', 'human', 'humanoid', ...uniforms[role[0]].split(' ')].sort()
+      tags: role ? ['character', 'hotel', 'hospitality', 'human', 'humanoid', ...publisher.wardrobe.split(' ')].sort()
         : part?.tags ?? entry.tags, pack: entry.pack, triangles, joints,
       bounds: [bounds.min.toArray(), bounds.max.toArray()], ...(walkGround ? { walkGround } : {}), bytes: packed.length,
       sha256: createHash('sha256').update(packed).digest('hex') };
   }
-  await writeFile(join(output, 'catalog.json'), JSON.stringify({ source: 'https://github.com/yanfengliu/3d-maker', revision: REVISION,
-    license: 'MIT', models: records }, null, 2) + '\n');
-  await writeFile(join(output, 'LICENSE.txt'), await readFile(join(source, 'LICENSE')));
-  console.log('Baked ' + Object.keys(records).length + ' catalog originals');
+  Object.assign(records, await bakeStaticModels(output));
+  await writeFile(join(output, 'catalog.json'), JSON.stringify({ source: 'Form Foundry and Polyfork', foundry: 'https://github.com/yanfengliu/3d-maker', revision: REVISION,
+    defaultLicense: 'MIT', publisherLicense: 'CC BY 4.0', credits: 'LICENSE.txt', models: records }, null, 2) + '\n');
+  const foundryLicense = await readFile(join(source, 'LICENSE'), 'utf8');
+  await writeFile(join(output, 'LICENSE.txt'), foundryLicense.trimEnd() + '\n\nPolyfork standard meshes\n\n' + creditText(records) + '\n');
+  console.log('Baked ' + Object.keys(records).length + ' catalog models');
 }

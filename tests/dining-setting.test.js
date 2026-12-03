@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { Raycaster, Vector3 } from 'three';
+import { Raycaster, Triangle, Vector3 } from 'three';
 import { createSimulation } from '../src/sim.js';
 import { dishModels, dishes } from '../src/dining-menu.js';
 import { loadModels, makeModel, poseModel, releaseModel } from '../src/assets.js';
@@ -78,6 +78,42 @@ test('real breakfast props land on the bistro furniture and reach each guest’s
     poseModel(actor,'walk',0,{...p,meal:undefined});for(const id of dishModels)assert.equal(actor.getObjectByName(id),undefined);
     releaseModel(actor);
   }
+});
+
+test('the breakfast guest grips the stock croissant and brings its crust to the lips',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>new Response(await readFile(new URL('../public/'+url.slice(2),import.meta.url))));
+  const guest=createSimulation(undefined,{startMinute:493}).snapshot().agents.find(p=>p.meal?.dish==='croissant');
+  await loadModels([guest.model,...dishModels]);
+  const actor=makeModel(guest.model,{height:1.66+(guest.id.length%4)*.023});
+  const skin=actor.getObjectByProperty('isSkinnedMesh',true);
+  const joints=skin.geometry.attributes.skinIndex;
+  const leftHand=skin.skeleton.bones.findIndex(b=>b.name==='LeftHand');
+  const vertices=Array.from({length:joints.count},(_,i)=>i).filter(i=>joints.getX(i)===leftHand);
+  const tri=new Triangle(),nearest=new Vector3();
+  let lifts=0,mouthGap=Infinity;
+  for(let t=0;t<80;t+=.25){
+    poseModel(actor,'sit',t,guest); actor.updateMatrixWorld(true);
+    const pastry=actor.getObjectByName('butter-croissant');
+    if(pastry.position.y<1.02)continue;
+    const lips=actor.getObjectByName('Head').localToWorld(new Vector3(0,.043,.104));
+    const hand=vertices.map(i=>skin.getVertexPosition(i,new Vector3()).applyMatrix4(skin.matrixWorld));
+    let gap=Infinity;
+    pastry.traverse(mesh=>{
+      if(!mesh.isMesh)return;
+      const {index,attributes:{position}}=mesh.geometry;
+      const count=index?.count??position.count;
+      for(let i=0;i<count;i+=3){
+        const corner=(point,j)=>point.fromBufferAttribute(position,index?.getX(i+j)??i+j).applyMatrix4(mesh.matrixWorld);
+        corner(tri.a,0);corner(tri.b,1);corner(tri.c,2);
+        for(const point of hand) gap=Math.min(gap,tri.closestPointToPoint(point,nearest).distanceTo(point));
+        mouthGap=Math.min(mouthGap,tri.closestPointToPoint(lips,nearest).distanceTo(lips));
+      }
+    });
+    assert.ok(gap<.004,'Pastry lost hand contact during lift at '+t+' seconds');
+    lifts++;
+  }
+  assert.ok(lifts>20 && mouthGap<.005,'Breakfast guest must take a bite');
+  releaseModel(actor);
 });
 
 test('all plated dinner and delivery orders alternate bites and sips with contact from pickup through set-down',async t=>{

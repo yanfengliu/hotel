@@ -4,6 +4,10 @@ permissions:
   contents: read
 jobs:
   hotel:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [camera, hotel]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -13,6 +17,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
+      - if: matrix.suite == 'hotel'
+        run: npm test
       - run: npm run build
-      - run: npm run check:browser
+      - run: npm run check:browser -- ${{ matrix.suite }}
