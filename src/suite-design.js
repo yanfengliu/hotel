@@ -11,11 +11,12 @@ export const suiteDesigns = {
   '108': { name:'Indigo', bed:'modern-canopy-bed', side:1, setback:-10.51, chair:'desk', storage:'alcove-bookcase-83894d', accent:'folding-luggage-rack', window:'casement', shade:'shutters', pattern:'block', plaster:'#939d9e', millwork:'#45575b', cloth:'#d8d4be', throw:'#526978', rug:'#687985' },
 };
 
-// Pillow center and upper-back inclination on each original mattress.
+// Align the back of the head with the pillow. On the king, its deep bolster
+// would otherwise lift the shoulders and hips of taller guests off the quilt.
 export const pillowFit = {
-  'panel-twin-bed': { x:0, z:.04, incline:.25, quiltHeight:0 },
-  'upholstered-king-bed': { x:.22, z:.005, incline:.365, quiltHeight:.015 },
-  'modern-canopy-bed': { x:.22, z:-.08, incline:.37, quiltHeight:0 },
+  'panel-twin-bed': { x:0, z:.04, incline:.25 },
+  'upholstered-king-bed': { x:.22, z:.085, incline:.365 },
+  'modern-canopy-bed': { x:.22, z:-.08, incline:.37 },
 };
 
 export function getSuiteLayout(room) {

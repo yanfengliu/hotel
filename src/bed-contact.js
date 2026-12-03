@@ -3,6 +3,7 @@ import { getSuiteLayout, pillowFit, suiteDesigns } from './suite-design.js';
 
 const surfaces = new Map();
 const cell = .14;
+const relaxedAnkle = .4;
 const cellIndex = coordinate => Math.floor(coordinate/cell);
 
 // Bucket the bed's upward-facing triangles. Heights are in metres relative to
@@ -50,27 +51,82 @@ function bedSurface(room, make) {
 }
 
 function sleeperProfile(skin) {
-  const { position, skinIndex } = skin.geometry.attributes;
-  const vertices = [];
+  const { position, skinIndex, skinWeight } = skin.geometry.attributes;
+  const torso = [], legs = { Left:{ calf:[], heel:[] }, Right:{ calf:[], heel:[] } };
+  const seen = new Set();
   let rear=Infinity, headRear=Infinity;
   for (let i=0; i<position.count; i++) {
     const name = skin.skeleton.bones[skinIndex.getX(i)].name;
-    if (name !== 'Head' && name !== 'Spine' && name !== 'Chest') continue;
+    const leg = /^(Left|Right)(Leg|Foot)$/.exec(name);
+    if (!leg && !['Head','Spine','Chest'].includes(name)) continue;
+    // Flat-shaded corners often repeat a position. Different joint weights
+    // can move them apart, so include all influences in the identity.
+    const key = [position.getX(i),position.getY(i),position.getZ(i),
+      ...[0,1,2,3].map(c=>skinIndex.getComponent(i,c)),
+      ...[0,1,2,3].map(c=>skinWeight.getComponent(i,c))].join('/');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (leg) {
+      legs[leg[1]][leg[2]==='Leg'?'calf':'heel'].push(i);
+      continue;
+    }
     const head = name === 'Head';
     if (head) headRear = Math.min(headRear,position.getZ(i));
     else rear = Math.min(rear,position.getZ(i));
-    vertices.push({ i, head });
+    torso.push({ i, head });
   }
   // The shape at the nape changes the neutral neck angle for each hairstyle.
-  return { vertices, neck:.12+Math.atan2(Math.max(0,rear-headRear),.25) };
+  return { torso, legs, neck:.12+Math.atan2(Math.max(0,rear-headRear),.25) };
+}
+
+function supportedLeg(actor,side,vertices,clearance) {
+  const hip=actor.bones.get(side+'UpLeg').bone, knee=actor.bones.get(side+'Leg').bone;
+  actor.bones.get(side+'Foot').bone.rotation.x = relaxedAnkle;
+  const bend = hipAngle => {
+    hip.rotation.x = hipAngle;
+    let low=0, high=1.4, heelGap;
+    for (let i=0; i<10; i++) {
+      knee.rotation.x = (low+high)/2;
+      actor.object.updateMatrixWorld(true);
+      heelGap = clearance(vertices.heel);
+      if (Math.abs(heelGap)<.001) break;
+      if (heelGap>0) low=knee.rotation.x;
+      else high=knee.rotation.x;
+    }
+    return { hip:hipAngle, knee:knee.rotation.x, heelGap, calfGap:clearance(vertices.calf) };
+  };
+  // An unclothed calf clears the bed at the natural resting angle. A long
+  // skirt extends behind the calf, so lift that knee just enough for its hem.
+  const relaxed = side==='Left' ? -.11 : 0;
+  let fit = bend(relaxed);
+  if (fit.calfGap < -.003) {
+    let raised=-.62, lowered=relaxed;
+    fit = bend(raised);
+    for (let i=0; i<5; i++) {
+      const trial = bend((raised+lowered)/2);
+      if (trial.calfGap >= -.003) { fit=trial; raised=trial.hip; }
+      else lowered=trial.hip;
+    }
+  }
+  if (Math.abs(fit.heelGap)>.003 || fit.calfGap<-.005)
+    throw new Error('Cannot support the '+side+' leg of '+actor.object.name+' on the duvet');
+  hip.rotation.x = fit.hip;
+  knee.rotation.x = fit.knee;
+  return { hip:fit.hip, knee:fit.knee };
 }
 
 function fitSleeper(actor,room,make) {
   const heightAt = bedSurface(room,make);
   const skin = actor.object.getObjectByProperty('isSkinnedMesh',true);
-  const { vertices, neck } = actor.sleepProfile ??= sleeperProfile(skin);
+  const { torso, legs, neck } = actor.sleepProfile ??= sleeperProfile(skin);
   const point = new Vector3(), toActor = new Matrix4();
   const reference = pillowFit[suiteDesigns[room].bed].incline;
+  // Starting a second room with the same guest must match a fresh clone.
+  for (const side of ['Left','Right']) {
+    actor.bones.get(side+'UpLeg').bone.rotation.x = side==='Left' ? -.11 : 0;
+    actor.bones.get(side+'Leg').bone.rotation.x = 0;
+    actor.bones.get(side+'Foot').bone.rotation.x = relaxedAnkle;
+  }
   const sample = incline => {
     const neckAngle = neck+incline*.45;
     actor.bones.get('Chest').bone.rotation.x = incline;
@@ -82,7 +138,7 @@ function fitSleeper(actor,room,make) {
     actor.object.updateMatrixWorld(true);
     toActor.copy(actor.object.matrixWorld).invert().multiply(skin.matrixWorld);
     let backGap=Infinity, headGap=Infinity;
-    for (const { i, head } of vertices) {
+    for (const { i, head } of torso) {
       skin.getVertexPosition(i,point).applyMatrix4(toActor);
       const gap = point.y-heightAt(point.x,point.z);
       if (head) headGap = Math.min(headGap,gap);
@@ -102,6 +158,24 @@ function fitSleeper(actor,room,make) {
     probe = sample((low+high)/2);
     if (Math.abs(probe.error)<Math.abs(best.error)) best=probe;
   }
+  actor.bones.get('Chest').bone.rotation.x = best.incline;
+  actor.bones.get('Neck').bone.rotation.x = best.neckAngle;
+  actor.pivot.position.y = best.lift;
+  actor.object.updateMatrixWorld(true);
+  toActor.copy(actor.object.matrixWorld).invert().multiply(skin.matrixWorld);
+  const clearance = vertices => {
+    let gap = Infinity;
+    for (const i of vertices) {
+      skin.getVertexPosition(i,point).applyMatrix4(toActor);
+      gap = Math.min(gap,point.y-heightAt(point.x,point.z));
+    }
+    if (!Number.isFinite(gap)) throw new Error('Missing leg support for '+actor.object.name+' in room '+room);
+    return gap;
+  };
+  best.legs = {};
+  for (const side of ['Left','Right']) {
+    best.legs[side] = supportedLeg(actor,side,legs[side],clearance);
+  }
   return best;
 }
 
@@ -109,8 +183,13 @@ export function settleSleeper(actor,room,make) {
   const style = suiteDesigns[room].bed;
   actor.bedFits ??= new Map();
   if (!actor.bedFits.has(style)) actor.bedFits.set(style,fitSleeper(actor,room,make));
-  const { incline, neckAngle, lift } = actor.bedFits.get(style);
+  const { incline, neckAngle, lift, legs } = actor.bedFits.get(style);
   actor.bones.get('Chest').bone.rotation.x = incline;
   actor.bones.get('Neck').bone.rotation.x = neckAngle;
   actor.pivot.position.y = lift;
+  for (const side of ['Left','Right']) {
+    actor.bones.get(side+'UpLeg').bone.rotation.x = legs[side].hip;
+    actor.bones.get(side+'Leg').bone.rotation.x = legs[side].knee;
+    actor.bones.get(side+'Foot').bone.rotation.x = relaxedAnkle;
+  }
 }
