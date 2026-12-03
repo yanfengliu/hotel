@@ -48,7 +48,7 @@ test('scheduled companions share real seats, receive separate dishes and settle 
   for (const [at, done, names, kind, price] of [
     [540, 559, ['Noor Evans', 'Felix Cole'], 'Breakfast', 17],
     [762, 785, ['Sol Rivera', 'Iris Shah'], 'Lunch', 25],
-    [1135, 1168, ['Ada Hill', 'Remy Chen'], 'Dinner', 39],
+    [1135, 1168, ['Elena Rios', 'Ben Walsh'], 'Dinner', 39],
   ]) {
     const eating = advanceTo(sim, at);
     const pair = names.map(name => eating.agents.find(a => a.name === name));
@@ -68,20 +68,39 @@ test('scheduled companions share real seats, receive separate dishes and settle 
   }
 });
 
-test('turnover starts when the last companion departs', () => {
+test('a server clears the actual shared table only after the last companion departs', () => {
   const sim = createSimulation(147, {startMinute: 554});
   const occupied = sim.snapshot();
   assert.equal(occupied.service.freeTables, 3);
-  assert(occupied.agents.some(a => a.name === 'Felix Cole' && a.station === 'table2Opposite'));
-  assert(occupied.ledger.some(e => e.label === 'Noor Evans · restaurant check'));
-  const paid = advanceTo(sim, 559).ledger.find(e => e.label === 'Felix Cole · restaurant check');
-  assert(paid);
-  function tablesReceivingGuests(snapshot) {
-    return new Set(snapshot.agents.filter(a => a.destination?.startsWith('table') &&
-      ['eating','atMeal','toMeal'].includes(a.state)).map(a => a.destination.replace(/Opposite$/, ''))).size;
+  const felix = occupied.agents.find(a=>a.name==='Felix Cole');
+  assert.equal(felix.state,'eating');
+  assert.match(felix.station,/^table[1-4]Opposite$/);
+  const table = felix.station.replace(/Opposite$/, '');
+  assert.ok(occupied.ledger.some(e=>e.label==='Noor Evans · restaurant check'));
+  const stages = [];
+  let paid, wipeAt, released;
+  for (let i=0;i<160;i++) {
+    const s=sim.snapshot();
+    paid??=s.ledger.find(e=>e.label==='Felix Cole · restaurant check');
+    const server=s.agents.find(a=>a.role==='Server' && a.destination===table+'Serve');
+    if (server && ['busTable','wipeTable'].includes(server.state)) {
+      assert.ok(paid,'Clearing cannot start before the last guest settles');
+      if(server.state==='wipeTable'){
+        assert.equal(server.station,table+'Serve');
+        assert.equal(server.pose,'work');
+        wipeAt??=s.minute;
+      }
+      if(stages.at(-1)!==server.state)stages.push(server.state);
+    }
+    if(paid){
+      const booked=new Set(s.agents.filter(a=>a.destination?.startsWith('table') &&
+        ['eating','atMeal','toMeal'].includes(a.state)).map(a=>a.destination.replace(/Opposite$/,'')));
+      const unassigned=s.service.tables-booked.size;
+      if(s.service.freeTables===unassigned){released=s.minute;break;}
+      assert.ok(!booked.has(table),'No new party sits at an uncleared table');
+    }
+    sim.advance(.1);
   }
-  for (const [elapsed, resetting] of [[2.9, 1], [3, 0]]) {
-    const s = advanceTo(sim, paid.minute + elapsed);
-    assert.equal(s.service.tables - tablesReceivingGuests(s) - s.service.freeTables, resetting);
-  }
+  assert.deepEqual(stages,['busTable','wipeTable']);
+  assert.ok(released-wipeAt>=1.9,'Time for a physical wipe and reset');
 });

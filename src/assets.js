@@ -1,10 +1,12 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
-import { characterMotion, reading, workTools, worktopOffset } from './character-motion.js';
+import { atToolStation, characterMotion, reading, workTools, worktopOffset } from './character-motion.js';
 import { plantFeet, rotate, seatFeet, sides, toolAt } from './character-pose.js';
 import { finishDiningTable } from './dining-finishes.js';
 import { applyRoomFinish } from './suite-finishes.js';
+import { updateStaffBreak } from './staff-break-props.js';
+import { updateServerSetting } from './server-setting.js';
 import { updateDining } from './dining-setting.js';
 import { groundHeight } from './actor-floor.js';
 export { actorPose } from './character-motion.js';
@@ -179,7 +181,7 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
   if (actor.tool) {
     const atRange = context.station==='kitchen', atBar = context.station==='bar';
     actor.tool.visible = actor.tool.name==='guest-reading-book' ? reading(pose,context) :
-      pose==='work' || (pose==='idle' && (atRange || atBar));
+      atToolStation(actor.object.name,context.station) && !['oven','pour'].includes(context.workMethod) && (pose==='work' || (pose==='idle' && (atRange || atBar)));
   }
   actor.surfaceOffset=(pose==='work' || pose==='idle') ? worktopOffset(context) : 0;
   if (actor.tool?.visible && pose==='idle' && context.station==='kitchen') toolAt(actor,-.152,.697+actor.surfaceOffset,.864,-Math.PI/2);
@@ -193,7 +195,10 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
     rotate(actor, 'Head', 0.08, Math.sin(seconds * 0.9) * 0.08);
   }
   characterMotion(actor,pose,seconds,context,makeModel);
+  updateServerSetting(actor,pose,context,makeModel);
   updateDining(actor,pose,seconds,context,makeModel);
+  updateStaffBreak(actor,pose,seconds,context,makeModel);
+  if(context.state==='handingOver' && actor.tool) actor.tool.visible=false;
   if (actor.transition) {
     const {start,joints,hips,tool} = actor.transition;
     const weight=T.MathUtils.smootherstep(liveClock-start,0,.58);

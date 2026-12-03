@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [camera, hotel]
+        suite: [camera, hotel, people]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -1,4 +1,5 @@
 import { route, stations } from './layout.js';
+import { townDay } from './town-day.js';
 import { DAY, STEP, hold, note, send } from './sim-motion.js';
 
 // A booking carries its own interests. Each itinerary is a day in town;
@@ -42,7 +43,7 @@ function planFor(guest, day) {
   const shift = ((guest.number*17+day*23)%39)-19;
   let departAt = base+visit.start+shift, returnAt = base+visit.end+((guest.number*11+day*7)%41)-20;
   let [destination,...stops] = visit.outings[variant];
-  let gate=visit.gate, lunchStop=!visit.afternoon;
+  let gate=visit.gate, lunchStop=!visit.afternoon, localWalk=false;
   if (guest.checkedInAt>=base) {
     const ready = Math.ceil(guest.checkedInAt)+28+guest.number%17;
     if (ready>departAt) {
@@ -52,11 +53,11 @@ function planFor(guest, day) {
         departAt=Math.max(ready,base+1175+shift);
         returnAt=departAt+59+guest.number%22;
         if (returnAt>base+1290) return {...routine,phase:'settling'};
-        destination='Old Town'; gate='townWest'; lunchStop=false; stops=['Exploring the neighbourhood on foot','Stopping at the town square','Walking back through Old Town'];
+        destination='Old Town'; gate='townWest'; lunchStop=false; localWalk=true; stops=['Exploring the neighbourhood on foot','Stopping at the town square','Walking back through Old Town'];
       }
     }
   }
-  return {...routine,destination,departAt,returnAt,gate,stops,lunchStop};
+  return {...routine,destination,departAt,returnAt,gate,stops,lunchStop,localWalk};
 }
 
 export function updateDay(guest, now) {
@@ -95,7 +96,9 @@ export function advanceTown(s,guest) {
   if (guest.state==='toTown') {
     trip.phase='away';
     trip.walkHomeAt=trip.returnAt-minutesToLobby(trip.gate,guest.speed);
-    hold(guest,'inTown',trip.stops[0],0);
+    trip.agenda=townDay(guest,s.now,trip.walkHomeAt);
+    trip.stopIndex=0;
+    hold(guest,'inTown',trip.agenda[0].activity,0);
     note(s,'guest',guest.name+' left for '+trip.destination);
   }
   if (guest.state!=='inTown') return false;
@@ -104,16 +107,11 @@ export function advanceTown(s,guest) {
     send(guest,'lobby','fromTown','Returning from '+trip.destination);
     return true;
   }
-  const time=s.now-trip.day*DAY, fraction=(s.now-trip.departAt)/(trip.returnAt-trip.departAt);
-  // A daytime outing includes lunch in town. Late-starting appointments and
-  // evening walks move straight on to their afternoon or homeward activity.
-  let stop;
-  if (trip.lunchStop) {
-    const spansLunch=trip.departAt<trip.day*DAY+798 && trip.returnAt>trip.day*DAY+730;
-    stop=spansLunch ? (time<730?0:time<798?1:2) : (fraction<.52?0:2);
-  } else {
-    stop=fraction<.38?0:fraction<.65?1:2;
+  const next=trip.agenda[trip.stopIndex+1];
+  if(next && s.now>=next.at) {
+    trip.stopIndex++;
+    guest.activity=next.activity;
+    if(next.meal)guest.meals.add('Lunch'+trip.day);
   }
-  guest.activity=trip.stops[stop];
   return true;
 }

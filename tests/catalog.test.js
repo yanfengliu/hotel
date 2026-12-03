@@ -5,13 +5,13 @@ import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Vector3 } from 'three';
-import { positions } from '../src/sim-operations.js';
+import { posts } from '../src/staff-roster.js';
 import { furnishings } from '../src/world-architecture.js';
 
 const folder=new URL('../public/models/',import.meta.url);
 const manifest=JSON.parse(await readFile(new URL('catalog.json',folder)));
 test('every furnishing and employee resolves to a local catalog entry',()=>{
-  for(const id of [...furnishings().map(f=>f.id),...positions.map(p=>p[3])])assert.ok(manifest.models[id],id);
+  for(const id of [...furnishings().map(f=>f.id),...Object.values(posts).map(p=>p.model)])assert.ok(manifest.models[id],id);
   assert.match(manifest.revision,/^[0-9a-f]{40}$/);assert.equal(manifest.defaultLicense,'MIT');assert.equal(manifest.publisherLicense,'CC BY 4.0');
 });
 

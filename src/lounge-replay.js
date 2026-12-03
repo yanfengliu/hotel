@@ -10,7 +10,7 @@ export function loungeReplay() {
   let previous=[];
   for(let tick=0;tick<=(END-START)*10;tick++) {
     if(tick)sim.advance(.1);
-    const snap=sim.snapshot(),minute=START+tick/10;
+    const snap=sim.snapshot({details:false}),minute=START+tick/10;
     const claims=seats.map(id=>snap.agents.filter(a=>a.destination===id));
     const register=claims.map(people=>people.map(p=>({name:p.name,id:p.id,state:p.moving?'Approaching':p.pose==='sit'?'Seated':'Arriving'})));
     register.forEach((entries,i)=>{

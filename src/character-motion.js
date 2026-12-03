@@ -25,7 +25,7 @@ export function actorPose(a) {
   return ['sleep','sit','work','carry'].includes(a.pose) ? a.pose : 'idle';
 }
 
-function identity(id) {
+export function characterVariation(id) {
   let hash = 2166136261;
   for (const c of String(id)) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
   hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
@@ -167,6 +167,29 @@ function offerTray(actor,t,receiving) {
   }
 }
 
+// Alternate a held support hand with a working hand. The reach height and
+// length change at a shelf, basin, worktop or laundry hamper.
+function handleAtStation(actor,t,context) {
+  const shelf=['dryStore','coldStore'].includes(context.station);
+  const low=context.workMethod==='oven'||['washer','dryer','linenHamper'].includes(context.station);
+  const wash=context.state==='washingUp'||context.state==='cleaningBath';
+  const p=cycle(t,wash?3.6:4.9);
+  const extend=accent(p,.3,.68,.32,.79),lift=accent(p,1.73,.42,.26,.64);
+  const top=low?.62:shelf?1.02:wash?.88:context.workMethod==='pour'?1.06:.93;
+  plantStance(actor,-.016+.025*extend,low?.08:.035,low?.48:.17,.04,.01);
+  rotate(actor,'Spine',.12+(low?.15:0)+.045*extend,.05*extend);
+  rotate(actor,'Neck',.05);rotate(actor,'Head',.18+.055*extend,-.065+.10*lift);
+  reach(actor,'Left',.18,top-.045+.018*lift,.30+.05*extend,-.9,-.1,.1);
+  reach(actor,'Right',-.15+.12*extend,top+.13*lift,.29+.17*extend,-1.02,.22,-.05);
+}
+
+export function atToolStation(model,station){
+  return (model==='artisan-chef' && station==='kitchen') ||
+    (model==='lounge-mixologist-bartender' && station==='bar') ||
+    (model==='front-desk-receptionist' && station==='reception') ||
+    (model==='hotel-bellhop-porter' && station==='loading');
+}
+
 function readBook(actor,t) {
   const settle = Math.sin(t*1.22)*.006;
   const scan = accent(cycle(t,5.7),.8,1.5,.35,.53);
@@ -186,7 +209,7 @@ export function characterMotion(actor,pose,seconds,context,make) {
   const id = context.id ?? actor.object.name;
   if (actor.motionId !== id) {
     actor.motionId = id;
-    actor.variation = identity(id);
+    actor.variation = characterVariation(id);
     actor.stagger = actor.variation<.5 ? -.035 : .035;
   }
   const t = seconds + actor.variation*47;
@@ -198,12 +221,15 @@ export function characterMotion(actor,pose,seconds,context,make) {
   if (pose!=='work') return;
   // Set both shoulders explicitly, so a random access sample equals continuous playback.
   rotate(actor,'RightShoulder',0,0,.012);rotate(actor,'LeftShoulder',0,0,-.024);
-  switch (actor.object.name) {
-    case 'artisan-chef': return cook(actor,t);
-    case 'lounge-mixologist-bartender': return mix(actor,t);
-    case 'front-desk-receptionist': return checkIn(actor,t);
-    case 'housekeeping-attendant': return clean(actor,t,context.station);
-    case 'hotel-bellhop-porter': return receive(actor,t);
-    default: return quiet(actor,t,false);
+  if(actor.object.name==='housekeeping-attendant' && /room\d+Bed$/.test(context.station))return clean(actor,t,context.station);
+  if(context.workMethod==='oven'||context.workMethod==='pour')return handleAtStation(actor,t,context);
+  if(atToolStation(actor.object.name,context.station)){
+    switch(actor.object.name){
+      case 'artisan-chef': return cook(actor,t);
+      case 'lounge-mixologist-bartender': return mix(actor,t);
+      case 'front-desk-receptionist': return checkIn(actor,t);
+      case 'hotel-bellhop-porter': return receive(actor,t);
+    }
   }
+  return handleAtStation(actor,t,context);
 }

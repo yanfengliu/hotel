@@ -88,9 +88,12 @@ test('the front desk settles the guest folio and a vacated room passes inspectio
     if(r.status!=='occupied')assert.equal(r.guest,null);
     if(r.status==='cleaning'){
       const cleaner=agent(s,'cleaner');
-      assert.equal(cleaner.station,'room'+r.id+'Bed');
-      assert.equal(cleaner.facing,-Math.PI/2);
-      assert.equal(cleaner.pose,'work');
+      if (cleaner.moving) assert.ok(cleaner.destination.startsWith('room'+r.id));
+      else {
+        assert.ok(cleaner.station.startsWith('room'+r.id));
+        assert.equal(cleaner.pose,'work');
+        assert.equal(cleaner.facing,stations[cleaner.station].facing);
+      }
     }
     settlement??=s.ledger.find(e=>e.label==='Alex Lin · paid folio');
   });
@@ -213,7 +216,7 @@ test('night audit bills exactly the occupied locked rates once and keeps working
   assert.equal(sim.snapshot().finance.roomRevenue,after.finance.roomRevenue);
   visitMinutes(sim,1440*4,30,s=>{
     const f=s.finance;
-    const workingCapitalIncome=(f.cash-f.openingCash)+(f.receivables-f.openingReceivables)+(s.stock.food-19)*4-f.accruedWages;
+    const workingCapitalIncome=(f.cash-f.openingCash)+(f.receivables-f.openingReceivables)+(s.stock.food-19)*4-f.supplierPayable-f.accruedWages;
     assert(Math.abs(f.profit-workingCapitalIncome)<.02);
     assert.equal(f.revenue,f.foodRevenue+f.roomRevenue);
     assert.equal(s.rooms.filter(r=>r.guest).length,s.metrics.occupied);

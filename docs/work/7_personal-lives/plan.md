@@ -16,13 +16,13 @@ The playable world is an eight-room inn, its loading dock, gardens and street fr
 ## Approach
 
 - [x] Trace the original guest, ticket, delivery, linen, shift and accounting loops. Identify invisible transfers and missing people.
-- [ ] **Employees and front desk.** Give each named employee a stable identity; walk to and from the post, hand over after the current job, pay actual time, cover breaks, queue arrivals when the desk cannot serve.
-- [ ] **Kitchen and receiving.** Follow a supplier load to the dock, check it with the porter, carry crates into receiving, sort chilled and dry goods, fetch a dish's ingredients, prepare and plate a ticket. Reserve stock once and keep the bill and guest charge separate.
-- [ ] **Dining and bar.** Put the order, named worker, guest, table or room door and actual handoff in the same chain. Make shortages, a busy pass, used tables and the server's return affect the next guest.
-- [ ] **Housekeeping.** Collect fresh linen, strip the vacated room, clean its bathroom, remake and inspect the bed. Carry used sheets to the laundry; someone loads, unloads, folds and shelves them before they are available.
-- [ ] **Travelers and neighbors.** Give residents short tasks around sleep, travel, meals and checkout. Give walk-in diners a purpose and a time budget; preserve companions, reservations, public routes and separate checks.
-- [ ] **Drivers.** Give the hotel shuttle and supplier a driver, route and stop duties. Keep the van parked until its driver returns. Represent passing motorists by their actual journey through the visible street.
-- [ ] **Observation.** Use existing catalog props where appropriate, expose each person's recent activity on selection, and make a focused, seekable study of a real shipment and a dish it supplies. Keep the resting HUD quiet.
+- [x] **Employees and front desk.** Give each named employee a stable identity; walk to and from the post, hand over after the current job, pay actual time, cover breaks, queue arrivals when the desk cannot serve.
+- [x] **Kitchen and receiving.** Follow a supplier load to the dock, check it with the porter, carry crates into receiving, sort chilled and dry goods, fetch a dish's ingredients, prepare and plate a ticket. Reserve stock once and keep the bill and guest charge separate.
+- [x] **Dining and bar.** Put the order, named worker, guest, table or room door and actual handoff in the same chain. Make shortages, a busy pass, used tables and the server's return affect the next guest.
+- [x] **Housekeeping.** Collect fresh linen, strip the vacated room, clean its bathroom, remake and inspect the bed. Carry used sheets to the laundry; someone loads, unloads, folds and shelves them before they are available.
+- [x] **Travelers and neighbors.** Give residents short tasks around sleep, travel, meals and checkout. Give walk-in diners a purpose and a time budget; preserve companions, reservations, public routes and separate checks.
+- [x] **Drivers.** Give the hotel shuttle and supplier a driver, route and stop duties. Keep the van parked until its driver returns. Represent passing motorists by their actual journey through the visible street.
+- [x] **Observation.** Use existing catalog props where appropriate, expose each person's recent activity on selection, and make a focused, seekable study of a real shipment and a dish it supplies. Keep the resting HUD quiet.
 - [ ] **Acceptance.** Test personal continuity and claims on work, stock and cash conservation, actual handoffs, occupancy and time-step independence. Exercise normal and busy days. Inspect the full game and the focused study through their real controls.
 
 ## Implementation steps

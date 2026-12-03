@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f5ed">
+  <title>From dock to table · Juniper House</title>
+  <link rel="stylesheet" href="./src/study.css">
+  <link rel="stylesheet" href="./src/guest-day.css">
+</head>
+<body class="replay-page">
+  <main class="replay">
+    <section class="replay-stage" aria-label="Hotel kitchen and dining room">
+      <div class="replay-surface">
+        <canvas id="kitchen-world" class="replay-surface" aria-label="Kitchen service replay. An amber ring follows the person handling the delivery or the meal." tabindex="0"></canvas>
+        <div id="kitchen-loading" class="study-loading" role="status">Opening the delivery record…</div>
+      </div>
+    </section>
+    <header class="replay-header">
+      <a class="study-back icon-button" href="./" aria-label="Return to hotel" title="Return to hotel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 6-6 6 6 6M6 12h13"/></svg>
+      </a>
+      <h1>From dock to table</h1>
+      <div class="replay-actions">
+        <button class="icon-button" id="replay-fullscreen" type="button" title="Enter fullscreen" aria-label="Enter fullscreen" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+        </button>
+      </div>
+    </header>
+    <section class="replay-transport day-transport" aria-label="Delivery playback" hidden>
+      <div class="day-card">
+        <h2 id="kitchen-activity"></h2>
+        <p id="kitchen-detail"></p>
+      </div>
+      <div class="day-moments" role="group" aria-label="Jump to a handoff">
+        <button type="button" id="kitchen-dock" data-chapter="dock">Dock</button>
+        <button type="button" id="kitchen-store" data-chapter="store">Stores</button>
+        <button type="button" id="kitchen-ticket" data-chapter="ticket">Pick</button>
+        <button type="button" id="kitchen-prep" data-chapter="prep">Prep</button>
+        <button type="button" id="kitchen-pass" data-chapter="pass">Pass</button>
+        <button type="button" id="kitchen-table" data-chapter="table">Table</button>
+      </div>
+      <div class="day-clock-row">
+        <time id="kitchen-clock" class="replay-clock">—</time>
+        <button type="button" id="kitchen-play" class="replay-play" aria-pressed="false">Play</button>
+        <input id="kitchen-scrub" type="range" step=".01" value="0" aria-label="Time in the delivery replay">
+        <span id="kitchen-end" class="replay-timing"></span>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/replay-shell.js"></script>
+  <script type="module" src="./src/kitchen-study.js"></script>
+</body>
+</html>

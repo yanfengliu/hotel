@@ -1,14 +1,19 @@
 import { DAY, STEP, person, send, hold, roomStation, restInRoom, minuteOfDay, note, charge, post } from './sim-motion.js';
 
 import { advanceTown, leaveForTown, roomActivity, updateDay } from './sim-itinerary.js';
+import { advanceRoomHabit, localVisit, offerRoomHabit } from './guest-habits.js';
+import { deskAvailable, deskWorker } from './sim-staff-life.js';
 import { curbPlaces } from './layout.js';
 
-const names = ['Ada Hill','Remy Chen','Jules Hart','Maya Brooks','Luca Reyes','Isla Grant','Alex Lin','Sofia Park','Theo Lake','Amara James','Noor Evans','Felix Cole','Mina Bell','Sol Rivera','Iris Shah','Juno Scott','Owen Hall','Nia Ellis','Ezra Lee','Clara Singh','Sam Wright','Tess Young','Ravi Fox','Ines Ford'];
+const names = ['Ada Hill','Remy Chen','Jules Hart','Maya Brooks','Luca Reyes','Isla Grant','Alex Lin','Robin Bell','Eli Finch','Amara James','Dara Holt','Imani Lloyd','Lena Orr','Tariq Hayes','June Daly','Anton King','Nico Dean','Alma Rowe','Max Tate','Clara Singh','Sam Wright','Tess Young','Ari Long','Nell West'];
 const guestModels = ['summer-resort-vacationer','business-flyer','backpacker-traveller','formal-evening-gala-guest','luxury-first-class-guest'];
 
 function guest(s, station) {
   const number = ++s.guestId;
-  const a = person('g' + number, names[(number-1)%names.length], 'Guest', guestModels[(number-1)%guestModels.length], station, 51 + s.random()*21);
+  const slot = (number-1)%names.length;
+  const family = (slot+Math.floor((number-1)/names.length)*7)%names.length;
+  const name = names[slot].split(' ')[0]+' '+names[family].split(' ')[1];
+  const a = person('g' + number, name, 'Guest', guestModels[(number-1)%guestModels.length], station, 51 + s.random()*21);
   a.number = number;
   a.folio = 0;
   a.room = null;
@@ -72,17 +77,27 @@ function loungeSeat(s) {
 }
 
 export function dropIn(s,kind) {
+  const visit=localVisit(s.now,kind);
+  if (s.guests.some(g=>!g.left && g.localId===visit.localId)) return;
   const a=guest(s,'streetExit');
-  // Neighbors at breakfast and evening walk-ins have their own wardrobe rotation.
-  a.model=guestModels[(a.number+2)%guestModels.length];
+  Object.assign(a, visit);
+  a.model=guestModels[visit.wardrobe];
   a.role='Diner';a.visitKind=kind;a.waitAt=s.now;
-  send(a,'diningEntry','walkIn','Arriving for '+kind.toLowerCase());
+  a.visitDeadline=s.now+a.waitLimit;
+  send(a,'diningEntry','walkIn',visit.visitReason);
 }
 
 export function advanceDesk(s) {
-  const desk=s.staff.front;
+  if (!deskAvailable(s)) return;
+  const desk=deskWorker(s);
   const a=s.guests.find(g=>g.id===s.deskQueue[0]);
-  if (!a) {desk.activity='Reception · ready for guests';desk.pose='idle'; return;}
+  if (!a) {
+    if (desk.activity.startsWith('Checking in ') || desk.activity.startsWith('Checking out ')) {
+      desk.activity=desk.state==='coverDesk'?'Covering reception during the break':'Reception · ready for guests';
+      desk.pose='idle';
+    }
+    return;
+  }
   // Only the guest at the front of the line can enter the customer side of the desk.
   for(let i=0;i<s.deskQueue.length;i++){
     const g=s.guests.find(k=>k.id===s.deskQueue[i]);
@@ -165,6 +180,7 @@ export function advanceGuests(s,tryMeal) {
     updateDay(a,s.now);
     if(a.moving)continue;
     if(a.room && advanceTown(s,a))continue;
+    if(a.room && advanceRoomHabit(a))continue;
     if(a.state==='fromTown') {
       a.routine.phase='complete';
       note(s,'guest',a.name+' returned from '+a.routine.destination);
@@ -236,8 +252,9 @@ export function advanceGuests(s,tryMeal) {
     if(a.departAt-s.now>45 && tryMeal(s,a))continue;
     const outingKey='walk'+day;
     if(!a.meals.has(outingKey) && t>610+(a.number%6)*12 && t<690 && a.departAt-s.now>80) {
-      if(visitLounge(s,a,'Reading in the lounge'))a.meals.add(outingKey);
+      if(visitLounge(s,a,'Reading in the lounge')){a.meals.add(outingKey);continue;}
     }
+    offerRoomHabit(s,a);
   }
   s.guests=s.guests.filter(a=>!a.left);
 }

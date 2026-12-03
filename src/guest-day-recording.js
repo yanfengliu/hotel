@@ -11,7 +11,7 @@ export function guestDayTrips() {
   const trips = new Map();
   for (let tick=firstMinute*10; tick<=lastMinute*10; tick++) {
     const minute = tick/10;
-    const snap = sim.snapshot();
+    const snap = sim.snapshot({details:false});
     for (const room of snap.rooms) {
       const phase = room.routine?.phase;
       if (!room.guestId) continue;

@@ -3246,6 +3246,158 @@
       "bytes": 37378,
       "sha256": "274e16bc7407ecbc53635b162ef15805c70485d38338174c8083731ae56dfe4c"
     },
+    "coffee-grinder-6f962a": {
+      "title": "Coffee Grinder",
+      "tags": [
+        "appliance",
+        "coffee",
+        "hotel",
+        "kitchen",
+        "restaurant"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 492,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.12999999523162842,
+          0,
+          -0.12999999523162842
+        ],
+        [
+          0.1340000033378601,
+          0.4480000138282776,
+          0.18199999630451202
+        ]
+      ],
+      "bytes": 7998,
+      "sha256": "3f2d99e5abf554561365a22d6eb28c679c07f397c996730d75baa3529dfb01d5",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "coffee-grinder-6f962a",
+        "title": "Coffee Grinder",
+        "page": "https://polyfork.dev/asset/coffee-grinder-6f962a",
+        "download": "https://polyfork.dev/cdn/coffee-grinder-6f962a.glb",
+        "sha256": "fdd98c2de0ba1539208aaa67b2534a04d5e9e063597adbd1b00ce59f5d287e64",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
+    "espresso-machine-a2db84": {
+      "title": "Espresso Machine",
+      "tags": [
+        "appliance",
+        "coffee",
+        "hotel",
+        "kitchen",
+        "restaurant"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 668,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.3700000047683716,
+          0,
+          -0.2930000126361847
+        ],
+        [
+          0.3700000047683716,
+          0.7121049761772156,
+          0.2905917811393738
+        ]
+      ],
+      "bytes": 11480,
+      "sha256": "b1c4e1eead13baa9d8f606c1a49375c43ff3503d7eb096dd4cf3b02e2786c1e6",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "espresso-machine-a2db84",
+        "title": "Espresso Machine",
+        "page": "https://polyfork.dev/asset/espresso-machine-a2db84",
+        "download": "https://polyfork.dev/cdn/espresso-machine-a2db84.glb",
+        "sha256": "7305a81ed64815705af4873bbb47116ffd6acce23e2f911e10f25789571b76b7",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
+    "stainless-prep-table-5254d2": {
+      "title": "Stainless Prep Table",
+      "tags": [
+        "furniture",
+        "hotel",
+        "kitchen",
+        "prep",
+        "table"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 334,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.75,
+          0,
+          -0.42500001192092896
+        ],
+        [
+          0.75,
+          1.2000000476837158,
+          0.42500001192092896
+        ]
+      ],
+      "bytes": 5705,
+      "sha256": "2afe7f4db9edaa595f09baa97e66ad274b1c17c744095557adb94f0c8e118d17",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "stainless-prep-table-5254d2",
+        "title": "Stainless Prep Table",
+        "page": "https://polyfork.dev/asset/stainless-prep-table-5254d2",
+        "download": "https://polyfork.dev/cdn/stainless-prep-table-5254d2.glb",
+        "sha256": "12ba954cdb6e76dfaf0e46d4a5b965a559543700fb6078cae1209510d4a7faa9",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
+    "wire-shelving-rack-799aec": {
+      "title": "Wire Shelving Rack",
+      "tags": [
+        "dry-store",
+        "furniture",
+        "kitchen",
+        "shelf",
+        "storage"
+      ],
+      "pack": "modern-restaurant-cafe-01ea4c",
+      "triangles": 618,
+      "joints": 0,
+      "bounds": [
+        [
+          -0.6200000047683716,
+          7.748603980672897e-10,
+          -0.27000001072883606
+        ],
+        [
+          0.6200000047683716,
+          1.75,
+          0.27000001072883606
+        ]
+      ],
+      "bytes": 8550,
+      "sha256": "41d22641f09d3d890bff45771bd20e2f586ba78dafb7cac7c16e901dd6d29f5b",
+      "publisherSource": {
+        "publisher": "Polyfork",
+        "id": "wire-shelving-rack-799aec",
+        "title": "Wire Shelving Rack",
+        "page": "https://polyfork.dev/asset/wire-shelving-rack-799aec",
+        "download": "https://polyfork.dev/cdn/wire-shelving-rack-799aec.glb",
+        "sha256": "2966f593fc4ddd9e13366a32a784268724885b275aa8288c6d024a2218d75bda",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "modifications": "Original standard GLB, repackaged with gzip"
+      }
+    },
     "chocolate-muffin": {
       "title": "Chocolate Chip Muffin",
       "tags": [

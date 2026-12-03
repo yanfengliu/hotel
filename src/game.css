@@ -126,3 +126,9 @@ kbd { color: var(--ui-muted); font: 11px var(--ui-sans); }
 @media (prefers-reduced-motion: no-preference) {
   button, summary { transition: background-color 120ms ease; }
 }
+
+.operations-details{margin-top:.65rem;border-top:1px solid var(--ui-line);padding-top:.55rem}
+.operations-details summary{cursor:pointer;font-weight:600;font-size:.84rem}
+.operations-details h4,.operations-details label{display:block;margin:.65rem 0 .25rem;font-size:.76rem}
+.operations-details select{max-width:100%;width:100%}
+#staff-detail{font-size:.76rem;line-height:1.45;margin-top:.4rem}

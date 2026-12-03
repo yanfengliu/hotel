@@ -6,7 +6,7 @@ import { palmSurface, reach, rotate, sides } from './character-pose.js';
 // All locations are relative to the seated actor, facing +Z. Tabletops are
 // measured on the actual dining, bar and guest-room furniture.
 function surface(person) {
-  if(person.meal.kind==='Bar')return {y:.712,z:.57};
+  if(person.meal.kind==='Bar')return {y:.53865,z:.57};
   if(person.meal.kind==='Room service'){
     return suiteDesigns[person.room]?.chair==='desk'
       ? {y:.6346,z:.675,plateX:.032,glassX:-.266,glassY:.6228,glassZ:.553}
@@ -14,6 +14,14 @@ function surface(person) {
   }
   return {y:.765,z:.53};
 }
+export const drinkWidth=id=>id==='breakfast-cup'?.142:id==='orange-juice'?.09:.08;
+
+export function placeOnTable(person,variation,hasFood) {
+  const top=surface(person);
+  return {top,foodX:top.plateX??(.038+(variation-.5)*.065),
+    drinkX:top.glassX??(hasFood?-.202:-.085),drinkZ:top.glassZ??(top.z+(hasFood?.119:0))};
+}
+
 function assemble(actor,dish,make) {
   const group=new Group();
   function add(id,width) {
@@ -23,7 +31,7 @@ function assemble(actor,dish,make) {
   const plate=dish.plate?add('side-plate',.284):null;
   const food=add(dish.food,dish.width);
   if(dish.food==='silver-room-service-cloche')food.getObjectByName('ClocheDome').visible=false;
-  const drink=add(dish.drink,dish.drink==='breakfast-cup'?.142:dish.drink==='orange-juice'?.09:.08);
+  const drink=add(dish.drink,drinkWidth(dish.drink));
   food?.updateMatrixWorld(true);
   let holds;
   if (food && dish.handheld) {
@@ -90,11 +98,10 @@ export function updateDining(actor,pose,seconds,person,make) {
     actor.place=assemble(actor,dish,make);
   }
   const {plate,food,drink,fork,bite,edible,foodHeight}=actor.place;
-  const top=surface(person),v=actor.variation;
+  const v=actor.variation;
   const hasFood=Boolean(food),handheld=Boolean(dish.handheld);
   const {sip,lift,grip,turn,loaded}=diningBeat(seconds,v,!hasFood);
-  const foodX=top.plateX??(.038+(v-.5)*.065),drinkX=top.glassX??(hasFood?-.202:-.085);
-  const drinkZ=top.glassZ??(top.z+(hasFood?.119:0));
+  const {top,foodX,drinkX,drinkZ}=placeOnTable(person,v,hasFood);
   if(plate)plate.position.set(foodX,top.y,top.z);
   if(food){
     food.position.set(foodX,top.y+(plate?.026:0),top.z);

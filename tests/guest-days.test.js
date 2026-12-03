@@ -50,8 +50,8 @@ test('a guest walks to the edge of town and back through the entrance with no of
   advanceTo(sim,guest.routine.departAt-1);
   const frontage={outbound:[],returning:[]};
   let lastPoint,firstReturn,previous,trip,folioAtDeparture;
-  for(let i=0;i<500;i++){
-    const s=sim.snapshot(), r=roomFor(s,guestId), p=personFor(s,guestId);
+  for(let s=sim.snapshot();s.minute<=guest.routine.returnAt+1;s=sim.snapshot()){
+    const r=roomFor(s,guestId), p=personFor(s,guestId);
     const phase=r.routine.phase;
     if(phase==='outbound')folioAtDeparture??=r.folio;
     if(phase==='away' && previous==='outbound') {

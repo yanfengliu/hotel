@@ -1,4 +1,5 @@
 import './game.css';
+import { createPeoplePanel } from './people-panel.js';
 import { suiteDesigns } from './suite-design.js';
 import { bindFullscreen } from './display-mode.js';
 import { createSimulation } from './sim.js';
@@ -91,21 +92,28 @@ function roomButton(room, compact, btn=el('button')) {
   }
   return btn;
 }
+const renderPeople=createPeoplePanel(hit=>{
+  pick(hit);world?.trackPerson(hit?.id??null);world?.update(data,0);
+},time);
 function selection() {
   const box=byId('picked');
   if (!picked) { box.hidden=true; return; }
   const roomPick=picked.type==='room';
   const room=data.rooms.find(r=>roomPick?r.id===picked.id:r.guestId===picked.id);
   const person=!roomPick && data.agents.find(a=>a.id===picked.id);
-  if (!room && !person) { box.hidden=true; return; }
+  const staff=!roomPick && data.staff.find(a=>a.id===picked.id);
+  const driver=!roomPick && data.vehicles.find(v=>v.driver.id===picked.id)?.driver;
+  if (!room && !person && !staff && !driver) { box.hidden=true; return; }
   const suite=room && 'Room '+room.id+' · '+suiteDesigns[room.id].name;
-  const title=roomPick ? suite+' · '+upper(room.status) : (person?.name??room.guest)+' · '+(person?.role??'Guest');
+  const title=roomPick ? suite+' · '+upper(room.status) : (person?.name??staff?.name??driver?.name??room.guest)+' · '+(person?.role??staff?.role??driver?.role??'Guest');
   const stay=room?.routine;
   const guestLine=room?.guest && [roomPick?room.guest:suite,stay?.purpose && stay.purpose+' stay'].filter(Boolean).join(' · ');
-  const activity=room?.activity??person.activity;
+  const activity=room?.activity??staff?.activity??person?.activity??driver?.activity;
   const route=stay && tripLine(room);
   const folio=room?.guest && 'Folio '+cashAmount(room.folio);
-  const lines=[guestLine,activity,route!==activity && route,folio].filter(Boolean);
+  const history=!roomPick ? sim.life(person?.localId??picked.id).filter(e=>e.activity!==activity).slice(0,2) : [];
+  const lines=[guestLine,staff && staff.phase+' · '+staff.location,driver && driver.origin+' → '+driver.destination,
+    person?.visitReason,activity,route!==activity && route,folio,...history.map(e=>time(e.minute)+' · '+e.activity)].filter(Boolean);
   replace('picked',JSON.stringify([title,...lines]),()=>[
     el('strong',title),...lines.map(line=>el('span',line,line===route?'picked-itinerary':undefined)),
   ]);
@@ -139,6 +147,7 @@ function render() {
   set('supply-state',stock.onOrder?(stock.deliveryStatus+' · '+stock.onOrder+' portions'):'');
   const roomsKey=data.rooms.map(r=>r.status+r.guest).join();
   replace('room-strip',roomsKey,()=>data.rooms.map(r=>roomButton(r,true)));
+  if (panel==='operations')renderPeople(data);
   if (panel==='rooms') {
     const away=data.rooms.filter(r=>r.routine?.phase==='away').length;
     set('occupied-count',m.occupied+' of '+data.rooms.length+' rooms occupied · '+away+(away===1?' guest':' guests')+' in town');
@@ -153,7 +162,7 @@ function render() {
     set('arrivals',m.checkIns);set('departures',m.checkOuts);set('desk-wait',m.waiting+' waiting');
   }
   if (panel==='finance') {
-    const accounts=[['Room revenue',f.roomRevenue],['Food & beverage',f.foodRevenue],['Operating expenses',f.expenses],['Operating profit',f.profit],['Open guest folios',f.receivables]];
+    const accounts=[['Room revenue',f.roomRevenue],['Food & beverage',f.foodRevenue],['Operating expenses',f.expenses],['Operating profit',f.profit],['Open guest folios',f.receivables],['Supplier payable',f.supplierPayable]];
     replace('account-rows',JSON.stringify(accounts),()=> accounts.map(([label,amount])=>{
       const row=el('div',undefined,'account-row'); row.append(el('span',label),el('strong',cashAmount(amount))); return row;
     }));

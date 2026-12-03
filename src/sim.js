@@ -1,8 +1,12 @@
-import { DAY, STEP, minuteOfDay, rng, person, advancePath, renderPerson, note, post, roundMoney } from './sim-motion.js';
+import { createLifeLog } from './sim-life-log.js';
+import { createKitchen, kitchenSnapshot } from './sim-kitchen.js';
+import { initializeStaff, advanceStaff, staffSnapshot } from './sim-staff-life.js';
+import { driverActivity } from './sim-drivers.js';
+import { DAY, STEP, minuteOfDay, rng, advancePath, renderPerson, note, post, roundMoney } from './sim-motion.js';
 import { publicRoutine } from './sim-itinerary.js';
 import { seedResidents, advanceGuests, advanceDesk, nightAudit } from './sim-stays.js';
 import { offerMeal, requestRoomMeal, advanceMeals, serviceSnapshot } from './sim-meals.js';
-import { positions, advanceTraffic, advanceLaundry, advanceStaff, orderSupplies } from './sim-operations.js';
+import { advanceTraffic, advanceLaundry, orderSupplies } from './sim-operations.js';
 
 const INITIAL = 390;
 export const START_MINUTE = 490;
@@ -14,20 +18,18 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     random:rng(seed),tick:INITIAL*10,now:INITIAL,target:INITIAL,sequence:0,rate:174,
     rooms:Array.from({length:8},(_,i)=>({id:String(101+i),status:'ready',guestId:null,dirtySince:null})),
     guests:[],staff:{},guestId:0,orderId:0,tripId:0,events:[],ledger:[],orders:[],completedOrders:[],tableClear:{},
-    finance:{cash:4250,roomRevenue:0,foodRevenue:0,expenses:0,receivables:0},
-    openingReceivables:0,stock:{food:19,linen:6,soiledLinen:1},supply:null,washer:null,wages:0,
+    finance:{cash:4250,roomRevenue:0,foodRevenue:0,expenses:0,receivables:0,supplierPayable:0},
+    openingReceivables:0,kitchen:createKitchen(),stock:{food:19,linen:6,soiledLinen:1},supply:null,washer:null,wages:0,
     metrics:{checkIns:0,checkOuts:0,meals:0,roomDeliveries:0,drinks:0,walkInCovers:0,roomsCleaned:0,deliveries:0,declined:0,shuttleBoardings:0,
       covers:{Breakfast:0,Lunch:0,Dinner:0,Bar:0,'Room service':0}},
     deskQueue:[],vehicles:[],nextShuttle:409,nextThrough:397,
   };
-  for(const [id,name,role,model,home,start,end] of positions){
-    const working=INITIAL>=start && INITIAL<end;
-    const a=person(id,name,role,model,working?home:'streetExit',id==='cleaner'?48:65);
-    a.duty=working;a.state=working?'idle':'off';s.staff[id]=a;
-  }
+  const lives=createLifeLog();
+  initializeStaff(s);
   seedResidents(s);
   note(s,'system','Morning handover · seven guests in house');
   orderSupplies(s,489);
+  lives.update(s);
 
   function step() {
     s.tick++;s.now=s.tick/10;
@@ -39,10 +41,11 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
       post(s,'utilities','Daily utilities and operating overhead',-63,-63);
       note(s,'finance','Daily payroll and operating costs posted');
     }
-    for(const a of [...s.guests,...Object.values(s.staff)]) {
+    for(const a of [...s.guests,...s.employees]) {
       if(a.moving)advancePath(a,a.speed*STEP);
     }
     advanceStaff(s);advanceGuests(s,offerMeal);advanceDesk(s);advanceMeals(s);advanceLaundry(s);advanceTraffic(s);
+    lives.update(s);
   }
 
   function advance(minutes) {
@@ -52,9 +55,9 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     while(s.tick<end)step();
   }
 
-  function snapshot() {
+  function snapshot({details=true}={}) {
     const residual=Math.max(0,s.target-s.now);
-    const active=[...Object.values(s.staff).filter(a=>a.duty),...s.guests.filter(a=>!a.left && a.state!=='inTown')];
+    const active=[...s.employees.filter(a=>a.onSite),...s.vehicles.filter(v=>v.driverOnFoot).map(v=>v.driverOnFoot),...s.guests.filter(a=>!a.left && a.state!=='inTown')];
     const agents=active.map(a=>renderPerson(a,residual));
     const diners=new Map(agents.filter(a=>a.pose==='sit' && a.station?.startsWith('table')).map(a=>[a.station,a]));
     for(const [seat,guest] of diners){
@@ -64,22 +67,22 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     const rooms=s.rooms.map(r=>{
       const g=s.guests.find(a=>a.id===r.guestId);
       return {id:r.id,status:r.status,guest:g?.name??null,guestId:r.guestId,rate:g?.quotedRate??s.rate,
-        routine:publicRoutine(g),folio:g?.folio??0,departure:g?.departAt??null,dirtySince:r.dirtySince,
-        activity:g?.activity??(r.status==='ready'?'Available for check-in':r.status==='dirty'?'Awaiting housekeeping':'Turnover in progress')};
+        turnoverStage:r.turnoverStage??null,routine:publicRoutine(g),folio:g?.folio??0,departure:g?.departAt??null,dirtySince:r.dirtySince,
+        activity:g?.activity??r.turnoverStage??(r.status==='ready'?'Available for check-in':r.status==='dirty'?'Awaiting housekeeping':'Turnover in progress')};
     });
     const counts=Object.fromEntries(['occupied','ready','dirty','cleaning'].map(status=>[status,rooms.filter(r=>r.status===status).length]));
     const revenue=s.finance.roomRevenue+s.finance.foodRevenue;
     return {
       minute:s.target,day:Math.floor(s.target/DAY)+1,rate:s.rate,rooms,
-      agents,
+      agents,...(details?{staff:staffSnapshot(s),kitchen:kitchenSnapshot(s)}:{}),
       vehicles:s.vehicles.map(a=>{
         const v={...a,path:[...a.path]};if(v.moving&&residual>0)advancePath(v,v.speed*residual);
-        return {id:v.id,model:v.model,kind:v.kind,x:v.x,z:v.z,facing:v.facing,moving:v.moving,state:v.state};
+        return {id:v.id,model:v.model,kind:v.kind,driver:{...v.driver,activity:driverActivity(v),onFoot:!!v.driverOnFoot},x:v.x,z:v.z,facing:v.facing,moving:v.moving,state:v.state};
       }),
       events:s.events.map(e=>({...e})),ledger:s.ledger.map(e=>({...e})),
       finance:{...s.finance,revenue,accruedWages:roundMoney(s.wages),expenses:roundMoney(s.finance.expenses+s.wages),
         profit:roundMoney(revenue-s.finance.expenses-s.wages),openingCash:4250,openingReceivables:s.openingReceivables},
-      stock:{...s.stock,onOrder:s.supply?.food??0,orderEta:s.supply?.eta??null,deliveryStatus:s.supply?.stage??'No open delivery',laundryCycle:s.washer?.sets??0},
+      stock:{...s.stock,laundryStage:s.washer?.stage??null,onOrder:s.supply?(s.supply.food-s.supply.receivedFood):0,orderEta:s.supply?.eta??null,deliveryStatus:s.supply?.stage??'No open delivery',laundryCycle:s.washer?.sets??0},
       metrics:{...s.metrics,covers:{...s.metrics.covers},...counts,available:counts.ready,occupancy:counts.occupied/rooms.length*100,
         waiting:s.deskQueue.length+s.guests.filter(g=>g.state==='waitRoom'||g.state==='deskOverflow').length},
       service:serviceSnapshot(s),reservationQueue:s.deskQueue.map(id=>s.guests.find(g=>g.id===id)?.name),
@@ -95,5 +98,5 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
   }
 
   advance(startMinute-INITIAL);
-  return {advance,snapshot,setRate,orderSupplies:()=>orderSupplies(s),requestRoomService:()=>requestRoomMeal(s)};
+  return {advance,snapshot,life:lives.read,setRate,orderSupplies:()=>orderSupplies(s),requestRoomService:()=>requestRoomMeal(s)};
 }

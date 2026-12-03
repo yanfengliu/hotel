@@ -6,6 +6,18 @@ import { Box3 } from 'three';
 import { polyforkCredit, readPolyforkBytes, readPolyforkModel } from './polyfork-source.mjs';
 
 const models = [
+  { id: 'coffee-grinder-6f962a', title: 'Coffee Grinder', kit: 'modern-restaurant-cafe-01ea4c',
+    sha256: 'fdd98c2de0ba1539208aaa67b2534a04d5e9e063597adbd1b00ce59f5d287e64',
+    tags: ['appliance', 'coffee', 'hotel', 'kitchen', 'restaurant'] },
+  { id: 'espresso-machine-a2db84', title: 'Espresso Machine', kit: 'modern-restaurant-cafe-01ea4c',
+    sha256: '7305a81ed64815705af4873bbb47116ffd6acce23e2f911e10f25789571b76b7',
+    tags: ['appliance', 'coffee', 'hotel', 'kitchen', 'restaurant'] },
+  { id: 'stainless-prep-table-5254d2', title: 'Stainless Prep Table', kit: 'modern-restaurant-cafe-01ea4c',
+    sha256: '12ba954cdb6e76dfaf0e46d4a5b965a559543700fb6078cae1209510d4a7faa9',
+    tags: ['furniture', 'hotel', 'kitchen', 'prep', 'table'] },
+  { id: 'wire-shelving-rack-799aec', title: 'Wire Shelving Rack', kit: 'modern-restaurant-cafe-01ea4c',
+    sha256: '2966f593fc4ddd9e13366a32a784268724885b275aa8288c6d024a2218d75bda',
+    tags: ['dry-store', 'furniture', 'kitchen', 'shelf', 'storage'] },
   { id: 'muffin-e3bd16', title: 'Muffin', gameId: 'chocolate-muffin', gameTitle: 'Chocolate Chip Muffin',
     sha256: 'bf846d12a8fed377eaf8db6ba94ffc0b0335e03c33cc49f9ffc6a3e003474a2d',
     tags: ['bakery', 'breakfast', 'chocolate', 'food', 'muffin'] },

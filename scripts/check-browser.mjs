@@ -23,7 +23,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const suite = process.argv[2] ?? 'all';
-assert.ok(['all','camera','hotel'].includes(suite), 'Expected the all, camera or hotel browser suite');
+assert.ok(['all','camera','hotel','people'].includes(suite), 'Expected the all, camera, people or hotel browser suite');
 let browser;
 async function checkBrowser() {
   const candidates=[process.env.CHROME_BIN,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].filter(Boolean);
@@ -78,6 +78,32 @@ async function checkBrowser() {
     await page.waitForFunction(selector=>!document.fullscreenElement &&
       document.querySelector(selector).getAttribute('aria-pressed')==='false',selector);
   }
+  if(suite==='people'||suite==='all'){
+    await page.goto(base);await page.waitForFunction(()=>window.__hotelReady,null,{timeout:75000});
+    await page.locator('#pause').click();await page.getByRole('button',{name:'Operations',exact:true}).click();
+    await page.locator('#people summary').click();
+    await page.locator('#person-selector').selectOption('chef');
+    assert.match(await text('picked'),/Leo Park/);assert.match(await text('picked'),/\d\d:\d\d/);
+    await page.locator('#pantry summary').click();
+    await page.waitForFunction(()=>document.querySelector('#pantry-stores').textContent.includes('Dry'));
+    await page.getByRole('button',{name:'Studies',exact:true}).click();
+    await page.getByRole('link',{name:'From delivery to breakfast'}).click();
+    await page.waitForFunction(()=>window.__kitchenReady,null,{timeout:75000});
+    await fillsViewport('#kitchen-world');await checkClockLayout(page,'#kitchen-clock','#kitchen-scrub');
+    for(const id of ['dock','store','ticket','prep','pass','table']){
+      await page.locator('#kitchen-'+id).click();
+      assert.ok((await text('kitchen-detail')).length>12);
+    }
+    await checkImage('delivery-to-table','#kitchen-world');
+    await page.locator('#kitchen-dock').click();await page.locator('#kitchen-play').click();
+    await page.waitForFunction(()=>document.querySelector('#kitchen-scrub').valueAsNumber>Number(document.querySelector('#kitchen-scrub').min));
+    await page.locator('#kitchen-play').click();
+    await page.getByRole('link',{name:'Return to hotel'}).click();await page.waitForFunction(()=>window.__hotelReady);
+    assert.ok(await page.locator('#studies-panel').isVisible());assert.equal(await text('clock'),'08:10');
+    assert.deepEqual(errors,[]);
+    console.log('Verified the live roster, personal history, pantry, six delivery replay chapters and hotel return.');
+    if(suite==='people')return;
+  }
   await page.goto(base);await page.waitForFunction(()=>window.__hotelReady,null,{timeout:75000});
   await page.getByRole('button',{name:'Pause simulation',exact:true}).click();
   assert.equal(await text('clock'),'08:10');
@@ -98,7 +124,7 @@ async function checkBrowser() {
   assert.ok(await page.locator('#view-tools summary').evaluate(el=>el===document.activeElement));
   assert.equal(await page.locator('#reset-view').isVisible(),false);
   await page.setViewportSize({width:1024,height:768});await fillsViewport('#world');
-  if (suite !== 'hotel') {
+  if (suite === 'camera' || suite === 'all') {
     await checkCamera(page,capture,()=>openTools('view'));
     console.log('Verified primary and secondary drags, wheel gestures on both axes, direct touch and pinch.');
     if (suite === 'camera') { assert.deepEqual(errors,[]); return; }

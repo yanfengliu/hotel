@@ -16,7 +16,7 @@ export function recordDiningTrip() {
   let atTable = false;
   let start = null;
   for (let step=0; step<500; step++) {
-    const s = sim.snapshot();
+    const s = sim.snapshot({details:false});
     const guest = s.agents.find(a=>a.name==='Maya Brooks' && a.room==='104');
     if (guest?.state==='eating' && guest.station==='table2') atTable = true;
     if (atTable && guest?.state==='toRoom' && guest.destination==='room104Chair') {
@@ -31,7 +31,7 @@ export function recordDiningTrip() {
   const replay = createSimulation(DEFAULT_SEED,{startMinute:start});
   const frames = [];
   for (let i=0; i<360; i++) {
-    const s = replay.snapshot();
+    const s = replay.snapshot({details:false});
     const guest = s.agents.find(a=>a.name==='Maya Brooks' && a.room==='104');
     const server = s.agents.find(a=>a.role==='Server');
     frames.push({minute:s.minute,start,guest,server});

@@ -2,9 +2,11 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { actorPose, loadModels, makeModel, poseModel, releaseModel } from './assets.js';
 import { dishModels } from './dining-menu.js';
+import { usedSettingDisplay } from './used-settings.js';
+import { carriedLoad, kitchenDisplay } from './work-props.js';
 import { actorElevation } from './actor-floor.js';
 import { configureCameraControls, onCanvasTap } from './camera-controls.js';
-import { rooms } from './layout.js';
+import { rooms, tables } from './layout.js';
 import { createArchitecture, furnishings } from './world-architecture.js';
 import { makeGuestDoors } from './world-doors.js';
 import { createHotelLighting } from './world-lighting.js';
@@ -15,8 +17,11 @@ const focus = {
   lobby: { x:2.8,z:3.2,w:12.4,l:11.1,h:2,angle:.43,elevation:.69 },
   restaurant: { x:-9.9,z:2.7,w:13.6,l:11.1,h:2.35,angle:.34,elevation:.72 },
   service: { x:-15.1,z:-1.9,w:12.7,l:8.2,h:2.1,angle:-.5,elevation:.77 },
+  dock: {x:-18.75,z:-1.18,w:6.1,l:5.3,h:2.4,angle:.32,elevation:.65},
+  pantry: {x:-13.48,z:-.85,w:6.2,l:4.4,h:2.0,angle:.88,elevation:.89},
   laundry: {x:11.6,z:-1.0,w:10,l:6.8,h:2,angle:.37,elevation:.76}
 };
+for(const table of tables)focus[table.id]={x:table.x,z:table.z,w:5.1,l:4.3,h:1.7,angle:-.81,elevation:.72};
 for(const r of rooms) {
   focus['room'+r.id]={x:r.x,z:-7.8,w:5.8,l:9.15,h:2.2,angle:.28,elevation:.69};
 }
@@ -73,10 +78,11 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     const el=document.createElement('div');el.textContent=name;el.className='world-zone-label';
     overlay.append(el);return {el,p:new T.Vector3(x,y,z),zone};
   });
-  const selection=new T.Mesh(new T.RingGeometry(.47,.55,40),new T.MeshBasicMaterial({color:'#e68841',side:T.DoubleSide,depthTest:false,transparent:true,opacity:.94}));
+  const selection=new T.Mesh(new T.RingGeometry(.47,.55,40),new T.MeshBasicMaterial({color:'#e68841',side:T.DoubleSide,depthTest:true,depthWrite:false,transparent:true,opacity:.87}));
   selection.rotation.x=-Math.PI/2;selection.renderOrder=5;selection.visible=false;scene.add(selection);
   let chosen=null,lastSnapshot=null,view='overview',span=15,width=1,height=1,clock=0,lastMinute=null,closed=false;
-  let previousView=null;
+  let previousView=null,tracking=null,trackingPosition=null;
+  orbit.addEventListener('start',()=>{tracking=null;trackingPosition=null;});
   function viewSpec(id) {
     const spec=focus[id];
     return id==='overview' && width/height>2.0 ? {...spec,angle:.34,elevation:.59} : spec;
@@ -110,7 +116,7 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     }
     previousView=view;
   }
-  function setView(id){if(!focus[id])return;view=id;previousView=id;fit(viewSpec(id));}
+  function setView(id){if(!focus[id])return;tracking=null;trackingPosition=null;view=id;previousView=id;fit(viewSpec(id));}
   resize();setView('overview');
   renderer.render(scene,camera);
   const loadedIds=new Set([...props.map(p=>p.id),...dishModels,...actorModels,'silver-room-service-cloche','folded-linen-bundle','detachable-supply-crate','vintage-roadster-coupe']);
@@ -123,10 +129,8 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
   }
   lighting.fitStreetLamps(streetLamps);
   const people=new Map(),cars=new Map(), pending=new Map(), failures=new Map();
-  const carriedProps = {
-    Housekeeper: { id:'folded-linen-bundle', width:.48, y:.86, z:.32 },
-    Porter: { id:'detachable-supply-crate', width:.49, y:.85, z:.31 },
-  };
+  const updateKitchen=kitchenDisplay(scene);
+  const updateUsedSettings=usedSettingDisplay(scene,makeModel);
   function ensure(id){
     if(loadedIds.has(id))return true;
     if(!pending.has(id)&&!failures.has(id)){
@@ -153,20 +157,40 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
         const moved=Math.hypot(a.x-obj.userData.lastX,a.z-obj.userData.lastZ);
         obj.userData.phase+=Math.min(4,moved)*.74;
         const pose=actorPose(a);
-        poseModel(obj,pose,a.moving?obj.userData.phase:clock,a,snap?undefined:clock);
-        const load=carriedProps[a.role];
-        if(load && pose.includes('carry') && !obj.userData.payload) {
-          const payload=makeModel(load.id,{width:load.width});
-          payload.position.set(0,load.y,load.z);
-          obj.add(payload);obj.userData.payload=payload;
+        const order=a.ticket && lastSnapshot.service.orders.find(o=>o.id===a.ticket);
+        const context=a.role==='Server' && order ? {...a,serviceOrder:order} : a;
+        poseModel(obj,pose,a.moving?obj.userData.phase:clock,context,snap?undefined:clock);
+        const load=carriedLoad(a,order);
+        const payload=obj.userData.payload;
+        if(payload && (!load || payload.name!==load.id || payload.userData.width!==load.width)){
+          payload.removeFromParent();obj.userData.payload=null;
         }
-        if(obj.userData.payload)obj.userData.payload.visible=pose.includes('carry');
+        if(load && !obj.userData.payload){
+          const model=makeModel(load.id,{width:load.width});model.userData.width=load.width;
+          model.position.set(0,.85,.32);obj.add(model);obj.userData.payload=model;
+        }
       }
       obj.userData.lastX=a.x;obj.userData.lastZ=a.z;
     }
     for(const [id,m] of meshes)if(!seen.has(id)){releaseModel(m);meshes.delete(id);}
   }
-  function setSelection(hit){chosen=hit;selection.visible=false;needsRender=true;}
+  function setSelection(hit){
+    chosen=hit;selection.visible=false;needsRender=true;
+    if(hit?.id!==tracking){tracking=null;trackingPosition=null;}
+  }
+  function trackPerson(id){tracking=id;trackingPosition=null;needsRender=true;}
+  function moveWithPerson(s) {
+    if(!tracking)return;
+    const subject=s.agents.find(a=>a.id===tracking)??s.vehicles.find(v=>v.driver?.id===tracking);
+    if(!subject){trackingPosition=null;return;}
+    if(!trackingPosition){
+      fit({x:subject.x,z:subject.z,w:8.2,l:6.8,h:2.1,angle:.42,elevation:.70});
+    }else{
+      const dx=subject.x-trackingPosition.x,dz=subject.z-trackingPosition.z;
+      orbit.target.x+=dx;orbit.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;orbit.update();
+    }
+    trackingPosition={x:subject.x,z:subject.z};
+  }
   function update(snapshot,dtSeconds=1/60){
     if(closed)return;
     resize();
@@ -179,15 +203,21 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     lastSnapshot=snapshot;
     const dt=Number.isFinite(dtSeconds)?Math.max(0,Math.min(dtSeconds,.2)):0;
     if(snapshot){
+      moveWithPerson(snapshot);
       if(snapMotion)clock=snapshot.minute*12;
       else if(lastMinute!==snapshot.minute)clock+=dt;
       lastMinute=snapshot.minute;
       drawAgents(snapshot.agents||[],people,false,dt,snapMotion);drawAgents(snapshot.vehicles||[],cars,true,dt,snapMotion);
+      updateKitchen(snapshot);
+      updateUsedSettings(snapshot.service.usedSettings);
       updateDoors(snapshot.agents||[],dt,snapMotion);
       lighting.setTime(snapshot.minute);
       architecture.userData.writeMenu(snapshot.service.period);
       if(chosen?.type==='agent'&&people.has(chosen.id)){
         const p=people.get(chosen.id).position;selection.position.set(p.x,.09,p.z);selection.scale.setScalar(1);selection.visible=true;
+      }else if(chosen?.type==='agent' && snapshot.vehicles?.some(v=>v.driver?.id===chosen.id)){
+        const v=snapshot.vehicles.find(v=>v.driver?.id===chosen.id);
+        selection.position.set(v.x,.06,v.z);selection.scale.setScalar(2.5);selection.visible=true;
       }else if(chosen?.type==='room'){
         const r=rooms.find(r=>r.id===chosen.id);if(r){selection.position.set(r.x-.72,.11,-6.1);selection.scale.setScalar(1.15);selection.visible=true;}
       }else selection.visible=false;
@@ -210,6 +240,14 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
       const radius=Math.max(8,Math.min(24,height*.73/(span*2)*camera.zoom));
       if(dist<radius&&dist<best){best=dist;hit={type:'agent',id:a.id};}
     }
+    if(!hit)for(const v of lastSnapshot?.vehicles||[]){
+      if(!v.driver)continue;
+      const screen=temp.set(v.x,.72,v.z).project(camera);
+      const dist=Math.hypot((screen.x+1)*width/2-px,(1-screen.y)*height/2-py);
+      if(dist<Math.max(10,height*.96/(span*2)*camera.zoom) && dist<best){
+        best=dist;hit={type:'agent',id:v.driver.id};
+      }
+    }
     if(!hit){
       ray.setFromCamera({x:px/width*2-1,y:1-py/height*2},camera);
       const p=ray.ray.intersectPlane(ground,temp);const i=p?Math.floor((p.x+16)/4):-1;
@@ -218,7 +256,7 @@ export async function createWorld(canvas, {onSelect, onProgress} = {}) {
     setSelection(hit);onSelect?.(hit);
   });
   const observer=new ResizeObserver(()=>{if(!closed)update(lastSnapshot,0);});observer.observe(canvas);
-  return {update,setView,setSelection,resize,
+  return {update,setView,setSelection,trackPerson,resize,
     zoom(factor){if(Number.isFinite(factor)&&factor>0){needsRender=true;camera.zoom=T.MathUtils.clamp(camera.zoom*factor,.52,6);camera.updateProjectionMatrix();}},
     setLabels(on){needsRender=true;showLabels=!!on;overlay.style.visibility=on?'visible':'hidden';},
     get view(){return view;},

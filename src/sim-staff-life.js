@@ -1,0 +1,279 @@
+import { DAY, STEP, hold, note, person, send } from './sim-motion.js';
+import { posts, roster, shiftAt, prepareBreaks, offsiteLife } from './staff-roster.js';
+
+const standby = {
+  front:'Reception · ready for guests', cleaner:'Checking the housekeeping board', chef:'Checking the kitchen tickets',
+  server:'Watching the pass and dining room', bar:'Tending the bar', porter:'Checking the receiving ledger',
+};
+const breakSeats = ['staffEastBench','staffWestBench'];
+const exit = 'townEast';
+
+function startShift(a, start) {
+  a.shiftStart = start;
+  a.breaks = prepareBreaks(a.profile,start);
+  a.breakSeat = null;
+  a.pause = null;
+}
+
+export function initializeStaff(s) {
+  s.employees = roster.map(profile => {
+    const {id,name,post} = profile, position = posts[post];
+    const start = shiftAt(s.now,profile);
+    const working = s.now-start < profile.hours;
+    const a = person(id,name,position.role,position.model,working?position.home:exit,post==='cleaner'?48:65);
+    a.profile=profile; a.post=post; a.onSite=working; a.duty=working; a.paid=working;
+    a.lastLeft=null; a.workMinutes=0; a.breakMinutes=0;
+    startShift(a,working?start:start-DAY);
+    if (!working) hold(a,'off','Off duty',0);
+    else {
+      // An overnight employee is already part-way through their shift at the opening handover.
+      a.breaks=a.breaks.filter(pause=>pause.due>=s.now);
+      hold(a,'idle',standby[post],0);
+    }
+    if (!s.staff[post] || working) s.staff[post]=a;
+    return a;
+  });
+  s.deskCover=null;
+}
+
+export function deskWorker(s) {
+  const cover=s.deskCover;
+  return cover?.state==='coverDesk' && !cover.moving ? cover : s.staff.front;
+}
+
+export function deskAvailable(s) {
+  const a=deskWorker(s);
+  return a.duty && a.station==='reception' && !a.moving &&
+    ['idle','coverDesk','deskMeal'].includes(a.state);
+}
+
+function serviceWaiting(s,post) {
+  if (post==='front') return s.deskQueue.length>0;
+  if (post==='cleaner') return s.rooms.some(r=>r.status==='dirty') || s.washer?.stage==='Awaiting unload';
+  if (post==='porter') return s.supply && s.supply.eta<s.now+12;
+  if (post==='server') return s.orders.some(o=>['Ready at pass','Collecting','Out for service'].includes(o.status));
+  return s.orders.some(o=>o.status==='Ordered' && (post==='bar')===(o.kind==='Bar'));
+}
+
+function needsOvertime(s,a) {
+  if (a.post==='chef'||a.post==='server'||a.post==='bar') {
+    return s.orders.some(o=>!['Eating','Delivered','Complete'].includes(o.status) &&
+      (o.kind==='Bar')===(a.post==='bar'));
+  }
+  return a.post==='porter' && s.supply?.stage==='At loading dock';
+}
+
+function release(s,a) {
+  a.paid=false; a.duty=false;
+  send(a,exit,'offShift','Walking to the '+(a.profile.commute==='Bus'?'bus stop':a.profile.commute==='Cycle'?'cycle parking':'neighborhood'));
+  note(s,'staff',a.name+' clocked out');
+}
+
+function takePost(s,a) {
+  s.staff[a.post]=a; a.duty=true; a.paid=true;
+  send(a,posts[a.post].home,'returnStaff','Taking over the '+a.role.toLowerCase()+' station');
+}
+
+function handleShiftChange(s,a) {
+  const outgoing=s.staff[a.post];
+  if (s.now<a.shiftStart || a.moving) return;
+  if (!outgoing.duty || a===outgoing) {takePost(s,a); return;}
+  if (outgoing.state!=='idle' || outgoing.moving || outgoing.task!=null) return;
+  // Close the current transaction before handing over, even if other people queue.
+  if (a.post==='front' && s.guests.some(g=>g.state==='desk'||g.state==='toDesk')) return;
+  const home=posts[a.post].home;
+  if (outgoing.station!==home) {
+    send(outgoing,home,'returnStaff','Returning to brief '+a.name);
+    return;
+  }
+  const minutes=1.2;
+  outgoing.facing=Math.atan2(a.x-outgoing.x,a.z-outgoing.z);
+  a.facing=Math.atan2(outgoing.x-a.x,outgoing.z-a.z);
+  hold(outgoing,'handingOver','Briefing '+a.name+' on the '+a.post+' shift',minutes);
+  hold(a,'takingOver','Receiving the handover from '+outgoing.name,minutes);
+  a.paid=true;
+  note(s,'staff',outgoing.name+' began the '+a.role.toLowerCase()+' handover to '+a.name);
+}
+
+function breakSeat(s) {
+  return breakSeats.find(seat=>!s.employees.some(a=>a.breakSeat===seat));
+}
+
+const pastries={croissant:'a butter croissant',muffin:'a chocolate muffin',tart:'a berry tart'};
+
+function serveBreak(a) {
+  const atDesk=a.state==='deskMeal';
+  const packedFood=a.remaining<=7 ? a.profile.pastry : a.profile.packedDish;
+  a.breakItem=a.pause.kind==='rest'?'water':packedFood;
+  const eating='Eating '+(pastries[packedFood]??a.profile.meal)+(atDesk?' at the night desk':' from home');
+  a.activity=a.breakItem==='water'?(atDesk?'Having water at the night desk':'Drinking water and resting'):eating;
+}
+
+function takeBreak(s,a,pause,seat) {
+  a.pause=pause; a.breaks.shift(); a.breakSeat=seat;
+  send(a,seat,'toBreak',pause.kind==='meal'?'Taking a packed meal to the garden bench':'Going outside for water and fresh air');
+}
+
+function askForCover(s,front) {
+  const porter=s.staff.porter;
+  if (!porter.duty || porter.state!=='idle' || porter.moving || porter.task!=null || serviceWaiting(s,'porter')) return;
+  if (porter.shiftStart+porter.profile.hours-s.now<30) return;
+  s.deskCover=porter;
+  send(porter,'receptionBack','relieveDesk','Walking to cover reception for '+front.name);
+}
+
+function tryBreak(s,a) {
+  const pause=a.breaks[0];
+  if (!pause || s.now<pause.due || s.now>=a.shiftStart+a.profile.hours-pause.minutes-3) return;
+  if (serviceWaiting(s,a.post) && (a.post==='front' || s.now-pause.due<25)) return;
+  if (a.post==='front') {
+    if (a.id==='front-night') {
+      a.pause=pause; a.breaks.shift();
+      hold(a,'deskMeal','',pause.minutes);
+      serveBreak(a);
+      return;
+    }
+    if (!s.deskCover && breakSeat(s)) askForCover(s,a);
+    return;
+  }
+  const seat=breakSeat(s);
+  if (seat) takeBreak(s,a,pause,seat);
+}
+
+function returnFromCover(s,a) {
+  s.deskCover=null;
+  send(a,posts.porter.home,'returnStaff','Returning to receiving after desk relief');
+}
+
+function advanceCover(s,a) {
+  const front=s.staff.front;
+  if (a.moving) return;
+  if (a.state==='relieveDesk') {
+    if (front.state!=='idle' || !front.breaks.length || front.shiftStart+front.profile.hours-s.now<25) {
+      returnFromCover(s,a); return;
+    }
+    const seat=breakSeat(s);
+    if (!seat || s.deskQueue.length>0) return;
+    takeBreak(s,front,front.breaks[0],seat);
+    send(a,'reception','coverDesk','Covering reception for '+front.name);
+    note(s,'staff',a.name+' covered reception for '+front.name);
+  } else if (a.state==='coverDesk') {
+    if (front.state==='backFromBreak' && !front.moving && !s.guests.some(g=>g.state==='desk'||g.state==='toDesk')) {
+      send(front,posts.front.home,'returnStaff','Resuming reception after the break');
+      returnFromCover(s,a);
+    } else if (!s.deskQueue.length) {
+      hold(a,'coverDesk','Covering reception for '+front.name,0);
+    }
+  }
+}
+
+function advanceBreak(s,a) {
+  if (a.moving) return;
+  if (a.state==='toBreak') {
+    const meal=a.pause.kind==='meal';
+    a.paid=!meal;
+    hold(a,'onBreak','',a.pause.minutes,'sit');
+    serveBreak(a);
+  } else if (a.state==='onBreak' || a.state==='deskMeal') {
+    if (a.state==='deskMeal') {
+      if (s.deskQueue.length) {
+        if(a.breakItem) a.activity='Waiting for the next guest at reception';
+        a.breakItem=null; return;
+      }
+      a.pose='idle';
+    }
+    serveBreak(a);
+    a.remaining-=STEP; a.breakMinutes+=STEP;
+    if (a.remaining>1e-6) return;
+    a.breakSeat=null; a.pause=null; a.breakItem=null; a.paid=true;
+    const covered=a.post==='front' && a.state==='onBreak' && s.deskCover;
+    send(a,covered?'receptionBack':posts[a.post].home,covered?'backFromBreak':'returnStaff','Returning from break');
+  }
+}
+
+function advanceEmployee(s,a) {
+  const profile=a.profile;
+  if (a.state==='off') {
+    const next=shiftAt(s.now+profile.early,profile);
+    if (next<=a.shiftStart || s.now>next+profile.hours) return;
+    startShift(a,next); a.onSite=true;
+    send(a,posts[a.post].handover,'arrivingStaff','Walking in for the '+a.role.toLowerCase()+' shift');
+    return;
+  }
+  if (a.state==='offShift') {
+    if (!a.moving) { a.onSite=false; a.lastLeft=s.now; hold(a,'off','Off duty',0); }
+    return;
+  }
+  if (a.state==='arrivingStaff' && !a.moving) {
+    a.paid=true;
+    hold(a,'readyStaff','Checking in and reading the shift notes',0);
+  }
+  if (a.state==='readyStaff') { handleShiftChange(s,a); return; }
+  if (a.state==='takingOver') {
+    a.remaining-=STEP;
+    if (a.remaining<=1e-6) { release(s,s.staff[a.post]); takePost(s,a); }
+    return;
+  }
+  if (a.state==='handingOver') return;
+  if (s.deskCover===a) { advanceCover(s,a); return; }
+  if (['toBreak','onBreak','deskMeal','backFromBreak'].includes(a.state)) { advanceBreak(s,a); return; }
+  if (a.state==='returnStaff' && !a.moving) hold(a,'idle',standby[a.post],0);
+  if (a.state!=='idle' || a.moving || a.task!=null) return;
+  if (s.now>=a.shiftStart+profile.hours) {
+    // A scheduled successor physically claims the post before the old employee leaves.
+    const next=s.employees.some(e=>e!==a && e.post===a.post && e.profile.start===(profile.end%DAY));
+    if (!next && !needsOvertime(s,a)) release(s,a);
+    return;
+  }
+  tryBreak(s,a);
+}
+
+export function advanceStaff(s) {
+  for (const a of s.employees) {
+    advanceEmployee(s,a);
+    if (a.paid) {s.wages+=posts[a.post].wage*STEP/60; a.workMinutes+=STEP;}
+  }
+}
+
+function phaseOf(a) {
+  if (a.state==='offShift') return 'Commuting';
+  if (a.state==='deskMeal' && !a.breakItem) return 'On shift';
+  if (a.state==='onBreak' || a.state==='deskMeal') return a.pause.kind==='meal'?'Meal break':'Rest break';
+  if (a.state==='toBreak' || a.state==='backFromBreak') return 'Break';
+  if (a.state==='arrivingStaff') return 'Arriving';
+  if (['takingOver','handingOver','readyStaff'].includes(a.state)) return 'Handover';
+  if (['coverDesk','relieveDesk'].includes(a.state)) return 'Covering reception';
+  return 'On shift';
+}
+
+const placeNames = {
+  reception:'Reception',receptionBack:'Behind reception',laundry:'Laundry',laundryDoor:'Laundry entrance',
+  kitchen:'Kitchen range',kitchenAisle:'Kitchen aisle',kitchenExit:'Kitchen entrance',
+  service:'Kitchen pass',kitchenPass:'Kitchen pass',passShelf:'Plating counter',passPickup:'Service pass',
+  receiving:'Receiving bay',loading:'Loading dock',coldStore:'Cold store',dryStore:'Dry pantry',prepBench:'Prep bench',
+  washer:'Washer',dryer:'Dryer',linenCart:'Linen cart',linenHamper:'Linen hamper',bar:'Bar',barServe:'Bar counter',
+  staffEastBench:'East garden bench',staffWestBench:'West garden bench',townEast:'Town pavement',
+};
+
+function workLocation(a) {
+  const id=a.moving?a.dest:a.station;
+  const room=/^room(\d+)/.exec(id),table=/^table(\d+)/.exec(id);
+  const place=placeNames[id] ?? (room?'Room '+room[1]:table?'Dining table '+table[1]:'Hotel');
+  return a.moving?'On the way to '+place:place;
+}
+
+export function staffSnapshot(s) {
+  return s.employees.map(a=>{
+    const off=a.onSite?null:offsiteLife(a.profile,s.now,a.lastLeft);
+    const nextStart=a.onSite?a.shiftStart:shiftAt(s.now,a.profile)+DAY;
+    const due=a.breaks[0];
+    const location=off?.location ?? workLocation(a);
+    return {
+      id:a.id,name:a.name,role:a.role,post:a.post,onSite:a.onSite,paid:a.paid,
+      phase:off?.phase??phaseOf(a),activity:off?.activity??a.activity,location,
+      shiftStart:nextStart,shiftEnd:nextStart+a.profile.hours,
+      nextBreak:a.onSite&&a.state!=='offShift'&&due?{kind:due.kind,minute:due.due}:null,
+      paidMinutes:Math.round(a.workMinutes*10)/10,breakMinutes:Math.round(a.breakMinutes*10)/10,
+    };
+  });
+}

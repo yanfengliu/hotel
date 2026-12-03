@@ -31,6 +31,8 @@ Each occupied room represents one registered traveler. The default run uses repe
 
 [People in motion](motion.html) compares two moments from the hotel side by side. Choose the kitchen, bar, front desk, housekeeping, a guest stay, the room-service tray handoff, or diners during the 08:13 breakfast and 18:48 dinner services. Pause and scrub the clock to inspect foot placement and hand contact, or orbit both views together.
 
+[From delivery to breakfast](kitchen.html) follows the first guest ticket that uses the morning delivery. Seek from the signed manifest to the dry pantry, prep bench, pass and guest table. In the game, open Operations to inspect dated pantry stock and follow a resident, worker or driver. Selecting a person shows recent activities. Employees travel to their posts, cover breaks, hand over open work and accrue pay on shift. Housekeeping inspects the room before release, then washes, dries, folds and shelves its linen.
+
 [A guest’s day](guest-day.html) follows one of the opening day’s business or leisure travelers. Jump to the departure, time in town, return or evening. The study uses the same simulation and 3D hotel as the game. The room stays booked while the guest is off the map.
 
 [The reading lounge](study.html) isolates one hour of the same seeded simulation. Scrub between 10:40 and 11:40 to see two seats reserved on approach, occupied and released. At 11:08 Jules and Maya occupy separate sofas. At 11:23 Luca has taken Jules’s place.
@@ -39,7 +41,7 @@ Each occupied room represents one registered traveler. The default run uses repe
 
 ## Models and verification
 
-The game bundles 77 catalog assets. All seven staff and five guest appearances use existing PolyFork character meshes and colors on Form Foundry’s Hotel Cast rig. The apron, gown and work props follow the hotel’s service, seated and walking poses. The croissant, muffin, harbour lamp, alcove bookcase and creek bridge use the publisher’s original GLBs. The other 60 exports use 41 complete Form Foundry models and 19 components from its existing models. Room layouts, paths and service lighting place these objects around the simulation. [Hotel catalog](public/models/catalog.json)
+The game bundles 81 catalog assets. All seven staff and five guest appearances use existing PolyFork character meshes and colors on Form Foundry’s Hotel Cast rig. The apron, gown and work props follow the hotel’s service, seated and walking poses. The croissant, muffin, harbour lamp, alcove bookcase, creek bridge, stainless prep table, wire pantry rack, espresso machine and coffee grinder use the publisher’s original GLBs. The other 60 exports use 41 complete Form Foundry models and 19 components from its existing models. Room layouts, paths and service lighting place these objects around the simulation. [Hotel catalog](public/models/catalog.json)
 
 The catalog records the Foundry revision, recipes, tags and output hashes. Each PolyFork entry also identifies its publisher, source, license, checksum and adaptations. The complete source credits ship with the game. To regenerate the models, run `npm run assets -- /absolute/path/to/3d-maker` from the hotel checkout. The bake builds the recorded Foundry revision from Git and reads the checked-in, compressed PolyFork sources. [Model credits and licenses](public/models/LICENSE.txt)
 

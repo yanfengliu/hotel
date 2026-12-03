@@ -9,10 +9,10 @@ const delta=.025;
 export function recordCurbReplay() {
   const sim=createSimulation(DEFAULT_SEED,{startMinute:start});
   const frames=[];
-  const passengers=names.map(name=>sim.snapshot().agents.find(a=>a.name===name && a.state==='waitShuttle')?.id);
+  const passengers=names.map(name=>sim.snapshot({details:false}).agents.find(a=>a.name===name && a.state==='waitShuttle')?.id);
   if(passengers.some(id=>!id))throw new Error('Both checked-out guests must be waiting at the curb.');
   for (let i=0;i<=Math.round((end-start)/delta);i++) {
-    const s=sim.snapshot();
+    const s=sim.snapshot({details:false});
     const people=passengers.map((id,n)=>{
       const p=s.agents.find(a=>a.id===id);
       if(p)return {name:p.name,x:p.x,z:p.z,state:p.state,place:p.station};

@@ -79,7 +79,11 @@ export function renderPerson(a, residual) {
   const sitting = p.pose === 'sit' ? stations[p.station]?.sitAt : null;
   const center = sleeping ?? sitting ?? p;
   return {
-    id: p.id, name: p.name, role: p.role, model: p.model, x: center.x, z: center.z, facing: sleeping ? 0 : p.facing,
+    ...(p.state==='returnStaff' && p.pose==='carry' && p.usedDishes ? {usedDishes:[...p.usedDishes]} : {}),
+    ...(p.state==='cooking' && p.workMethod ? {workMethod:p.workMethod} : {}),
+    ticket:p.task??null, id: p.id, name: p.name, role: p.role, model: p.model,
+    ...(p.breakItem ? {breakItem:p.breakItem} : {}),
+    ...(p.visitReason ? {localId:p.localId,visitReason:p.visitReason,visitDeadline:p.visitDeadline} : {}), x: center.x, z: center.z, facing: sleeping ? 0 : p.facing,
     ...(p.state==='eating' && p.meal ? {meal:{dish:p.meal.dish,kind:p.meal.kind,
       progress:Math.min(1,Math.max(0,1-(p.remaining-residual)/p.meal.duration))}} : {}),
     y: sleeping ? stations[p.station].y : sitting?.y ?? 0, moving: p.moving, state: p.state,

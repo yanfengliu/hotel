@@ -1,6 +1,6 @@
 // Coordinates are metres, +Y up, +Z towards the street. Each public station is a
 // stopping point; the graph threads door openings and the aisles between furnishings.
-import { getSuiteLayout } from './suite-design.js';
+import { bathHasTub, getSuiteLayout } from './suite-design.js';
 
 const graph = new Map();
 const links = new Map();
@@ -33,6 +33,11 @@ for (const r of rooms) {
   point(pre+'Aisle',r.x-.72,-7.43);
   point(pre+'Chair',chair.x,chair.z,{facing:chair.ry});
   connect(pre+'Aisle',pre+'Chair');
+  // Cross the pocket-door threshold straight on before turning toward the basin.
+  point(pre+'BathDoor',r.x+.72,-6.85);
+  point(pre+'Bath',r.x+(bathHasTub(r.id)?1.18:1.39),bathHasTub(r.id)?-6.85:-6.98,
+    {facing:bathHasTub(r.id)?Math.PI/2:Math.PI-.30});
+  connect(pre,pre+'BathDoor',pre+'Bath');
   point(pre+'Bedside',bedside.x,bed.z+1.60);
   point(pre+'Bed',bedside.x,bedside.z,{ y:mattressTop-.04, facing:bedside.facing, sleepAt });
   connect(pre+'Hall',pre+'Door',pre,pre+'Aisle',pre+'Bedside',pre+'Bed');
@@ -46,7 +51,10 @@ point('hallDoor',0,-2.55); point('hall',0,-3.9);
 point('laundryHall',9.28,-3.9); point('laundryDoor',9.28,-2.55);
 point('laundry',10.6,-.85,{facing:Math.PI/2});
 point('service',-11.3,-1.2); point('kitchen',-12.6,-1.2,{facing:Math.PI}); point('kitchenAisle',-14.9,-1.2);
-point('receiving',-14.88,-.05,{facing:Math.PI}); point('kitchenExit',-16,-1.2); point('loading',-18.1,-1.2,{facing:-Math.PI/2});
+point('receiving',-14.88,-.26,{facing:0}); point('kitchenExit',-16,-1.2); point('loading',-18.1,-1.2,{facing:-Math.PI/2});
+point('coldStore',-15.23,-1.18,{facing:Math.PI}); point('dryStore',-13.75,-.48,{facing:0});
+point('prepBench',-12.78,-.48,{facing:0}); point('passShelf',-12.07,-.48,{facing:0});
+point('passPickup',-11.53,-.30,{facing:-Math.PI/2});
 point('serviceHall',-11.3,-3.9); point('serviceDoor',-11.3,-2.55);
 point('kitchenPass',-11.3,.56); point('dining',-11.3,1.56);
 point('bar',-4.9,.02,{facing:-Math.PI/2}); point('barSeat',-7.09,.02,{facing:Math.PI/2,sitAt:{x:-6.5,z:.02,y:.29}});
@@ -84,9 +92,24 @@ connect('curbAisle6','eastPavementTurn','eastPromenade','eastTreeWalk','townEast
 point('westPavementTurn',-5.72,9.56); point('westPromenade',-6.64,10.97);
 point('drivewayCrossing',-20.14,10.75); point('townWest',-154,10.67);
 connect('curbAisle4','westPavementTurn','westPromenade','drivewayCrossing','townWest');
+// The outdoor teak benches face the hedge. Approach around the end of each bench.
+for (const [id,x,aisle,side] of [['staffEastBench',8.5,'eastTreeWalk',-1],['staffWestBench',-8.9,'westPromenade',1]]) {
+  point(id+'End',x+side*1.39,9.05);
+  point(id+'Front',x+side*1.39,8.55);
+  point(id,x,8.55,{facing:Math.PI,sitAt:{x,z:9.06,y:0}});
+  connect(aisle,id+'End',id+'Front',id);
+}
 connect('dining','kitchenPass','service','kitchen','kitchenAisle','kitchenExit','loading');
+connect('kitchenAisle','coldStore'); connect('kitchen','dryStore'); connect('kitchen','prepBench','passShelf');
+connect('passShelf','passPickup','service'); connect('passPickup','kitchenPass');
 connect('kitchenAisle','receiving'); connect('service','serviceDoor','serviceHall'); connect('diningEntry','barEnd','barServe','bar'); connect('barEnd','barFront','barSeatAisle','barSeat');
 connect('laundryHall','laundryDoor','laundry');
+point('linenCart',13.52,-.48,{facing:0});
+point('washer',11.70,-.97,{facing:Math.PI}); point('dryer',13,-.97,{facing:Math.PI});
+point('linenHamper',14.64,-.52,{facing:Math.PI/2});
+point('laundryAisle',13.52,-.78);
+connect('laundry','washer','dryer','laundryAisle','linenHamper');
+connect('laundryAisle','linenCart');
 const hallNodes = [...rooms.map(r=>'room'+r.id+'Hall'),'serviceHall','hall','laundryHall'].sort((a,b)=>stations[a].x-stations[b].x);
 connect(...hallNodes);
 point('diningBackAisle',-11.3,tables[0].z+.78);
@@ -127,7 +150,8 @@ export const vehicleRoutes = {
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const edges=[];
 for(const [id,adj] of links) for(const next of adj) if(id<next) edges.push([id,next]);
-const staffStations = new Set(['kitchenPass','service','kitchen','kitchenAisle','receiving','kitchenExit','loading','serviceDoor','laundryDoor','laundry','bar','barServe','reception','receptionBack']);
+const staffStations = new Set(['coldStore','dryStore','prepBench','passShelf','passPickup','kitchenPass','service','kitchen','kitchenAisle','receiving','kitchenExit','loading','serviceDoor','laundryDoor','laundry','bar','barServe','reception','receptionBack']);
+for(const id of ['washer','dryer','linenCart','linenHamper','laundryAisle'])staffStations.add(id);
 const publicEdges = edges.filter(([a,b]) => !staffStations.has(a) && !staffStations.has(b));
 
 function project(p,a,b) {

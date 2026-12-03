@@ -87,9 +87,9 @@ export function createArchitecture(scene) {
     floor(r.x+1.44,-7.18,1.05,3.75,'service',.026);
     wall(r.x+.96,-5.2,r.x+.96,-6.37,1.13,bathTone);
     wall(r.x+.96,-7.31,r.x+.96,-9.10,1.13,bathTone);
-    // A frosted pocket door separates each en-suite from the room.
-    box(r.x+.96,.64,-6.84,.065,1.25,.87,'#bdcfc3');
-    box(r.x+.91,.69,-6.48,.048,.09,.13,P.brass);
+    // Retract the frosted leaf into its pocket, leaving the basin route open.
+    box(r.x+.96,.64,-5.91,.065,1.25,.87,'#bdcfc3');
+    box(r.x+.91,.69,-5.55,.048,.09,.13,P.brass);
     for(const z of [-7.29,-9.08])box(r.x+1.06,.56,z,.042,1.02,.04,'#a48f72');
     box(r.x+1.076,.88,-7.88,.055,.038,.56,P.brass);
     box(r.x+1.108,.72,-7.88,.045,.34,.42,'#eadfc9');
@@ -167,6 +167,11 @@ export function furnishings(){
   add('architectural-wine-cabinet',-7.23,-2.12,2.14,1.69,.59);
   for(const z of [-1.05,.02,.99])add('velvet-brass-bar-stool',-6.5,z,.47,.75,.47,Math.PI/2);
   add('cast-iron-gas-range',-13.07,-2.03,2.03,1,.77);
+  add('stainless-prep-table-5254d2',-14.86,.25,1.04,1.08,.43,Math.PI);
+  add('stainless-prep-table-5254d2',-12.52,.18,1.68,1.08,.48,Math.PI);
+  add('espresso-machine-a2db84',-13.16,.18,.33,.31,.25,Math.PI,.888);
+  add('coffee-grinder-6f962a',-12.93,.18,.12,.24,.17,Math.PI,.888);
+  add('wire-shelving-rack-799aec',-13.83,.18,.90,1.42,.46,Math.PI);
   add('retro-refrigerator',-15.23,-2.03,.94,1.88,.83);
   add('curved-reception-desk',2.69,.78,3.79,1.10,.87);
   add('concierge-key-cabinet',3.52,-2.14,2.46,1.78,.48);
