@@ -3,7 +3,7 @@ import { DAY, STEP, person, send, hold, roomStation, restInRoom, minuteOfDay, no
 import { advanceTown, leaveForTown, roomActivity, updateDay } from './sim-itinerary.js';
 import { advanceRoomHabit, localVisit, offerRoomHabit } from './guest-habits.js';
 import { deskAvailable, deskWorker } from './sim-staff-life.js';
-import { curbPlaces } from './layout.js';
+import { curbPlaces, stations } from './layout.js';
 import { advanceGardenStroll, offerGardenStroll, shuttleWaitExpired } from './sim-behavior.js';
 import { claimWaitSlot, deskOverflowSlots, diningWaitSlots, releaseWaitSlot } from './sim-spatial.js';
 import { bookingWillingness, maybeMinibarRefreshment, pickReadySuite, recordExperience, suiteTier } from './sim-economics.js';
@@ -198,14 +198,25 @@ export function advanceGuests(s,tryMeal) {
     if(a.moving)continue;
     if(a.room && advanceTown(s,a))continue;
     if(a.room && advanceGardenStroll(s,a))continue;
-    if(a.room && advanceRoomHabit(a))continue;
+    if(a.room && advanceRoomHabit(a,s))continue;
     if(a.state==='fromTown') {
       a.routine.phase='complete';
       note(s,'guest',a.name+' returned from '+a.routine.destination);
       if(!tryMeal(s,a) && !visitLounge(s,a,a.routine.purpose==='Business'?'Writing up meeting notes':'Reading in the lounge after the outing')) restInRoom(a);
       continue;
     }
-    if(a.state==='toPack')hold(a,'packing','Packing for checkout',0,'work');
+    if(a.state==='toPackWardrobe') {
+      hold(a,'packWardrobe','Gathering clothes from the wardrobe for checkout',3.8,'work');
+      continue;
+    }
+    if(a.state==='packWardrobe') {
+      a.remaining-=STEP;
+      if(a.remaining<=0 || s.now>=a.departAt-14) {
+        send(a,roomStation(a)+'Aisle','toPack','Packing suitcase for checkout');
+      }
+      continue;
+    }
+    if(a.state==='toPack')hold(a,'packing','Packing suitcase for checkout',0,'work');
     if(a.state==='packing') {
       if(s.now>=a.departAt)joinDesk(s,a,'out');
       continue;
@@ -243,7 +254,7 @@ export function advanceGuests(s,tryMeal) {
       }
       continue;
     }
-    if(a.state==='toRoom')hold(a,'inRoom',roomActivity(a,s.now),0,'sit');
+    if(a.state==='toRoom') { hold(a,'inRoom',roomActivity(a,s.now),0,'sit'); a.inRoomSince=s.now; }
     if(a.state==='toBed')hold(a,'sleep','Sleeping in room '+a.room,0,'sleep');
     if(a.state==='sleep') {
       if(s.now>=a.wakeAt)restInRoom(a);
@@ -266,13 +277,18 @@ export function advanceGuests(s,tryMeal) {
       send(a,roomStation(a)+'Bed','toBed','Turning in for the night');continue;
     }
     if (a.departAt-s.now<=22) {
-      send(a,roomStation(a)+'Aisle','toPack','Packing luggage for checkout');continue;
+      const target = stations[roomStation(a)+'Nook'] ? roomStation(a)+'Nook' : roomStation(a)+'Aisle';
+      send(a,target,target.endsWith('Nook')?'toPackWardrobe':'toPack','Gathering belongings for checkout');continue;
     }
     if(leaveForTown(s,a))continue;
     if(a.departAt-s.now>45 && tryMeal(s,a))continue;
     const outingKey='walk'+day;
     if(!a.meals.has(outingKey) && t>610+(a.number%6)*12 && t<690 && a.departAt-s.now>80) {
       if(visitLounge(s,a,'Reading in the lounge')){a.meals.add(outingKey);continue;}
+    }
+    const pmLoungeKey='loungePm'+day;
+    if(!a.meals.has(pmLoungeKey) && t>930+(a.number%5)*14 && t<1050 && a.departAt-s.now>90 && a.inRoomSince!=null && s.now-a.inRoomSince>25) {
+      if(visitLounge(s,a,'Relaxing in the afternoon lounge')){a.meals.add(pmLoungeKey);continue;}
     }
     if(offerGardenStroll(s,a))continue;
     maybeMinibarRefreshment(s,a);

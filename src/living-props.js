@@ -174,6 +174,8 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
       bag.rotation.y = d.side > 0 ? 0.35 : -0.35;
     }
     bag.visible = false;
+    bag.userData.homePos = bag.position.clone();
+    bag.userData.homeRotY = bag.rotation.y;
     root.add(bag);
     suiteCases.set(r.id, bag);
 
@@ -365,10 +367,23 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
       }
     }
 
-    // 2. Suite occupied luggage + dirty-room visual linen cue.
+    // 2. Suite occupied luggage (moves beside the guest while actively packing for checkout) + dirty-room cue.
+    const packingRooms = new Set((snapshot.agents || []).filter(a => a.state === 'packing' && a.room).map(a => a.room));
     for (const r of snapshot.rooms || []) {
       const bag = suiteCases.get(r.id);
-      if (bag) bag.visible = r.status === 'occupied';
+      if (bag) {
+        bag.visible = r.status === 'occupied';
+        if (bag.visible && packingRooms.has(r.id)) {
+          const roomDef = rooms.find(rm => rm.id === r.id);
+          if (roomDef) {
+            bag.position.set(roomDef.x - 0.36, 0.04, -7.82);
+            bag.rotation.y = 0.45;
+          }
+        } else if (bag.userData.homePos) {
+          bag.position.copy(bag.userData.homePos);
+          bag.rotation.y = bag.userData.homeRotY;
+        }
+      }
       const dirty = dirtyThrows.get(r.id);
       if (dirty) {
         dirty.visible = r.status === 'dirty' || r.turnoverStage === 'Stripping used linen';

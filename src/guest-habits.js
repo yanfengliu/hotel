@@ -1,4 +1,7 @@
 import { DAY, STEP, hold, minuteOfDay, restInRoom, roomStation, send } from './sim-motion.js';
+import { suiteDesigns } from './suite-design.js';
+import { guestHash } from './sim-behavior.js';
+import { stations } from './layout.js';
 
 // The first two appointments at each shared table are separate people.
 // Some neighbours return for a later service with the same name and wardrobe.
@@ -35,16 +38,52 @@ export function localVisit(now, kind) {
       : kind==='Lunch'||kind==='Breakfast' ? 'Leaving to get back to work' : 'Walking on to another neighbourhood spot'};
 }
 
-export function advanceRoomHabit(guest) {
+function suiteNookTask(roomId, step) {
+  const design = suiteDesigns[roomId];
+  if (step % 2 === 1) {
+    return { pose: 'idle', activity: 'Looking out the rear window toward the creek', walk: 'Walking to the rear window', minutes: 4.2 };
+  }
+  if (design?.storage === 'compact-minibar-fridge') {
+    return { pose: 'work', activity: 'Making a cup of tea at the suite minibar', walk: 'Walking to the suite minibar', minutes: 3.4 };
+  }
+  if (design?.storage?.includes('bookcase')) {
+    return { pose: 'work', activity: 'Browsing books on the suite shelf', walk: 'Walking to the suite bookcase', minutes: 3.6 };
+  }
+  return { pose: 'work', activity: 'Choosing clothes from the wardrobe', walk: 'Walking to the suite wardrobe', minutes: 3.5 };
+}
+
+export function advanceRoomHabit(guest, s = null) {
   if (guest.state === 'toBasin') {
     hold(guest, 'washingUp', 'Washing up at the basin before '+(guest.bathTime==='morning'?'breakfast':'bed'),
       3.4+guest.preferred*2.3,'work');
   } else if (guest.state === 'toBag') {
     hold(guest, 'organizingBag', guest.bagTask, 2.8+guest.preferred*2,'work');
-  } else if (guest.state !== 'washingUp' && guest.state !== 'organizingBag') return false;
+  } else if (guest.state === 'toSuiteHabit') {
+    const h = guest.suiteHabit ?? { pose: 'idle', activity: 'Stretching in room ' + guest.room, minutes: 3.5 };
+    hold(guest, 'suiteHabit', h.activity, h.minutes, h.pose);
+  } else if (guest.state === 'toSuiteRest') {
+    hold(guest, 'suiteRest', 'Resting on the bed in room ' + guest.room, guest.restMinutes ?? 16, 'sleep');
+  } else if (!['washingUp', 'organizingBag', 'suiteHabit', 'suiteRest'].includes(guest.state)) {
+    return false;
+  }
+
+  // Wake/wrap up early if checkout or a planned town outing is approaching.
+  if (s && (guest.state === 'suiteHabit' || guest.state === 'suiteRest')) {
+    const trip = guest.routine;
+    const untilOut = trip?.phase === 'planned' ? trip.departAt - s.now : Infinity;
+    if (untilOut < 12 || guest.departAt - s.now < 25) {
+      guest.suiteHabit = null;
+      restInRoom(guest);
+      return true;
+    }
+  }
 
   guest.remaining -= STEP;
-  if (guest.remaining <= 0) restInRoom(guest);
+  if (guest.remaining <= 0) {
+    guest.suiteHabit = null;
+    guest.inRoomSince = null;
+    restInRoom(guest);
+  }
   return true;
 }
 
@@ -53,6 +92,7 @@ export function offerRoomHabit(s, guest) {
   const untilOut = trip.phase==='planned' ? trip.departAt-s.now : Infinity;
   if (untilOut < 6 || guest.departAt-s.now < 24) return;
   const base = roomStation(guest);
+  const bedAt = 1320 + (guest.number % 6) * 12;
   if (guest.checkedInAt && s.now-guest.checkedInAt<24 && !guest.unpacked) {
     guest.unpacked = true;
     guest.bagTask = 'Unpacking a change of clothes at the bedside';
@@ -62,11 +102,41 @@ export function offerRoomHabit(s, guest) {
     guest.bagTask = trip.purpose==='Business' ? 'Packing meeting notes and a notebook' : 'Packing water and a city guide';
     send(guest, base+'Bed', 'toBag', 'Getting a day bag ready for '+trip.destination);
   } else {
+    // Anchor evening wash-up to 10-22 minutes right before this guest's actual bedtime.
+    const eveningStart = bedAt - 22 + Math.floor(guest.preferred * 8);
     const bathTime = t<580 && s.now-guest.wakeAt<45 ? 'morning'
-      : t>1240+Math.floor(guest.preferred*38) && t<1320 ? 'evening' : null;
-    if (!bathTime || guest.lastWash===day+bathTime) return;
-    guest.lastWash = day+bathTime;
-    guest.bathTime = bathTime;
-    send(guest, base+'Bath', 'toBasin', 'Going to the en-suite to wash up');
+      : t>=eveningStart && t<bedAt-4 ? 'evening' : null;
+    if (bathTime && guest.lastWash!==day+bathTime) {
+      guest.lastWash = day+bathTime;
+      guest.bathTime = bathTime;
+      send(guest, base+'Bath', 'toBasin', 'Going to the en-suite to wash up');
+      return;
+    }
+
+    // Break up long static desk-chair stretches with realistic in-suite activities.
+    if (s.now < 515 || untilOut < 20 || guest.departAt - s.now < 34 || t >= bedAt - 26) return;
+    if (guest.inRoomSince == null) { guest.inRoomSince = s.now; return; }
+    const seq = guest.suiteHabitSeq ?? 0;
+    const dwellThreshold = 26 + Math.floor(guestHash(guest.number + seq, day, 53) * 16);
+    if (s.now - guest.inRoomSince < dwellThreshold) return;
+
+    // One brief afternoon rest on the bed for leisure/returning residents.
+    const restKey = 'rest' + day;
+    if (t >= 810 && t <= 1040 && !guest.meals.has(restKey) && untilOut > 32 && guestHash(guest.number, day, 61) > 0.35) {
+      guest.meals.add(restKey);
+      guest.restMinutes = 15 + Math.floor(guestHash(guest.number, day, 67) * 7);
+      guest.suiteHabitSeq = seq + 1;
+      guest.inRoomSince = null;
+      send(guest, base + 'Bed', 'toSuiteRest', 'Lying down for a short afternoon rest');
+      return;
+    }
+
+    if (stations[base + 'Nook']) {
+      const task = suiteNookTask(guest.room, seq);
+      guest.suiteHabit = task;
+      guest.suiteHabitSeq = seq + 1;
+      guest.inRoomSince = null;
+      send(guest, base + 'Nook', 'toSuiteHabit', task.walk);
+    }
   }
 }

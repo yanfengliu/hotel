@@ -1,3 +1,4 @@
+import * as T from 'three';
 import { MathUtils } from 'three';
 import { grip, palmSurface, plantStance, reach, rotate, sides, toolAt } from './character-pose.js';
 import { suiteDesigns } from './suite-design.js';
@@ -20,7 +21,7 @@ export const workTools = {
     'backpacker-traveller','luxury-first-class-guest'].map(model=>[model,['guest-reading-book',.23]])),
 };
 
-export const reading = (pose,context) => pose==='sit' && (context.state==='inRoom' || context.state==='outing' || (context.state==='atMeal' && context.station?.startsWith('table')));
+export const reading = (pose,context) => pose==='sit' && (context.state==='inRoom' || context.state==='outing');
 
 export function worktopOffset(context) {
   return Number.isFinite(context.x) && Number.isFinite(context.z) ? .04-groundHeight(context.x,context.z) : 0;
@@ -362,8 +363,100 @@ function setDownLoad(actor, t, context) {
   }
 }
 
+// Folded Juniper House bistro menu card held by solo seated diners while awaiting service.
+let menuCardTemplate = null;
+function getMenuCard() {
+  if (!menuCardTemplate) {
+    const g = new T.Group();
+    g.name = 'bistro-menu-card';
+    const coverMat = new T.MeshStandardMaterial({ color: '#29493f', roughness: 0.72, metalness: 0.04 });
+    const pageMat = new T.MeshStandardMaterial({ color: '#f3ebd8', roughness: 0.9 });
+    const trimMat = new T.MeshStandardMaterial({ color: '#c7a461', roughness: 0.42, metalness: 0.45 });
+    const leftCover = new T.Mesh(new T.BoxGeometry(0.115, 0.165, 0.005), coverMat);
+    leftCover.position.set(-0.056, 0, 0.01);
+    leftCover.rotation.y = 0.24;
+    const rightCover = new T.Mesh(new T.BoxGeometry(0.115, 0.165, 0.005), coverMat);
+    rightCover.position.set(0.056, 0, 0.01);
+    rightCover.rotation.y = -0.24;
+    const leftPage = new T.Mesh(new T.BoxGeometry(0.104, 0.152, 0.002), pageMat);
+    leftPage.position.set(-0.054, 0, 0.006);
+    leftPage.rotation.y = 0.24;
+    const rightPage = new T.Mesh(new T.BoxGeometry(0.104, 0.152, 0.002), pageMat);
+    rightPage.position.set(0.054, 0, 0.006);
+    rightPage.rotation.y = -0.24;
+    const spine = new T.Mesh(new T.BoxGeometry(0.008, 0.167, 0.008), trimMat);
+    spine.position.set(0, 0, 0.023);
+    g.add(leftCover, rightCover, leftPage, rightPage, spine);
+    menuCardTemplate = g;
+  }
+  return menuCardTemplate.clone();
+}
+
+function tableWaiting(actor, t, context) {
+  const u = actor.variation;
+  const breath = Math.sin(t * (1.1 + u * 0.25)) * 0.01;
+  // 1. Seated with a companion across the table -> attentive conversation & gentle hand gestures.
+  if (context.companion) {
+    const speak = accent(cycle(t, 8.4), 0.7, 0.65, 2.2, 0.75);
+    const nod = Math.sin(t * 2.4 + u * 6) * 0.035 * (1 - speak);
+    rotate(actor, 'Spine', 0.12 + 0.03 * speak + breath, (u - 0.5) * 0.04);
+    rotate(actor, 'Chest', 0.03 * speak, 0.05 * Math.sin(t * 0.7 + u * 5));
+    rotate(actor, 'Neck', -0.02 + nod * 0.5);
+    rotate(actor, 'Head', 0.04 + nod, 0.08 * Math.sin(t * 0.55 + u * 4));
+    for (const side of sides) {
+      const s = side === 'Left' ? 1 : -1;
+      const gest = side === 'Right' ? speak * Math.sin(t * 3.1) * 0.08 : speak * 0.04;
+      rotate(actor, side + 'Shoulder', 0, -0.01 * s, -s * 0.03);
+      rotate(actor, side + 'Arm', -0.44 - gest, s * 0.10, s * 0.12);
+      rotate(actor, side + 'ForeArm', -0.92 + gest * 1.1, s * 0.06);
+      rotate(actor, side + 'Hand', 0.06 * speak, s * 0.08);
+    }
+    return;
+  }
+  // 2. Waiting for a friend -> relaxed table posture, glancing toward entrance & checking watch.
+  if (/friend/i.test(context.activity || '')) {
+    const checkWatch = accent(cycle(t, 13.5), 4.2, 0.7, 1.3, 0.8);
+    const lookDoor = accent(cycle(t, 11.2), 0.8, 0.8, 2.1, 0.9);
+    rotate(actor, 'Spine', 0.09 + breath, 0.04 * lookDoor);
+    rotate(actor, 'Chest', 0.02 * checkWatch, 0.07 * lookDoor);
+    rotate(actor, 'Neck', 0.06 * checkWatch, 0.14 * lookDoor);
+    rotate(actor, 'Head', 0.18 * checkWatch + 0.04, 0.28 * lookDoor - 0.10 * checkWatch);
+    rotate(actor, 'LeftArm', -0.34 - 0.24 * checkWatch, 0.14, 0.12);
+    rotate(actor, 'LeftForeArm', -0.88 - 0.34 * checkWatch, 0.12);
+    rotate(actor, 'LeftHand', -0.05, 0.15);
+    rotate(actor, 'RightArm', -0.32, -0.08, -0.14);
+    rotate(actor, 'RightForeArm', -0.82, -0.05);
+    rotate(actor, 'RightHand', 0.02, -0.06);
+    return;
+  }
+  // 3. Solo diner waiting for food -> browsing the folded Juniper House bistro menu card.
+  let menu = actor.object.getObjectByName('bistro-menu-card');
+  if (!menu) {
+    menu = getMenuCard();
+    actor.object.add(menu);
+  }
+  menu.visible = true;
+  const lift = accent(cycle(t, 11.8), 1.4, 0.9, 4.8, 1.0);
+  const scan = Math.sin(t * 0.85 + u * 6) * 0.055 * lift;
+  rotate(actor, 'Spine', 0.09 + 0.03 * lift + breath, 0.015 * scan);
+  rotate(actor, 'Chest', 0.02 * lift, 0.02 * scan);
+  rotate(actor, 'Neck', 0.06 + 0.08 * lift);
+  rotate(actor, 'Head', 0.26 + 0.14 * lift, scan);
+  const my = 0.89 + 0.08 * lift;
+  const mz = 0.31 + 0.05 * lift;
+  menu.position.set(0, my, mz);
+  menu.rotation.set(-0.32 - 0.14 * lift, scan * 0.6, 0);
+  menu.updateMatrixWorld(true);
+  for (const side of sides) {
+    const s = side === 'Left' ? 1 : -1;
+    reach(actor, side, s * 0.108, my - 0.02, mz + 0.01, -0.62, -s * 0.32, s * 0.18);
+  }
+}
+
 export function characterMotion(actor,pose,seconds,context,make) {
   hideCraftProps(actor);
+  const menuCard = actor.object.getObjectByName('bistro-menu-card');
+  if (menuCard) menuCard.visible = false;
   const id = context.id ?? actor.object.name;
   if (actor.motionId !== id) {
     actor.motionId = id;
@@ -373,6 +466,11 @@ export function characterMotion(actor,pose,seconds,context,make) {
   const t = seconds + actor.variation*47;
   if (pose==='sleep') return restOnPillow(actor,context.station,make,t);
   if (reading(pose,context) && actor.tool?.name==='guest-reading-book') { readBook(actor,t); applySocialGaze(actor,context); return; }
+  if (pose==='sit' && context.state==='atMeal' && context.station?.startsWith('table')) {
+    tableWaiting(actor, t, context);
+    applySocialGaze(actor, context);
+    return;
+  }
   if (pose==='carry' && context.state==='handoff') { offerTray(actor,t,false); applySocialGaze(actor,context); return; }
   if (pose==='carry' && (context.state==='setDownCrate' || context.state==='stockSpareLinen')) { setDownLoad(actor,t,context); applySocialGaze(actor,context); return; }
   if (pose==='idle' && context.state==='receivingTray') { offerTray(actor,t,true); applySocialGaze(actor,context); return; }

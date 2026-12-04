@@ -77,7 +77,7 @@ export function offerMeal(s,a) {
   for(const w of windows) {
     const offset = w.name==='Bar' ? 112+(a.number%4)*17 : 10+(a.number%7)*(w.name==='Breakfast'?10:9);
     if(t<w.start+offset || t>w.end-12 || s.now-a.lastServed<42) continue;
-    if(w.name==='Bar' && a.number%3!==1) continue;
+    if(w.name==='Bar' && a.number%2!==0) continue;
     const key=w.name+day;
     if(a.meals.has(key))continue;
     const kind=a.state==='inRoom' && w.name!=='Bar' && w.name!=='Breakfast' && (a.number+day+(w.name==='Dinner'?1:0))%4===0 ? 'Room service' : w.name;
@@ -143,6 +143,9 @@ export function advanceMeals(s) {
       hold(g,'eating','Dining in room '+g.room,menu[o.kind].eat,'sit');
     } else if(g.state==='eating') {
       g.remaining-=STEP;
+      if(g.role==='Diner' && g.remaining<=1.2 && g.remaining>1e-6) {
+        g.activity='Settling the restaurant check';
+      }
       if(g.remaining>1e-6)continue;
       const table=tableOf(g.seat);
       if(table) {

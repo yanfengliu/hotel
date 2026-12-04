@@ -40,7 +40,8 @@ for (const r of rooms) {
   connect(pre,pre+'BathDoor',pre+'Bath');
   point(pre+'Bedside',bedside.x,bed.z+1.60);
   point(pre+'Bed',bedside.x,bedside.z,{ y:mattressTop-.04, facing:bedside.facing, sleepAt });
-  connect(pre+'Hall',pre+'Door',pre,pre+'Aisle',pre+'Bedside',pre+'Bed');
+  point(pre+'Nook',bedside.x,-10.75,{ facing: Math.PI });
+  connect(pre+'Hall',pre+'Door',pre,pre+'Aisle',pre+'Bedside',pre+'Bed',pre+'Nook');
 }
 point('streetExit',23.4,10.7); point('sidewalkPass',15.9,10.7);
 point('entry',0,7.58); point('curb',0,10.85); point('lobby',0,3.88);

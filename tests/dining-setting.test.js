@@ -52,7 +52,8 @@ test('real breakfast props land on the bistro furniture and reach each guest’s
     for(let tick=0;tick<128;tick++){
       poseModel(actor,'sit',tick*.25,p);actor.updateMatrixWorld(true);
       if(!p.meal){
-        assert(actor.getObjectByName('guest-reading-book').visible);
+        assert.equal(actor.getObjectByName('bistro-menu-card')?.visible,true);
+        assert.equal(actor.getObjectByName('guest-reading-book')?.visible,false);
         for(const id of dishModels)assert.equal(actor.getObjectByName(id),undefined);
         break;
       }

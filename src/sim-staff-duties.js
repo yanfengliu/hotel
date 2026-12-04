@@ -50,7 +50,7 @@ function shouldPreempt(s, a) {
     const room = s.rooms?.find(r => r.id === a.dutyTask.turndownRoom);
     const guest = room?.guestId && s.guests?.find(g => g.id === room.guestId);
     if (!room || room.status !== 'occupied' || !guest) return true;
-    if (['inRoom', 'sleep', 'washingUp', 'organizingBag', 'toBag', 'toBasin', 'toBed', 'toRoom', 'fromGarden', 'toPack', 'packing'].includes(guest.state)) return true;
+    if (['inRoom', 'sleep', 'washingUp', 'organizingBag', 'toBag', 'toBasin', 'toBed', 'toRoom', 'fromGarden', 'toPack', 'packing', 'toPackWardrobe', 'packWardrobe', 'toSuiteHabit', 'suiteHabit', 'toSuiteRest', 'suiteRest'].includes(guest.state)) return true;
   }
   // Never crowd the north bar stool if a patron sits down or approaches it.
   if (a.dutyTask?.station === 'wineCabinet') {

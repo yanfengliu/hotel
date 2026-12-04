@@ -13,7 +13,7 @@ import { bodyRadius, fixtureGap } from '../src/route-clearance.js';
 import { createLandscape } from '../src/world-landscape.js';
 import { loadModels, makeModel, poseModel, releaseModel } from '../src/assets.js';
 import { carriedLoad, carriedLoadOffset, kitchenDisplay } from '../src/work-props.js';
-import { actorPose, cuttingAtBench } from '../src/character-motion.js';
+import { actorPose, cuttingAtBench, reading } from '../src/character-motion.js';
 import { readFile } from 'node:fs/promises';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -491,4 +491,71 @@ test('Scenario J1: porter uses the brass bellman cart to deliver arriving guest 
   }
   for (const [k, ok] of Object.entries(seen)) assert.ok(ok, 'Missing porter bellhop milestone: ' + k);
   assert.ok(deliveries >= 2, 'Porter must still complete all scheduled supplier deliveries, got ' + deliveries);
+});
+
+test('Scenario K1: residents wash up right before bedtime, use suite furnishings/rest, and pack in two stages', () => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  const seen = {
+    eveningWash: 0,
+    suiteNookWork: false,
+    windowView: false,
+    afternoonRest: false,
+    packWardrobe: false,
+    afternoonLounge: false,
+  };
+  for (let i = 0; i < 2880; i++) {
+    const t = (490 + i * 0.5) % 1440;
+    const snap = sim.snapshot({ details: false });
+    for (const a of snap.agents) {
+      if (a.role !== 'Guest') continue;
+      if (a.state === 'washingUp' && /before bed/i.test(a.activity)) {
+        seen.eveningWash++;
+        // Bedtimes are 1320..1380 (22:00..23:00); evening wash must happen within ~28m of bedtime, never at 20:40.
+        assert.ok(t >= 1295 && t <= 1385, 'Evening wash should occur near bedtime (21:35-23:05), got minute ' + t);
+      }
+      if (a.state === 'suiteHabit' && /wardrobe|bookcase|minibar|shelf|tea/i.test(a.activity)) seen.suiteNookWork = true;
+      if (a.state === 'suiteHabit' && /window/i.test(a.activity)) seen.windowView = true;
+      if (a.state === 'suiteRest' && a.pose === 'sleep') seen.afternoonRest = true;
+      if (a.state === 'packWardrobe') seen.packWardrobe = true;
+      if (a.state === 'outing' && /afternoon lounge/i.test(a.activity)) seen.afternoonLounge = true;
+    }
+    sim.advance(0.5);
+  }
+  assert.ok(seen.eveningWash > 0, 'Expected evening before-bed washes');
+  assert.ok(seen.suiteNookWork, 'Expected residents to use suite wardrobe/bookcase/minibar');
+  assert.ok(seen.windowView, 'Expected residents to look out the rear window toward the creek');
+  assert.ok(seen.afternoonRest, 'Expected a resident to take a short afternoon rest on the bed');
+  assert.ok(seen.packWardrobe, 'Expected departing guests to gather clothes from wardrobe before suitcase packing');
+  assert.ok(seen.afternoonLounge, 'Expected residents to visit the afternoon lounge');
+});
+
+test('Scenario K2: dining-table guests use a bistro menu or table conversation instead of a hardcover book and settle checks', async t => {
+  assert.equal(reading('sit', { state: 'atMeal', station: 'table1' }), false);
+  t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(new URL('../public/' + url.slice(2), import.meta.url))));
+  await loadModels(['business-flyer', 'guest-reading-book']);
+  const guest = makeModel('business-flyer', { height: 1.72 });
+  // Solo waiting for lunch -> shows bistro menu card, hides hardcover novel.
+  poseModel(guest, 'sit', 3.0, { id: 'diner-solo', state: 'atMeal', station: 'table1', activity: 'Waiting for lunch' });
+  assert.equal(guest.getObjectByName('guest-reading-book')?.visible ?? false, false);
+  assert.equal(guest.getObjectByName('bistro-menu-card')?.visible, true, 'Solo diner awaiting meal should browse bistro menu');
+  // Waiting for friend -> no menu card or book.
+  poseModel(guest, 'sit', 3.0, { id: 'diner-solo', state: 'atMeal', station: 'table1', activity: 'Waiting for a friend' });
+  assert.equal(guest.getObjectByName('bistro-menu-card')?.visible, false);
+  // Seated with companion -> no menu card or book, natural conversation.
+  poseModel(guest, 'sit', 3.0, { id: 'diner-solo', state: 'atMeal', station: 'table1', activity: 'Waiting for lunch', companion: 'Felix Cole' });
+  assert.equal(guest.getObjectByName('bistro-menu-card')?.visible, false);
+  releaseModel(guest);
+
+  // Verify walk-in diners show a check-settlement beat before exiting.
+  const sim = createSimulation(147, { startMinute: 490 });
+  let sawCheckBeat = false;
+  for (let i = 0; i < 1600; i++) {
+    const snap = sim.snapshot({ details: false });
+    if (snap.agents.some(a => a.role === 'Diner' && a.state === 'eating' && /Settling the restaurant check/i.test(a.activity))) {
+      sawCheckBeat = true;
+      break;
+    }
+    sim.advance(0.2);
+  }
+  assert.ok(sawCheckBeat, 'Expected walk-in diners to settle the restaurant check before standing up');
 });
