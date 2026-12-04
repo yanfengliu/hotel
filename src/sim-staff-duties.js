@@ -56,6 +56,19 @@ function shouldPreempt(s, a) {
   if (a.dutyTask?.station === 'wineCabinet') {
     if (s.guests?.some(g => !g.left && (g.station === 'barSeatNorth' || g.dest === 'barSeatNorth'))) return true;
   }
+  // Maintenance never stays inside a room if it is no longer vacant & ready, or in another worker's station.
+  if (a.dutyTask?.maintRoom) {
+    const room = s.rooms?.find(r => r.id === a.dutyTask.maintRoom);
+    if (!room || room.status !== 'ready') return true;
+  }
+  if (a.post === 'maint' && a.dutyTask?.station === 'coldStore') {
+    const chef = s.staff?.chef;
+    if (chef && (chef.station === 'coldStore' || chef.dest === 'coldStore')) return true;
+  }
+  if (a.post === 'maint' && ['washer', 'dryer'].includes(a.dutyTask?.station)) {
+    const cleaner = s.staff?.cleaner;
+    if (cleaner && (cleaner.station === a.dutyTask.station || cleaner.dest === a.dutyTask.station)) return true;
+  }
   return false;
 }
 
@@ -168,12 +181,34 @@ function pickAmbientDuty(s, a) {
     return rotation[seq % rotation.length];
   }
 
+  if (a.post === 'maint') {
+    const readyRoom = (s.rooms || []).find(r => r.status === 'ready');
+    const cleanerBusyWasher = s.staff?.cleaner && ['washer', 'dryer'].includes(s.staff.cleaner.station || s.staff.cleaner.dest);
+    const chefBusyCold = s.staff?.chef && (s.staff.chef.station === 'coldStore' || s.staff.chef.dest === 'coldStore');
+    const rotation = [
+      { station: 'bridgeApex', minutes: 2.8, walk: 'Walking out to inspect the garden creek bridge', work: 'Inspecting garden bollards and wooden creek bridge railings', workMethod: 'wrench' },
+      readyRoom
+        ? { station: 'room' + readyRoom.id + 'Bath', minutes: 2.8, walk: 'Going to room ' + readyRoom.id + ' for preventive maintenance', work: 'Checking plumbing fixtures and HVAC thermostat in room ' + readyRoom.id, workMethod: 'wrench', maintRoom: readyRoom.id }
+        : { station: 'lobbyFront', minutes: 2.4, walk: 'Inspecting the lobby entrance doors', work: 'Checking entrance door hinges and canopy lighting', workMethod: 'clipboard' },
+      { station: 'lobbyFront', minutes: 2.5, walk: 'Inspecting lobby lighting and fixtures', work: 'Testing entrance brass lamps and door closers', workMethod: 'clipboard' },
+      !cleanerBusyWasher
+        ? { station: 'washer', minutes: 2.4, walk: 'Inspecting commercial laundry machines', work: 'Checking commercial washer hoses and dryer lint traps', workMethod: 'wrench' }
+        : { station: 'utilityBench', minutes: 2.6, walk: 'Returning to the utility bench', work: 'Logging maintenance checklists and organizing tools', workMethod: 'clipboard' },
+      !chefBusyCold
+        ? { station: 'coldStore', minutes: 2.2, walk: 'Checking the kitchen cold store seals', work: 'Checking cold-store compressor gauges and door gaskets', workMethod: 'wrench' }
+        : { station: 'utilityBench', minutes: 2.5, walk: 'Updating the maintenance log', work: 'Logging utility meter readings and inspection schedule', workMethod: 'clipboard' },
+      { station: 'utilityBench', minutes: 2.6, walk: 'Returning to log maintenance notes', work: 'Logging preventive maintenance report and tool check', workMethod: 'clipboard' },
+    ];
+    return rotation[seq % rotation.length];
+  }
+
   return null;
 }
 
 function cooldownFor(s, a) {
   const day = Math.floor(s.now / DAY);
   const h = guestHash((a.dutySeq ?? 0) + a.profile.start, day, 37);
+  if (a.post === 'maint') return 6 + h * 5;
   if (a.id === 'cleaner-late') return 9 + h * 6;
   if (a.post === 'bar') return 12 + h * 8;
   if (a.post === 'server') return 13 + h * 8;
@@ -202,7 +237,7 @@ export function abortStaffDuty(s, a) {
 }
 
 export function advanceStaffDuties(s, a) {
-  if (!a.duty || !['front', 'chef', 'server', 'bar', 'cleaner', 'porter'].includes(a.post)) return;
+  if (!a.duty || !['front', 'chef', 'server', 'bar', 'cleaner', 'porter', 'maint'].includes(a.post)) return;
 
   // Track continuous idle time so staff never dart away 1 second after a task.
   if (a.state === 'idle' && !a.moving) {

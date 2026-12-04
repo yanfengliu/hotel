@@ -7,6 +7,7 @@ export const posts = {
   server: {role:'Server',model:'formal-dining-waiter',home:'service',handover:'kitchenPass',wage:21},
   bar: {role:'Bartender',model:'lounge-mixologist-bartender',home:'bar',handover:'barServe',wage:23},
   porter: {role:'Porter',model:'hotel-bellhop-porter',home:'receiving',handover:'kitchenExit',wage:20},
+  maint: {role:'Maintenance',model:'facility-maintenance-tech',home:'utilityBench',handover:'laundryDoor',wage:25},
 };
 
 // Times from shift start place the meal between normal service peaks.
@@ -24,6 +25,7 @@ const schedules = [
   ['bar','Rafael Grey','bar',1005,1395,243,'a market salad','Waterfront','shopping at the market','Walk'],
   ['porter','Finn West','porter',390,875,293,'a nigiri lunch','Mill Lane','running errands','Cycle'],
   ['porter-late','Kai Webb','porter',875,1320,276,'a nigiri lunch','Station Row','meeting a friend','Bus'],
+  ['maint','Nolan Cruz','maint',450,930,248,'a lentil salad','Mill Lane','restoring woodwork','Walk'],
 ];
 
 export const roster = schedules.map(([id,name,post,start,end,mealAfter,meal,neighborhood,leisure,commute],index)=>({

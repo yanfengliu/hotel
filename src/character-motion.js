@@ -17,6 +17,7 @@ export const workTools = {
   'lounge-mixologist-bartender': ['cocktail-shaker', .235],
   'front-desk-receptionist': ['room-key-folio', .18],
   'hotel-bellhop-porter': ['receiving-ledger', .24],
+  'facility-maintenance-tech': ['receiving-ledger', .24],
   ...Object.fromEntries(['summer-resort-vacationer','formal-evening-gala-guest','business-flyer',
     'backpacker-traveller','luxury-first-class-guest'].map(model=>[model,['guest-reading-book',.23]])),
 };
@@ -453,10 +454,61 @@ function tableWaiting(actor, t, context) {
   }
 }
 
+// Forged steel mechanic wrench held by Maintenance Tech during mechanical & fixture inspections.
+let wrenchTemplate = null;
+function getMechanicWrench() {
+  if (!wrenchTemplate) {
+    const g = new T.Group();
+    g.name = 'mechanic-wrench';
+    const steel = new T.MeshStandardMaterial({ color: '#9ba4ac', roughness: 0.34, metalness: 0.78, flatShading: true });
+    const gripMat = new T.MeshStandardMaterial({ color: '#c4512d', roughness: 0.72, metalness: 0.05, flatShading: true });
+    const shaft = new T.Mesh(new T.BoxGeometry(0.022, 0.012, 0.21), steel);
+    shaft.position.set(0, 0, 0.07);
+    const sleeve = new T.Mesh(new T.BoxGeometry(0.027, 0.017, 0.095), gripMat);
+    sleeve.position.set(0, 0, -0.005);
+    const jawL = new T.Mesh(new T.BoxGeometry(0.014, 0.015, 0.044), steel);
+    jawL.position.set(-0.016, 0, 0.19);
+    jawL.rotation.y = 0.22;
+    const jawR = new T.Mesh(new T.BoxGeometry(0.014, 0.015, 0.044), steel);
+    jawR.position.set(0.016, 0, 0.19);
+    jawR.rotation.y = -0.22;
+    const collar = new T.Mesh(new T.BoxGeometry(0.044, 0.015, 0.024), steel);
+    collar.position.set(0, 0, 0.168);
+    g.add(shaft, sleeve, jawL, jawR, collar);
+    wrenchTemplate = g;
+  }
+  return wrenchTemplate.clone();
+}
+
+function useWrenchAtStation(actor, t) {
+  let wrench = actor.object.getObjectByName('mechanic-wrench');
+  if (!wrench) {
+    wrench = getMechanicWrench();
+    actor.object.add(wrench);
+  }
+  wrench.visible = true;
+  const turn = Math.sin(t * 2.4) * 0.42;
+  const lean = 0.10 + 0.04 * Math.sin(t * 1.1);
+  plantStance(actor, 0.012, 0.024, 0.14, 0.03, 0.01);
+  rotate(actor, 'Spine', lean, 0.05);
+  rotate(actor, 'Chest', 0.02, -0.04);
+  rotate(actor, 'Neck', -0.05);
+  rotate(actor, 'Head', 0.22, 0.04);
+  const wy = 1.02 + actor.surfaceOffset;
+  const wz = 0.40;
+  wrench.position.set(-0.12, wy, wz);
+  wrench.rotation.set(0.18, 0.12, turn);
+  wrench.updateMatrixWorld(true);
+  reach(actor, 'Right', -0.12, wy - 0.02, wz - 0.04, -0.82, 0.14, -0.25 + turn * 0.4);
+  reach(actor, 'Left', 0.11, wy + 0.02, wz + 0.03, -0.68, -0.16, 0.20);
+}
+
 export function characterMotion(actor,pose,seconds,context,make) {
   hideCraftProps(actor);
   const menuCard = actor.object.getObjectByName('bistro-menu-card');
   if (menuCard) menuCard.visible = false;
+  const wrench = actor.object.getObjectByName('mechanic-wrench');
+  if (wrench) wrench.visible = false;
   const id = context.id ?? actor.object.name;
   if (actor.motionId !== id) {
     actor.motionId = id;
@@ -513,6 +565,10 @@ export function characterMotion(actor,pose,seconds,context,make) {
   }
   if(['oven','stockpot','pour','winePrep','polishGlass'].includes(context.workMethod) || (actor.object.name==='lounge-mixologist-bartender' && context.state==='wipeTable')){
     handleAtStation(actor,t,context); applySocialGaze(actor,context); return;
+  }
+  if(actor.object.name==='facility-maintenance-tech'){
+    if(context.workMethod==='wrench'){ useWrenchAtStation(actor,t); applySocialGaze(actor,context); return; }
+    if(context.state==='atHatch' || context.workMethod==='clipboard'){ receive(actor,t); applySocialGaze(actor,context); return; }
   }
   if(atToolStation(actor.object.name,context.station)){
     switch(actor.object.name){

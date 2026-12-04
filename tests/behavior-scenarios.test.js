@@ -559,3 +559,41 @@ test('Scenario K2: dining-table guests use a bistro menu or table conversation i
   }
   assert.ok(sawCheckBeat, 'Expected walk-in diners to settle the restaurant check before standing up');
 });
+
+test('Scenario L1: Maintenance Technician performs full-property rounds with wrench and clipboard props', async t => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  const seen = {
+    bridge: false,
+    lobby: false,
+    utility: false,
+    mechanical: false,
+    breakTaken: false,
+    clockedOut: false,
+  };
+  for (let i = 0; i < 1200; i++) {
+    const snap = sim.snapshot({ details: false });
+    const tech = snap.agents.find(a => a.id === 'maint');
+    if (tech) {
+      if (tech.state === 'onDutyTask' && tech.station === 'bridgeApex' && tech.workMethod === 'wrench') seen.bridge = true;
+      if (tech.state === 'onDutyTask' && tech.station === 'lobbyFront' && tech.workMethod === 'clipboard') seen.lobby = true;
+      if (tech.state === 'onDutyTask' && tech.station === 'utilityBench' && tech.workMethod === 'clipboard') seen.utility = true;
+      if (tech.state === 'onDutyTask' && (tech.station === 'washer' || tech.station === 'coldStore' || /Bath$/.test(tech.station || '')) && tech.workMethod === 'wrench') seen.mechanical = true;
+      if (tech.state === 'onBreak') seen.breakTaken = true;
+      if (tech.state === 'offShift') seen.clockedOut = true;
+    }
+    sim.advance(0.5);
+  }
+  for (const [k, ok] of Object.entries(seen)) assert.ok(ok, 'Missing Maintenance Technician milestone: ' + k);
+
+  // Verify wrench and manifest clipboard props toggle cleanly on facility-maintenance-tech.
+  t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(new URL('../public/' + url.slice(2), import.meta.url))));
+  await loadModels(['facility-maintenance-tech', 'receiving-ledger']);
+  const techObj = makeModel('facility-maintenance-tech', { height: 1.72 });
+  poseModel(techObj, 'work', 1.2, { id: 'maint', state: 'onDutyTask', station: 'bridgeApex', workMethod: 'wrench' });
+  assert.equal(techObj.getObjectByName('mechanic-wrench')?.visible, true, 'Wrench must show during mechanical check');
+  assert.equal(techObj.getObjectByName('receiving-ledger')?.visible, false, 'Ledger must hide during wrench work');
+  poseModel(techObj, 'work', 1.2, { id: 'supplier-am', state: 'atHatch', station: null });
+  assert.equal(techObj.getObjectByName('mechanic-wrench')?.visible, false, 'Wrench must hide at supplier hatch');
+  assert.equal(techObj.getObjectByName('receiving-ledger')?.visible, true, 'Supplier driver must hold manifest clipboard at hatch');
+  releaseModel(techObj);
+});

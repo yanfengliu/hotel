@@ -285,7 +285,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
       obj.rotation.y=renderedHeading(obj.rotation.y,desired,dt,snap);
       const moved=Math.hypot(a.x-obj.userData.lastX,a.z-obj.userData.lastZ);
       if(vehicle){
-        updateVehicleRig(obj,moved,a.moving,nightFactor);
+        updateVehicleRig(obj,moved,a.moving,nightFactor,Boolean(a.driver?.onFoot));
       } else {
         obj.userData.phase+=Math.min(4,moved)*.74;
         const pose=actorPose(a);

@@ -52,6 +52,7 @@ point('queue1',2.55,2.75,{facing:Math.PI}); point('queue2',2.55,3.8,{facing:Math
 point('hallDoor',0,-2.55); point('hall',0,-3.9);
 point('laundryHall',9.28,-3.9); point('laundryDoor',9.28,-2.55);
 point('laundry',10.6,-.85,{facing:Math.PI/2});
+point('utilityBench',9.55,.10,{facing:Math.PI});
 point('service',-11.3,-1.2); point('kitchen',-12.6,-1.2,{facing:Math.PI}); point('kitchenAisle',-14.9,-1.2);
 point('receiving',-14.88,-.26,{facing:0}); point('receivingLedger',-15.56,-.26,{facing:Math.PI/2}); point('kitchenExit',-16,-1.2); point('loading',-18.1,-1.2,{facing:-Math.PI/2});
 point('coldStore',-15.23,-1.18,{facing:Math.PI}); point('dryStore',-13.75,-.48,{facing:0});
@@ -141,6 +142,7 @@ connect('barSeatAisle','barSeat'); connect('barSeatAisleNorth','barSeatNorth'); 
 connect('barSeatAisleNorth','wineCabinet');
 connect('diningCross','buffetStation');
 connect('laundryHall','laundryDoor','laundry');
+connect('laundry','utilityBench');
 point('linenCart',13.52,-.48,{facing:0});
 point('washer',11.70,-.97,{facing:Math.PI}); point('dryer',13,-.97,{facing:Math.PI});
 point('linenHamper',14.64,-.52,{facing:Math.PI/2});
@@ -188,7 +190,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const edges=[];
 for(const [id,adj] of links) for(const next of adj) if(id<next) edges.push([id,next]);
 const staffStations = new Set(['coldStore','dryStore','prepBench','passShelf','passPickup','kitchenPass','service','kitchen','kitchenAisle','receiving','receivingLedger','kitchenExit','loading','serviceDoor','laundryDoor','laundry','bar','barNorth','barSouth','barServe','reception','receptionBack']);
-for(const id of ['washer','dryer','linenCart','linenHamper','laundryAisle','bikeRack','westCycleCorner','receptionKeys','buffetStation','wineCabinet','lobbyEast','bellCart','lobbyGreet'])staffStations.add(id);
+for(const id of ['washer','dryer','linenCart','linenHamper','laundryAisle','bikeRack','westCycleCorner','receptionKeys','buffetStation','wineCabinet','lobbyEast','bellCart','lobbyGreet','utilityBench'])staffStations.add(id);
 const publicEdges = edges.filter(([a,b]) => !staffStations.has(a) && !staffStations.has(b));
 
 function project(p,a,b) {

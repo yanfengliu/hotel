@@ -94,15 +94,42 @@ export function attachVehicleRig(obj, modelId, discTex) {
   shadow.position.set(0, 0.012, (frontZ + rearZ) * 0.5);
   obj.add(shadow);
 
+  // Stylized flat-shaded cab driver visible behind the windshield while seated inside the vehicle.
+  const cabDriver = new T.Group();
+  cabDriver.name = 'Cab driver';
+  const isShuttle = modelId === 'executive-shuttle-minibus';
+  const isVan = modelId === 'parcel-delivery-van';
+  const coatColor = isShuttle ? '#243a4d' : isVan ? '#3e474f' : '#5f5246';
+  const skinMat = new T.MeshStandardMaterial({ color: '#e1b594', roughness: 0.85, flatShading: true });
+  const coatMat = new T.MeshStandardMaterial({ color: coatColor, roughness: 0.85, flatShading: true });
+  const capMat = new T.MeshStandardMaterial({ color: isShuttle ? '#1a2b3a' : '#2e3438', roughness: 0.8, flatShading: true });
+  const torso = new T.Mesh(new T.BoxGeometry(0.36, 0.34, 0.22), coatMat);
+  const head = new T.Mesh(new T.BoxGeometry(0.21, 0.22, 0.21), skinMat);
+  head.position.set(0, 0.27, 0);
+  cabDriver.add(torso, head);
+  if (isShuttle || isVan) {
+    const cap = new T.Mesh(new T.BoxGeometry(0.23, 0.08, 0.26), capMat);
+    cap.position.set(0, 0.39, 0.03);
+    cabDriver.add(cap);
+  }
+  const invS = obj.scale.x > 1e-4 ? 1 / obj.scale.x : 1;
+  cabDriver.scale.setScalar(invS);
+  const seatX = halfW * 0.42 * invS;
+  const seatY = height * (isShuttle ? 0.56 : isVan ? 0.58 : 0.54) * invS;
+  const seatZ = frontZ * (isShuttle ? 0.44 : isVan ? 0.28 : 0.06) * invS;
+  cabDriver.position.set(seatX, seatY, seatZ);
+  obj.add(cabDriver);
+
   obj.userData.vehicleRig = {
-    wheels, nightGroup, headMat, tailMat, coneMat, brakeMat,
+    wheels, nightGroup, headMat, tailMat, coneMat, brakeMat, cabDriver,
     wheelAngle: 0,
   };
 }
 
-export function updateVehicleRig(obj, moved, moving, nightFactor) {
+export function updateVehicleRig(obj, moved, moving, nightFactor, driverOnFoot = false) {
   const rig = obj.userData.vehicleRig;
   if (!rig) return;
+  if (rig.cabDriver) rig.cabDriver.visible = !driverOnFoot;
   if (moved > 1e-4 && rig.wheels.length) {
     rig.wheelAngle += moved / 0.30;
     for (const w of rig.wheels) w.rotation.x = rig.wheelAngle;

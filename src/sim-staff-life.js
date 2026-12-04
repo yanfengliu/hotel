@@ -6,6 +6,7 @@ import { advanceStaffDuties } from './sim-staff-duties.js';
 const standby = {
   front:'Reception · ready for guests', cleaner:'Checking the housekeeping board', chef:'Checking the kitchen tickets',
   server:'Watching the pass and dining room', bar:'Tending the bar', porter:'Checking the receiving ledger',
+  maint:'Reviewing the hotel maintenance log',
 };
 const breakSeats = ['staffEastBench','staffWestBench'];
 const staffGate = profile => profile.commute === 'Cycle' ? 'townWest' : 'townEast';
@@ -55,6 +56,7 @@ function serviceWaiting(s,post) {
   if (post==='cleaner') return s.rooms.some(r=>r.status==='dirty') || ['Awaiting transfer','Awaiting unload'].includes(s.washer?.stage);
   if (post==='porter') return s.supply && s.supply.eta<s.now+12;
   if (post==='server') return s.orders.some(o=>['Ready at pass','Collecting','Out for service'].includes(o.status));
+  if (post==='maint') return false;
   return s.orders.some(o=>o.status==='Ordered' && (post==='bar')===(o.kind==='Bar'));
 }
 
@@ -298,6 +300,7 @@ const placeNames = {
   washer:'Washer',dryer:'Dryer',linenCart:'Linen cart',linenHamper:'Linen hamper',bar:'Bar',barNorth:'North bar',barSouth:'South bar',barServe:'Bar counter',
   wineCabinet:'Wine cabinet',buffetStation:'Buffet counter',diningCross:'Dining room',loungeAisle:'Reading lounge',lobbyFront:'Hotel lobby',
   bellCart:'Bellman cart',lobbyEast:'East lobby',lobbyGreet:'Hotel entrance',
+  utilityBench:'Utility room',bridgeApex:'Creek footbridge',gardenBend:'East garden path',
   staffEastBench:'East garden bench',staffWestBench:'West garden bench',
   bikeRack:'Staff cycle parking',westCycleCorner:'West service path',townEast:'Town pavement',townWest:'West town pavement',
 };
