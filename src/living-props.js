@@ -396,8 +396,10 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
     if (bellhop && bellmanCartMesh) {
       const fx = Math.sin(bellhop.facing || 0);
       const fz = Math.cos(bellhop.facing || 0);
-      const cx = bellhop.x + fx * 0.78;
-      const cz = bellhop.z + fz * 0.78;
+      // Bellman cart half-length is 0.55 m; placing center 1.04 m ahead puts the rear push rail
+      // at 0.49 m in front of the porter, right in his outstretched hands with full stride clearance.
+      const cx = bellhop.x + fx * 1.04;
+      const cz = bellhop.z + fz * 1.04;
       // Rotate cart lengthwise along walking heading so its narrow 0.68 m width glides cleanly through doors.
       const cry = (bellhop.facing || 0) + Math.PI / 2;
       bellmanCartMesh.position.set(cx, 0.032, cz);
