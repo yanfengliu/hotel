@@ -97,8 +97,10 @@ connect('diningEntry','diningWait1','diningCross');
 connect('diningWait1','diningWait2'); connect('diningWait1','diningWait3');
 point('loungeWest',9.43,6.4);point('loungeWestSeat',9.43,4.36);point('loungeEastSeat',11.55,4.36);point('lobbyFront',0,6.3);
 point('lobbyEast',5.87,6.35); point('bellCart',5.87,2.35,{facing:Math.PI}); point('lobbyGreet',1.55,6.30,{facing:0});
+point('lobbyPalm',-1.96,6.47,{facing:-Math.PI/2});
 connect('lobby','lobbyFront','entry');connect('lobbyFront','loungeWest','loungeAisle','loungeTurn');
 connect('lobbyFront','lobbyGreet','lobbyEast','bellCart');
+connect('lobbyFront','lobbyPalm');
 connect('loungeWest','loungeWestSeat','lounge');connect('loungeAisle','loungeEastSeat','lounge2');
 connect('curb','sidewalkPass','streetExit');
 

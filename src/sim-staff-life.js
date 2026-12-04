@@ -299,7 +299,7 @@ const placeNames = {
   service:'Kitchen pass',kitchenPass:'Kitchen pass',passShelf:'Plating counter',passPickup:'Service pass',
   receiving:'Receiving bay',receivingLedger:'Receiving desk',loading:'Loading dock',coldStore:'Cold store',dryStore:'Dry pantry',prepBench:'Prep bench',
   washer:'Washer',dryer:'Dryer',linenCart:'Linen cart',linenHamper:'Linen hamper',bar:'Bar',barNorth:'North bar',barSouth:'South bar',barServe:'Bar counter',
-  wineCabinet:'Wine cabinet',buffetStation:'Buffet counter',dining:'Dining room stand',diningCross:'Dining room',loungeAisle:'Reading lounge',lobbyFront:'Hotel lobby',
+  wineCabinet:'Wine cabinet',buffetStation:'Buffet counter',dining:'Dining room stand',diningCross:'Dining room',loungeAisle:'Reading lounge',lobbyFront:'Hotel lobby',lobbyPalm:'Lobby palm planter',
   bellCart:'Bellman cart',lobbyEast:'East lobby',lobbyGreet:'Hotel entrance',
   utilityBench:'Utility room',bridgeApex:'Creek footbridge',gardenBend:'East garden path',
   staffEastBench:'East garden bench',staffWestBench:'West garden bench',

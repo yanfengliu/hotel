@@ -77,7 +77,7 @@ function shouldPreempt(s, a) {
   if (a.post === 'cleaner' && ['washer', 'dryer'].includes(a.dutyTask?.station)) {
     if (s.washer?.stage) return true;
   }
-  if (a.post === 'front' && ['lobbyFront', 'loungeAisle'].includes(a.dutyTask?.station)) {
+  if (a.post === 'front' && ['lobbyFront', 'lobbyPalm', 'loungeAisle'].includes(a.dutyTask?.station)) {
     if (s.vehicles?.some(v => v.kind === 'shuttle')) return true;
   }
   return false;
@@ -130,7 +130,7 @@ function buildCandidates(s, a) {
     if (!shuttleNear) {
       candidates.push(
         a.id === 'front-night'
-          ? { key: 'lobby-plants', tag: 'greenery', station: 'lobbyFront', minutes: 2.6, walk: 'Walking over to tend the lobby palm planters', work: 'Checking soil and misting the lobby palm planters' }
+          ? { key: 'lobby-plants', tag: 'greenery', station: 'lobbyPalm', minutes: 2.6, walk: 'Walking over to tend the lobby palm planters', work: 'Checking soil and misting the lobby palm planters' }
           : { key: 'lobby-mat', tag: 'tidying', station: 'lobbyFront', minutes: 2.2, walk: 'Checking the front entrance', work: 'Straightening the entrance rug and greeting passing guests' },
         { key: 'lounge-tidy', tag: 'tidying', station: 'loungeAisle', minutes: 2.4, walk: 'Checking the reading lounge', work: 'Tidying magazines and cushions in the reading lounge' },
       );
@@ -233,7 +233,7 @@ function buildCandidates(s, a) {
     candidates.push(
       { key: 'lounge-cushions', tag: 'tidying', station: 'loungeAisle', minutes: 2.8, walk: 'Walking to tidy the reading lounge', work: 'Fluffing sofa cushions and wiping the travertine coffee table' },
       { key: 'linen-restock', tag: 'organizing', station: 'linenCart', minutes: 2.6, walk: 'Organizing the linen trolley', work: 'Folding crisp towels and restocking amenity trays on the linen cart' },
-      { key: 'lobby-polish', tag: 'tidying', station: 'lobbyFront', minutes: 2.4, walk: 'Tidying the front lobby', work: 'Dusting lobby planters and straightening entrance seating' },
+      { key: 'lobby-polish', tag: 'tidying', station: 'lobbyPalm', minutes: 2.4, walk: 'Tidying the front lobby', work: 'Dusting lobby planters and straightening entrance seating' },
       { key: 'hall-check', tag: 'tidying', station: 'hall', minutes: 2.2, walk: 'Inspecting the suite corridor', work: 'Checking hallway runner alignment and brass wall sconces' },
     );
     if (!s.washer?.stage) {
