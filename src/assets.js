@@ -266,12 +266,24 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
   if (actor.tool?.visible && pose==='idle' && context.station==='kitchen') toolAt(actor,-.120,.901+actor.surfaceOffset,.826,-Math.PI/2);
   if (actor.tool?.visible && pose==='idle' && context.station==='bar') toolAt(actor,-.075,.655+actor.surfaceOffset,.473,-.28);
   if (pose === 'carry' || pose === 'walk-carry') {
-    for (const side of sides) {
-      rotate(actor, side + 'Arm', -0.37);
-      rotate(actor, side + 'ForeArm', -0.98);
-      if (side === 'Right' && actor.bones.has('ServingTray')) rotate(actor, 'RightHand', 1.35);
+    if (context.bellCart) {
+      // Two-handed bellman cart push posture: elbows slightly bent, palms forward on the brass rail.
+      for (const side of sides) {
+        const s = side === 'Left' ? 1 : -1;
+        rotate(actor, side + 'Arm', -0.78, s * 0.06, s * 0.08);
+        rotate(actor, side + 'ForeArm', -0.46, 0, 0);
+        rotate(actor, side + 'Hand', 0.28, 0, 0);
+      }
+      rotate(actor, 'Spine', 0.06);
+      rotate(actor, 'Head', 0.04, Math.sin(seconds * 0.8) * 0.06);
+    } else {
+      for (const side of sides) {
+        rotate(actor, side + 'Arm', -0.37);
+        rotate(actor, side + 'ForeArm', -0.98);
+        if (side === 'Right' && actor.bones.has('ServingTray')) rotate(actor, 'RightHand', 1.35);
+      }
+      rotate(actor, 'Head', 0.08, Math.sin(seconds * 0.9) * 0.08);
     }
-    rotate(actor, 'Head', 0.08, Math.sin(seconds * 0.9) * 0.08);
   }
   characterMotion(actor,pose,seconds,context,makeModel);
   updateServerSetting(actor,pose,context,makeModel);

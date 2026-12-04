@@ -94,7 +94,9 @@ connect('lobby','deskWest','diningEntry','diningCross');
 connect('diningEntry','diningWait1','diningCross');
 connect('diningWait1','diningWait2'); connect('diningWait1','diningWait3');
 point('loungeWest',9.43,6.4);point('loungeWestSeat',9.43,4.36);point('loungeEastSeat',11.55,4.36);point('lobbyFront',0,6.3);
+point('lobbyEast',5.87,6.35); point('bellCart',5.87,2.35,{facing:Math.PI}); point('lobbyGreet',1.55,6.30,{facing:0});
 connect('lobby','lobbyFront','entry');connect('lobbyFront','loungeWest','loungeAisle','loungeTurn');
+connect('lobbyFront','lobbyGreet','lobbyEast','bellCart');
 connect('loungeWest','loungeWestSeat','lounge');connect('loungeAisle','loungeEastSeat','lounge2');
 connect('curb','sidewalkPass','streetExit');
 
@@ -185,7 +187,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const edges=[];
 for(const [id,adj] of links) for(const next of adj) if(id<next) edges.push([id,next]);
 const staffStations = new Set(['coldStore','dryStore','prepBench','passShelf','passPickup','kitchenPass','service','kitchen','kitchenAisle','receiving','receivingLedger','kitchenExit','loading','serviceDoor','laundryDoor','laundry','bar','barNorth','barSouth','barServe','reception','receptionBack']);
-for(const id of ['washer','dryer','linenCart','linenHamper','laundryAisle','bikeRack','westCycleCorner','receptionKeys','buffetStation','wineCabinet'])staffStations.add(id);
+for(const id of ['washer','dryer','linenCart','linenHamper','laundryAisle','bikeRack','westCycleCorner','receptionKeys','buffetStation','wineCabinet','lobbyEast','bellCart','lobbyGreet'])staffStations.add(id);
 const publicEdges = edges.filter(([a,b]) => !staffStations.has(a) && !staffStations.has(b));
 
 function project(p,a,b) {

@@ -210,6 +210,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
   if(closed)return;
   const streetLamps=[];
   const instancedGroups=[];
+  const dynamicRefs={};
   const groupedProps=new Map();
   for(const p of props){
     if(!CUSTOM_STATIC_IDS.has(p.id) && !p.table){
@@ -235,11 +236,12 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
       const m=makeModel(p.id,p);m.position.set(p.x,p.y||.032,p.z);m.rotation.y=p.ry;
       if(!cast)m.traverse(c=>{if(c.isMesh)c.castShadow=false;});
       scene.add(m);
-      freezeStatic(m);
+      if(id==='brass-bellman-cart') dynamicRefs.bellmanCart=m;
+      else freezeStatic(m);
     }
   }
   lighting.fitStreetLamps(streetLamps);
-  const livingProps=createLivingProps(scene,makeModel,props);
+  const livingProps=createLivingProps(scene,makeModel,props,dynamicRefs);
   // Preload deferred afternoon/evening/traffic models after the opening frame paints
   // so they never contend with startup fetching or shader compilation.
   let deferredTimer = null, deferredStarted = false;

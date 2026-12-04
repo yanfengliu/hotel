@@ -31,6 +31,11 @@ function servicePending(s, a) {
     const clearDue = Object.entries(s.tableClear || {}).some(([seat, v]) => barSeats.includes(seat) && v.start != null && v.start + 0.65 <= s.now);
     return Boolean(clearDue || s.orders?.some(o => o.status === 'Ordered' && o.kind === 'Bar'));
   }
+  if (post === 'porter') {
+    const supplyNear = s.supply && (['At loading dock', 'Receiving', 'Moving to pantry', 'Moving to laundry', 'In transit'].includes(s.supply.stage) || (s.supply.eta != null && s.supply.eta <= s.now + 13));
+    const shuttleActive = s.vehicles?.some(v => v.kind === 'shuttle' && (v.state === 'inbound' || v.state === 'boarding'));
+    return Boolean(supplyNear || s.bellQueue?.length || a.bellJob || shuttleActive);
+  }
   return false;
 }
 
@@ -154,6 +159,15 @@ function pickAmbientDuty(s, a) {
     return rotation[seq % rotation.length];
   }
 
+  if (a.post === 'porter') {
+    const rotation = [
+      { station: 'bellCart', minutes: 2.4, walk: 'Walking to check the brass bellman cart', work: 'Polishing the brass bellman cart and checking luggage tags' },
+      { station: 'lobbyGreet', minutes: 2.2, walk: 'Checking the hotel entrance', work: 'Tidying the entrance mat and greeting passing guests' },
+      { station: 'receiving', minutes: 2.6, walk: 'Reviewing the receiving manifest', work: 'Auditing delivery receipts in the receiving ledger' },
+    ];
+    return rotation[seq % rotation.length];
+  }
+
   return null;
 }
 
@@ -188,7 +202,7 @@ export function abortStaffDuty(s, a) {
 }
 
 export function advanceStaffDuties(s, a) {
-  if (!a.duty || !['front', 'chef', 'server', 'bar', 'cleaner'].includes(a.post)) return;
+  if (!a.duty || !['front', 'chef', 'server', 'bar', 'cleaner', 'porter'].includes(a.post)) return;
 
   // Track continuous idle time so staff never dart away 1 second after a task.
   if (a.state === 'idle' && !a.moving) {

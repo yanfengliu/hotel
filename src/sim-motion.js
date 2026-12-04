@@ -85,6 +85,7 @@ export function renderPerson(a, residual) {
     ticket:p.task??null, id: p.id, name: p.name, role: p.role, model: p.model,
     ...(p.breakItem ? {breakItem:p.breakItem} : {}),
     ...(p.bikeParked ? {bikeParked:true} : {}),
+    ...(p.bellCart ? {bellCart:p.bellCart} : {}),
     ...(p.visitReason ? {localId:p.localId,visitReason:p.visitReason,visitDeadline:p.visitDeadline} : {}), x: center.x, z: center.z, facing: sleeping ? 0 : p.facing,
     ...(p.state==='eating' && p.meal ? {meal:{dish:p.meal.dish,kind:p.meal.kind,
       progress:Math.min(1,Math.max(0,1-(p.remaining-residual)/p.meal.duration))}} : {}),

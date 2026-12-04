@@ -70,7 +70,7 @@ function needsOvertime(s,a) {
     return false;
   }
   if (a.post==='cleaner') return ['Awaiting transfer','Awaiting unload'].includes(s.washer?.stage) || Boolean(a.stayoverRoom);
-  return a.post==='porter' && ['At loading dock','In transit','Receiving'].includes(s.supply?.stage);
+  return a.post==='porter' && (['At loading dock','In transit','Receiving'].includes(s.supply?.stage) || Boolean(a.bellJob));
 }
 
 function release(s,a) {
@@ -297,6 +297,7 @@ const placeNames = {
   receiving:'Receiving bay',receivingLedger:'Receiving desk',loading:'Loading dock',coldStore:'Cold store',dryStore:'Dry pantry',prepBench:'Prep bench',
   washer:'Washer',dryer:'Dryer',linenCart:'Linen cart',linenHamper:'Linen hamper',bar:'Bar',barNorth:'North bar',barSouth:'South bar',barServe:'Bar counter',
   wineCabinet:'Wine cabinet',buffetStation:'Buffet counter',diningCross:'Dining room',loungeAisle:'Reading lounge',lobbyFront:'Hotel lobby',
+  bellCart:'Bellman cart',lobbyEast:'East lobby',lobbyGreet:'Hotel entrance',
   staffEastBench:'East garden bench',staffWestBench:'West garden bench',
   bikeRack:'Staff cycle parking',westCycleCorner:'West service path',townEast:'Town pavement',townWest:'West town pavement',
 };

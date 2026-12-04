@@ -463,3 +463,32 @@ test('Scenario I2: ambient duties immediately preempt when a guest queues at rec
   }
   assert.ok(maxCheckinWait < 12, 'Ambient front-desk duties must never stall check-in queue; max queue wait=' + maxCheckinWait);
 });
+
+test('Scenario J1: porter uses the brass bellman cart to deliver arriving guest luggage and greets shuttles', () => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  const seen = {
+    greetShuttle: false,
+    loadingBellCart: false,
+    pushLoadedCart: false,
+    deliverLuggage: false,
+    returnEmptyCart: false,
+    coverDesk: false,
+  };
+  let deliveries = 0;
+  for (let i = 0; i < 4800; i++) {
+    const snap = sim.snapshot({ details: false });
+    const porter = snap.agents.find(a => a.role === 'Porter');
+    if (porter) {
+      if (porter.state === 'greetShuttle') seen.greetShuttle = true;
+      if (porter.state === 'loadingBellCart') seen.loadingBellCart = true;
+      if (porter.state === 'pushBellCart' && porter.bellCart === 'loaded') seen.pushLoadedCart = true;
+      if (porter.state === 'deliverLuggage') seen.deliverLuggage = true;
+      if (porter.state === 'returnBellCart' && porter.bellCart === 'empty') seen.returnEmptyCart = true;
+      if (porter.state === 'coverDesk') seen.coverDesk = true;
+    }
+    deliveries = snap.metrics.deliveries;
+    sim.advance(0.3);
+  }
+  for (const [k, ok] of Object.entries(seen)) assert.ok(ok, 'Missing porter bellhop milestone: ' + k);
+  assert.ok(deliveries >= 2, 'Porter must still complete all scheduled supplier deliveries, got ' + deliveries);
+});

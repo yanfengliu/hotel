@@ -117,7 +117,7 @@ export function updateVehicleRig(obj, moved, moving, nightFactor) {
   rig.brakeMat.opacity = !moving ? 0.85 : 0;
 }
 
-export function createLivingProps(scene, makeModel, staticFurnishings = []) {
+export function createLivingProps(scene, makeModel, staticFurnishings = [], dynamicRefs = {}) {
   const root = new T.Group();
   root.name = 'Living hotel props';
   scene.add(root);
@@ -141,11 +141,17 @@ export function createLivingProps(scene, makeModel, staticFurnishings = []) {
     lanterns.push({ lantern, flameNode, sprite, phase: t.x * 1.7 + t.z });
   }
 
-  // 2. Bellman cart vintage suitcase (interior prop under cutaway roof).
+  // 2. Bellman cart vintage suitcase (moves dynamically with the real lobby bellman cart when Porter wheels it).
+  const bellmanCartMesh = dynamicRefs.bellmanCart || null;
+  const bellmanHome = bellmanCartMesh
+    ? { x: bellmanCartMesh.position.x, y: bellmanCartMesh.position.y, z: bellmanCartMesh.position.z, ry: bellmanCartMesh.rotation.y }
+    : { x: 5.87, y: 0.032, z: 1.36, ry: -0.15 };
   const cartCase = disableShadows(makeModel('suitcase-6c392f', { width: 0.48 }));
+  const cartSpinner = disableShadows(makeModel('spinner-suitcase-1a55f1', { height: 0.58 }));
   cartCase.position.set(5.85, 0.24, 1.38);
   cartCase.rotation.y = 0.22;
-  root.add(cartCase);
+  cartSpinner.visible = false;
+  root.add(cartCase, cartSpinner);
 
   // 3. Suite resident luggage (shown when room is occupied) + rumpled linen indicator when dirty.
   const suiteCases = new Map();
@@ -375,15 +381,45 @@ export function createLivingProps(scene, makeModel, staticFurnishings = []) {
     const beefBaking = batches.some(b => b.raw === 'beef' && b.stage === 'Cooking');
     const activeAgents = snapshot.agents || [];
     let chef = null;
+    let bellhop = null;
     for (const { bike } of staffBikes) bike.visible = false;
     for (let i = 0; i < activeAgents.length; i++) {
       const a = activeAgents[i];
       if (!chef && a.role === 'Chef') chef = a;
+      if (!bellhop && a.bellCart) bellhop = a;
       for (let j = 0; j < staffBikes.length; j++) {
         if (staffBikes[j].id === a.id) {
           staffBikes[j].bike.visible = a.bikeParked ?? (a.state !== 'arrivingStaff' && a.state !== 'offShift');
         }
       }
+    }
+    if (bellhop && bellmanCartMesh) {
+      const fx = Math.sin(bellhop.facing || 0);
+      const fz = Math.cos(bellhop.facing || 0);
+      const cx = bellhop.x + fx * 0.78;
+      const cz = bellhop.z + fz * 0.78;
+      // Rotate cart lengthwise along walking heading so its narrow 0.68 m width glides cleanly through doors.
+      const cry = (bellhop.facing || 0) + Math.PI / 2;
+      bellmanCartMesh.position.set(cx, 0.032, cz);
+      bellmanCartMesh.rotation.y = cry;
+      const loaded = bellhop.bellCart === 'loaded';
+      cartCase.visible = loaded;
+      cartSpinner.visible = loaded;
+      if (loaded) {
+        cartCase.position.set(cx - fx * 0.14, 0.24, cz - fz * 0.14);
+        cartCase.rotation.y = cry + 0.15;
+        cartSpinner.position.set(cx + fx * 0.18, 0.22, cz + fz * 0.18);
+        cartSpinner.rotation.y = cry - 0.1;
+      }
+    } else {
+      if (bellmanCartMesh) {
+        bellmanCartMesh.position.set(bellmanHome.x, bellmanHome.y, bellmanHome.z);
+        bellmanCartMesh.rotation.y = bellmanHome.ry;
+      }
+      cartCase.visible = true;
+      cartCase.position.set(5.85, 0.24, 1.38);
+      cartCase.rotation.y = 0.22;
+      cartSpinner.visible = false;
     }
     const skilletHot = chef?.state === 'cooking' && chef.workMethod === 'skillet';
     const ovenHot = beefBaking || ((chef?.state === 'cooking' || chef?.state === 'startBatch') && chef.workMethod === 'oven');

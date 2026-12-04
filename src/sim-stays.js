@@ -155,6 +155,7 @@ export function advanceDesk(s) {
     if (a.waitAt && s.now - a.waitAt > 12) recordExperience(s, 3.6, a.name + ' waited in the lobby for a clean room');
     else recordExperience(s, 4.7);
     note(s,'frontdesk',a.name+' checked into '+r.id+' ('+tier.name+') · $'+a.quotedRate+' nightly');
+    if (s.bellQueue) s.bellQueue.push({guestId:a.id,guestName:a.name,roomId:r.id,createdAt:s.now});
     restInRoom(a);
   }
 }

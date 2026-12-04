@@ -5,6 +5,7 @@ import { arrive } from './sim-stays.js';
 import { planShipment, recordKitchen } from './sim-kitchen.js';
 
 import { advanceReceiving } from './sim-receiving.js';
+import { advanceBellhop } from './sim-bellhop.js';
 
 export { advanceStaff } from './sim-staff-life.js';
 export { advanceLaundry } from './sim-housekeeping.js';
@@ -125,6 +126,8 @@ export function advanceTraffic(s) {
   s.vehicles=s.vehicles.filter(v=>!v.left);
   const a=s.staff.porter;
   if(!a.duty||a.moving)return;
+  const hadSupply=Boolean(s.supply);
   advanceReceiving(s,a);
+  if(!a.moving && !(hadSupply && !s.supply))advanceBellhop(s,a);
   if(!s.supply && (s.stock.food<=9 || (s.kitchen.shortage && !s.kitchen.lots.some(l=>l.location!=='stored'))))orderSupplies(s);
 }
