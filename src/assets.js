@@ -258,7 +258,7 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
   }
   if (actor.tool) {
     const atRange = context.station==='kitchen', atBar = context.station==='bar';
-    const noPrimaryTool = ['oven','stockpot','pour','winePrep','polishGlass','wrench'].includes(context.workMethod) || context.state==='wipeTable';
+    const noPrimaryTool = ['oven','stockpot','pour','winePrep','polishGlass','wrench','barChat','chat'].includes(context.workMethod) || context.state==='wipeTable';
     const techClipboard = actor.object.name==='facility-maintenance-tech' && pose==='work' && (context.state==='atHatch' || context.workMethod==='clipboard');
     actor.tool.visible = actor.tool.name==='guest-reading-book' ? reading(pose,context) :
       techClipboard || (atToolStation(actor.object.name,context.station) && !noPrimaryTool && (pose==='work' || (pose==='idle' && (atRange || atBar))));

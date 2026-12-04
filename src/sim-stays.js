@@ -297,7 +297,7 @@ export function advanceGuests(s,tryMeal) {
       if(visitLounge(s,a,'Reading in the lounge')){a.meals.add(outingKey);continue;}
     }
     const pmLoungeKey='loungePm'+day;
-    if(!a.meals.has(pmLoungeKey) && t>930+(a.number%5)*14 && t<1050 && a.departAt-s.now>90 && a.inRoomSince!=null && s.now-a.inRoomSince>25) {
+    if(!a.meals.has(pmLoungeKey) && t>930+(a.number%5)*14 && t<1050 && a.departAt-s.now>90) {
       if(visitLounge(s,a,'Relaxing in the afternoon lounge')){a.meals.add(pmLoungeKey);continue;}
     }
     if(offerGardenStroll(s,a))continue;

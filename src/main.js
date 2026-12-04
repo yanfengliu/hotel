@@ -120,9 +120,13 @@ function selection() {
   const activity=room?.activity??staff?.activity??person?.activity??driver?.activity;
   const route=stay && tripLine(room);
   const folio=room?.guest && 'Folio '+cashAmount(room.folio);
+  const mindSource = person ?? staff;
+  const mindLine = !roomPick && mindSource?.likes
+    ? [mindSource.mood, 'Likes ' + mindSource.likes.slice(0, 2).join(', '), mindSource.dislikes?.[0] && 'Dislikes ' + mindSource.dislikes[0]].filter(Boolean).join(' · ')
+    : null;
   const history=!roomPick ? sim.life(person?.localId??picked.id).filter(e=>e.activity!==activity).slice(0,2) : [];
   const lines=[guestLine,staff && staff.phase+' · '+staff.location,driver && driver.origin+' → '+driver.destination,
-    person?.visitReason,activity,route!==activity && route,folio,...history.map(e=>time(e.minute)+' · '+e.activity)].filter(Boolean);
+    person?.visitReason,activity,mindLine,route!==activity && route,folio,...history.map(e=>time(e.minute)+' · '+e.activity)].filter(Boolean);
   replace('picked',JSON.stringify([title,...lines]),()=>[
     el('strong',title),...lines.map(line=>el('span',line,line===route?'picked-itinerary':undefined)),
   ]);

@@ -1,14 +1,17 @@
 import { DAY, STEP, hold, minuteOfDay, send } from './sim-motion.js';
 import { posts } from './staff-roster.js';
-import { barSeats, guestHash } from './sim-behavior.js';
+import { barSeats, barServeStation } from './sim-behavior.js';
 import { stations } from './layout.js';
+import { chooseWeightedAction, recordChosenDuty, updateMind } from './human-mind.js';
 
-// Purposeful, interruptible ambient duties that keep hotel staff naturally active
-// during quiet stretches without ever delaying guest service, meals, breaks, or handovers.
+// Human-paced proactive agency driven by each employee's attention span, likes,
+// dislikes, and live social context—nobody stands staring into the abyss.
 
 function servicePending(s, a) {
   const post = a.post;
-  if (post === 'front') return Boolean(s.deskQueue?.length);
+  if (post === 'front') {
+    return Boolean(s.deskQueue?.length || s.guests?.some(g => !g.left && (g.state === 'fromCurb' || g.state === 'toDesk')));
+  }
   if (post === 'cleaner') {
     return Boolean(
       s.rooms?.some(r => r.status === 'dirty') ||
@@ -24,15 +27,15 @@ function servicePending(s, a) {
     );
   }
   if (post === 'server') {
-    const clearDue = Object.entries(s.tableClear || {}).some(([seat, v]) => !barSeats.includes(seat) && v.start != null);
-    return Boolean(clearDue || s.orders?.some(o => o.kind !== 'Bar' && ['Seated', 'Taking order', 'Ordered', 'Preparing', 'Ready at pass', 'Collecting', 'Out for service'].includes(o.status)));
+    const clearDue = Object.entries(s.tableClear || {}).some(([seat, v]) => !barSeats.includes(seat) && v.start != null && v.start + 0.65 <= s.now);
+    return Boolean(clearDue || s.orders?.some(o => o.kind !== 'Bar' && ['Seated', 'Taking order', 'Ready at pass', 'Collecting', 'Out for service'].includes(o.status)));
   }
   if (post === 'bar') {
     const clearDue = Object.entries(s.tableClear || {}).some(([seat, v]) => barSeats.includes(seat) && v.start != null && v.start + 0.65 <= s.now);
     return Boolean(clearDue || s.orders?.some(o => o.status === 'Ordered' && o.kind === 'Bar'));
   }
   if (post === 'porter') {
-    const supplyNear = s.supply && (['At loading dock', 'Receiving', 'Moving to pantry', 'Moving to laundry', 'In transit'].includes(s.supply.stage) || (s.supply.eta != null && s.supply.eta <= s.now + 13));
+    const supplyNear = s.supply && (['At loading dock', 'Receiving', 'Moving to pantry', 'Moving to laundry', 'In transit'].includes(s.supply.stage) || (s.supply.eta != null && s.supply.eta <= s.now + 2.5));
     const shuttleActive = s.vehicles?.some(v => v.kind === 'shuttle' && (v.state === 'inbound' || v.state === 'boarding'));
     return Boolean(supplyNear || s.bellQueue?.length || a.bellJob || shuttleActive);
   }
@@ -42,21 +45,23 @@ function servicePending(s, a) {
 function shouldPreempt(s, a) {
   if (!a.duty || a.task != null || s.deskCover === a) return true;
   if (servicePending(s, a)) return true;
-  if (a.breaks?.[0] && s.now >= a.breaks[0].due) return true;
+  const benchFree = ['staffEastBench', 'staffWestBench'].some(seat => !s.employees?.some(e => e.breakSeat === seat));
+  if (a.breaks?.[0] && s.now >= a.breaks[0].due && (a.id === 'front-night' || benchFree)) return true;
   if (s.now >= a.shiftStart + a.profile.hours - 4) return true;
   if (s.employees?.some(e => e !== a && e.post === a.post && e.state === 'readyStaff')) return true;
-  // Never stay in an occupied suite if its guest is heading back or inside.
   if (a.dutyTask?.turndownRoom) {
     const room = s.rooms?.find(r => r.id === a.dutyTask.turndownRoom);
     const guest = room?.guestId && s.guests?.find(g => g.id === room.guestId);
     if (!room || room.status !== 'occupied' || !guest) return true;
     if (['inRoom', 'sleep', 'washingUp', 'organizingBag', 'toBag', 'toBasin', 'toBed', 'toRoom', 'fromGarden', 'toPack', 'packing', 'toPackWardrobe', 'packWardrobe', 'toSuiteHabit', 'suiteHabit', 'toSuiteRest', 'suiteRest'].includes(guest.state)) return true;
   }
-  // Never crowd the north bar stool if a patron sits down or approaches it.
   if (a.dutyTask?.station === 'wineCabinet') {
     if (s.guests?.some(g => !g.left && (g.station === 'barSeatNorth' || g.dest === 'barSeatNorth'))) return true;
   }
-  // Maintenance never stays inside a room if it is no longer vacant & ready, or in another worker's station.
+  if (a.dutyTask?.barGuestId) {
+    const patron = s.guests?.find(g => g.id === a.dutyTask.barGuestId);
+    if (!patron || patron.left || patron.state !== 'eating' || !barSeats.includes(patron.station)) return true;
+  }
   if (a.dutyTask?.maintRoom) {
     const room = s.rooms?.find(r => r.id === a.dutyTask.maintRoom);
     if (!room || room.status !== 'ready') return true;
@@ -69,6 +74,12 @@ function shouldPreempt(s, a) {
     const cleaner = s.staff?.cleaner;
     if (cleaner && (cleaner.station === a.dutyTask.station || cleaner.dest === a.dutyTask.station)) return true;
   }
+  if (a.post === 'cleaner' && ['washer', 'dryer'].includes(a.dutyTask?.station)) {
+    if (s.washer?.stage) return true;
+  }
+  if (a.post === 'front' && ['lobbyFront', 'loungeAisle'].includes(a.dutyTask?.station)) {
+    if (s.vehicles?.some(v => v.kind === 'shuttle')) return true;
+  }
   return false;
 }
 
@@ -80,149 +91,232 @@ function findTurndownRoom(s) {
     if (r.status !== 'occupied' || r.turndownDay === day) continue;
     const g = s.guests?.find(a => a.id === r.guestId);
     if (!g) continue;
-    // Safe only when guest is clearly out of the suite (town, lounge, garden, bar, or restaurant).
     if (['inTown', 'outing', 'atGarden', 'toGarden', 'eating', 'atMeal'].includes(g.state)) return r;
   }
   return null;
 }
 
-function freeCleanTable(s) {
+function freeCleanTables(s) {
+  const out = [];
   for (const id of ['table1', 'table2', 'table3', 'table4']) {
     if (s.tableClear?.[id]) continue;
     const busy = s.guests?.some(g => !g.left && (g.station?.startsWith(id) || g.dest?.startsWith(id)));
-    if (!busy && stations[id + 'Serve']) return id;
+    if (!busy && stations[id + 'Serve']) out.push(id);
   }
-  return null;
+  return out;
 }
 
-function pickAmbientDuty(s, a) {
+function buildCandidates(s, a) {
   const day = Math.floor(s.now / DAY);
   const t = minuteOfDay(s.now);
-  const seq = a.dutySeq ?? 0;
+  const candidates = [];
 
   if (a.post === 'front') {
-    // Visible Midnight Night Audit sequence for the overnight clerk (00:00-00:18).
     if (a.id === 'front-night' && t < 18 && a.nightAuditDay !== day) {
       const step = a.nightAuditStep ?? 0;
       const steps = [
-        { station: 'reception', minutes: 3.6, walk: 'Opening the night audit ledger', work: 'Running night audit · reconciling room folios' },
-        { station: 'receptionKeys', minutes: 2.6, walk: 'Checking physical keys at the cabinet', work: 'Running night audit · verifying room keys and mail slots' },
-        { station: 'reception', minutes: 3.4, walk: 'Returning to finalize the night audit', work: 'Running night audit · printing morning arrival sheets', completeAudit: true },
+        { key: 'audit1', tag: 'organizing', station: 'reception', minutes: 3.6, walk: 'Opening the night audit ledger', work: 'Running night audit · reconciling room folios' },
+        { key: 'audit2', tag: 'organizing', station: 'receptionKeys', minutes: 2.6, walk: 'Checking physical keys at the cabinet', work: 'Running night audit · verifying room keys and mail slots' },
+        { key: 'audit3', tag: 'organizing', station: 'reception', minutes: 3.4, walk: 'Returning to finalize the night audit', work: 'Running night audit · printing morning arrival sheets', completeAudit: true },
       ];
-      return steps[step] ?? null;
+      return steps[step] ? [steps[step]] : [];
     }
-    const rotation = [
-      { station: 'reception', minutes: 3.0, walk: 'Opening the reservation register', work: 'Reviewing arrival folios and room assignments' },
-      { station: 'receptionKeys', minutes: 2.4, walk: 'Stepping back to the key cabinet', work: 'Organizing room keys and messages at the cabinet' },
-      { station: 'reception', minutes: 2.8, walk: 'Checking the front-desk register', work: 'Updating the guest register and house status' },
-    ];
-    return rotation[seq % rotation.length];
+    candidates.push(
+      { key: 'desk-register', tag: 'organizing', station: 'reception', minutes: 3.2, walk: 'Checking the reservation register', work: 'Reviewing arrival folios and guest preferences at the desk' },
+      { key: 'desk-email', tag: 'hospitality', station: 'reception', minutes: 2.9, walk: 'Answering guest inquiries at the desk', work: 'Updating room assignments and replying to booking inquiries' },
+      { key: 'key-cabinet', tag: 'organizing', station: 'receptionKeys', minutes: 2.6, walk: 'Stepping back to the key cabinet', work: 'Organizing room keys and guest messages at the cabinet' },
+    );
+    const shuttleNear = s.vehicles?.some(v => v.kind === 'shuttle');
+    if (!shuttleNear) {
+      candidates.push(
+        a.id === 'front-night'
+          ? { key: 'lobby-plants', tag: 'greenery', station: 'lobbyFront', minutes: 2.6, walk: 'Walking over to tend the lobby palm planters', work: 'Checking soil and misting the lobby palm planters' }
+          : { key: 'lobby-mat', tag: 'tidying', station: 'lobbyFront', minutes: 2.2, walk: 'Checking the front entrance', work: 'Straightening the entrance rug and greeting passing guests' },
+        { key: 'lounge-tidy', tag: 'tidying', station: 'loungeAisle', minutes: 2.4, walk: 'Checking the reading lounge', work: 'Tidying magazines and cushions in the reading lounge' },
+      );
+    }
+    const porter = s.staff?.porter;
+    if (porter?.duty && !porter.moving && ['lobbyGreet', 'bellCart', 'deskSide'].includes(porter.station)) {
+      candidates.push({
+        key: 'chat-porter', tag: 'social', priority: 1.35, station: 'reception', minutes: 1.8,
+        walk: 'Chatting with ' + porter.name, work: 'Chatting with ' + porter.name + ' about incoming arrivals',
+        workMethod: 'chat', pose: 'idle',
+      });
+    }
+    return candidates;
   }
 
   if (a.post === 'chef') {
-    const rotation = [
-      { station: 'prepBench', minutes: 2.8, walk: 'Moving to the prep bench for mise en place', work: 'Wiping down the prep bench and setting mise en place' },
-      { station: 'coldStore', minutes: 1.8, walk: 'Checking the cold store', work: 'Checking fridge temperature and rotating chilled stock' },
-      { station: 'dryStore', minutes: 1.8, walk: 'Checking the dry pantry', work: 'Checking dry pantry par levels and ingredient labels' },
-      { station: 'prepBench', minutes: 2.6, walk: 'Organizing tools at the prep bench', work: 'Arranging tasting spoons and prepping service garnishes' },
-    ];
-    return rotation[seq % rotation.length];
+    candidates.push(
+      { key: 'prep-mise', tag: 'craft', station: 'prepBench', minutes: 3.8, walk: 'Moving to the prep bench for mise en place', work: 'Prepping herb garnishes and arranging tasting spoons' },
+      { key: 'prep-wipe', tag: 'tidying', station: 'prepBench', minutes: 3.4, walk: 'Wiping down the prep bench', work: 'Sanitizing stainless prep surfaces and organizing boards' },
+      { key: 'cold-check', tag: 'organizing', station: 'coldStore', minutes: 2.8, walk: 'Checking the cold store', work: 'Checking produce freshness and chilled stock rotation' },
+      { key: 'dry-check', tag: 'organizing', station: 'dryStore', minutes: 2.8, walk: 'Checking the dry pantry', work: 'Checking spice jars, dry pantry par levels, and labels' },
+      { key: 'pass-polish', tag: 'tidying', station: 'passShelf', minutes: 3.0, walk: 'Checking the plating pass', work: 'Wiping the pass counter and warming service plates' },
+    );
+    const server = s.staff?.server;
+    if (server?.duty && !server.moving && ['dining', 'service', 'kitchenPass'].includes(server.station)) {
+      candidates.push({
+        key: 'chat-server', tag: 'social', priority: 1.25, station: 'passShelf', minutes: 1.6,
+        walk: 'Stepping to the pass to chat with ' + server.name, work: 'Discussing today’s menu specials with ' + server.name,
+        workMethod: 'chat', pose: 'idle',
+      });
+    }
+    return candidates;
   }
 
   if (a.post === 'server') {
-    const table = freeCleanTable(s);
-    const rotation = [
-      { station: 'buffetStation', minutes: 2.6, walk: 'Walking to tend the buffet counter', work: 'Checking chafing dishes and replenishing the buffet counter' },
-      table
-        ? { station: table + 'Serve', minutes: 2.4, walk: 'Checking place settings at ' + table, work: 'Straightening linens and cutlery at dining table ' + table.slice(5) }
-        : { station: 'diningCross', minutes: 2.2, walk: 'Walking the dining floor', work: 'Inspecting dining room tables and glassware' },
-      { station: 'buffetStation', minutes: 2.4, walk: 'Inspecting the chafing buffet', work: 'Polishing serving tongs and arranging breakfast trays' },
-    ];
-    return rotation[seq % rotation.length];
+    const tables = freeCleanTables(s);
+    candidates.push(
+      { key: 'buffet-tend', tag: 'tidying', station: 'buffetStation', minutes: 2.8, walk: 'Walking to tend the buffet counter', work: 'Folding cloth napkins and replenishing the buffet counter' },
+      { key: 'buffet-tongs', tag: 'hospitality', station: 'buffetStation', minutes: 2.4, walk: 'Polishing buffet serviceware', work: 'Polishing serving tongs and arranging café trays' },
+      { key: 'dining-notes', tag: 'organizing', station: 'dining', minutes: 2.4, walk: 'Checking table reservations', work: 'Reviewing table reservations and daily specials on notepad', workMethod: 'orderPad' },
+      { key: 'dining-entry', tag: 'hospitality', station: 'diningEntry', minutes: 2.0, walk: 'Stepping to the dining entrance', work: 'Welcoming passersby and scanning the vestibule for walk-ins', pose: 'idle' },
+    );
+    if (tables.length) {
+      const tbl = tables[(a.dutySeq ?? 0) % tables.length];
+      candidates.push({
+        key: 'table-align-' + tbl, tag: 'tidying', priority: 1.2, station: tbl + 'Serve', minutes: 2.5,
+        walk: 'Checking place settings at ' + tbl,
+        work: 'Aligning chairs, polishing cutlery, and checking table ' + tbl.slice(5) + ' lantern',
+      });
+    }
+    const chef = s.staff?.chef;
+    if (chef?.duty && !chef.moving && ['kitchen', 'prepBench', 'passShelf'].includes(chef.station)) {
+      candidates.push({
+        key: 'chat-chef', tag: 'social', priority: 1.25, station: 'kitchenPass', minutes: 1.6,
+        walk: 'Checking in with ' + chef.name + ' at the pass', work: 'Chatting with ' + chef.name + ' about today’s kitchen specials',
+        workMethod: 'chat', pose: 'idle',
+      });
+    }
+    return candidates;
   }
 
   if (a.post === 'bar') {
+    // Highest priority when idle: actually converse with seated patrons drinking at the bar!
+    const seatedPatron = s.guests?.find(g => !g.left && g.state === 'eating' && barSeats.includes(g.station));
+    if (seatedPatron) {
+      candidates.push({
+        key: 'bar-chat-' + seatedPatron.id, tag: 'social', priority: 2.1,
+        station: barServeStation(seatedPatron.station), minutes: 2.4,
+        walk: 'Stepping over to chat with ' + seatedPatron.name,
+        work: 'Chatting with ' + seatedPatron.name + ' over their drink at the bar',
+        workMethod: 'barChat', pose: 'idle', barGuestId: seatedPatron.id,
+      });
+    }
+    candidates.push(
+      { key: 'polish-crystal', tag: 'craft', station: 'bar', minutes: 3.0, walk: 'Polishing crystal glassware', work: 'Polishing stemmed wine glasses behind the bar', workMethod: 'polishGlass' },
+      { key: 'prep-citrus', tag: 'craft', station: 'bar', minutes: 2.6, walk: 'Prepping bar garnishes', work: 'Slicing fresh citrus garnishes and wiping the bar top', workMethod: 'polishGlass' },
+      { key: 'bar-rail', tag: 'tidying', station: 'barSouth', minutes: 2.2, walk: 'Tidying the south bar wing', work: 'Arranging coasters and polishing the brass rail', workMethod: 'polishGlass' },
+    );
     const northFree = !s.guests?.some(g => !g.left && (g.station === 'barSeatNorth' || g.dest === 'barSeatNorth'));
-    const rotation = [
-      { station: 'bar', minutes: 3.2, walk: 'Stepping to the glassware rack', work: 'Polishing stemmed wine glasses behind the bar', workMethod: 'polishGlass' },
-      northFree
-        ? { station: 'wineCabinet', minutes: 2.2, walk: 'Walking to the wine cabinet', work: 'Checking cellar vintages in the wine cabinet' }
-        : { station: 'bar', minutes: 2.8, walk: 'Checking bar garnishes', work: 'Polishing cocktail glassware and wiping the counter', workMethod: 'polishGlass' },
-      { station: 'bar', minutes: 2.8, walk: 'Tidying the bar station', work: 'Polishing glasses and restocking citrus garnishes', workMethod: 'polishGlass' },
-    ];
-    return rotation[seq % rotation.length];
+    if (northFree) {
+      candidates.push({
+        key: 'wine-cabinet', tag: 'organizing', station: 'wineCabinet', minutes: 2.4,
+        walk: 'Walking to the wine cabinet', work: 'Checking cellar vintages and straightening wine bottles',
+      });
+    }
+    return candidates;
   }
 
   if (a.post === 'cleaner') {
     const turndown = findTurndownRoom(s);
     if (turndown) {
-      return {
-        station: 'room' + turndown.id + 'Bed',
-        minutes: 3.2,
+      candidates.push({
+        key: 'turndown-' + turndown.id, tag: 'hospitality', priority: 2.4,
+        station: 'room' + turndown.id + 'Bed', minutes: 3.2,
         walk: 'Going to room ' + turndown.id + ' for afternoon turndown',
         work: 'Turning down bedding and refreshing amenities in room ' + turndown.id,
         turndownRoom: turndown.id,
-      };
+      });
     }
-    const rotation = [
-      { station: 'loungeAisle', minutes: 2.6, walk: 'Walking to tidy the reading lounge', work: 'Straightening sofa cushions and tidying the lounge table' },
-      { station: 'linenCart', minutes: 2.4, walk: 'Checking the linen trolley', work: 'Restocking folded towels and toiletries on the linen cart' },
-      { station: 'lobbyFront', minutes: 2.4, walk: 'Walking to tidy the lobby entrance', work: 'Tidying the lobby entrance and straightening seating' },
-    ];
-    return rotation[seq % rotation.length];
+    candidates.push(
+      { key: 'lounge-cushions', tag: 'tidying', station: 'loungeAisle', minutes: 2.8, walk: 'Walking to tidy the reading lounge', work: 'Fluffing sofa cushions and wiping the travertine coffee table' },
+      { key: 'linen-restock', tag: 'organizing', station: 'linenCart', minutes: 2.6, walk: 'Organizing the linen trolley', work: 'Folding crisp towels and restocking amenity trays on the linen cart' },
+      { key: 'lobby-polish', tag: 'tidying', station: 'lobbyFront', minutes: 2.4, walk: 'Tidying the front lobby', work: 'Dusting lobby planters and straightening entrance seating' },
+      { key: 'hall-check', tag: 'tidying', station: 'hall', minutes: 2.2, walk: 'Inspecting the suite corridor', work: 'Checking hallway runner alignment and brass wall sconces' },
+    );
+    if (!s.washer?.stage) {
+      candidates.push({
+        key: 'washer-wipe', tag: 'organizing', station: 'washer', minutes: 2.2,
+        walk: 'Checking the laundry machines', work: 'Wiping washer door seals and sorting spare bath towels',
+      });
+    }
+    return candidates;
   }
 
   if (a.post === 'porter') {
-    const rotation = [
-      { station: 'bellCart', minutes: 2.4, walk: 'Walking to check the brass bellman cart', work: 'Polishing the brass bellman cart and checking luggage tags' },
-      { station: 'lobbyGreet', minutes: 2.2, walk: 'Checking the hotel entrance', work: 'Tidying the entrance mat and greeting passing guests' },
-      { station: 'receiving', minutes: 2.6, walk: 'Reviewing the receiving manifest', work: 'Auditing delivery receipts in the receiving ledger' },
-    ];
-    return rotation[seq % rotation.length];
+    candidates.push(
+      { key: 'lobby-welcome', tag: 'hospitality', priority: 1.3, station: 'lobbyGreet', minutes: 2.8, walk: 'Heading to the front entrance', work: 'Welcoming arriving guests and holding the lobby entrance', pose: 'idle' },
+      { key: 'polish-bellcart', tag: 'tidying', priority: 1.15, station: 'bellCart', minutes: 2.6, walk: 'Walking to polish the bellman cart', work: 'Polishing the brass bellman cart and checking luggage tags' },
+      { key: 'receiving-audit', tag: 'organizing', station: 'receiving', minutes: 2.4, walk: 'Reviewing the receiving manifest', work: 'Auditing delivery receipts in the receiving ledger' },
+      { key: 'west-strip', tag: 'outdoors', station: 'bikeRack', minutes: 2.2, walk: 'Stepping outside to check the west service path', work: 'Checking the west cycle rack and keeping the service strip tidy' },
+    );
+    const front = s.staff?.front;
+    if (front?.duty && !front.moving && front.station === 'reception' && !s.deskQueue?.length) {
+      candidates.push({
+        key: 'chat-front', tag: 'social', priority: 1.35, station: 'deskSide', minutes: 1.8,
+        walk: 'Checking in with ' + front.name + ' at reception',
+        work: 'Chatting with ' + front.name + ' about afternoon shuttle arrivals',
+        workMethod: 'chat', pose: 'idle',
+      });
+    }
+    return candidates;
   }
 
   if (a.post === 'maint') {
     const readyRoom = (s.rooms || []).find(r => r.status === 'ready');
     const cleanerBusyWasher = s.staff?.cleaner && ['washer', 'dryer'].includes(s.staff.cleaner.station || s.staff.cleaner.dest);
     const chefBusyCold = s.staff?.chef && (s.staff.chef.station === 'coldStore' || s.staff.chef.dest === 'coldStore');
-    const rotation = [
-      { station: 'bridgeApex', minutes: 2.8, walk: 'Walking out to inspect the garden creek bridge', work: 'Inspecting garden bollards and wooden creek bridge railings', workMethod: 'wrench' },
-      readyRoom
-        ? { station: 'room' + readyRoom.id + 'Bath', minutes: 2.8, walk: 'Going to room ' + readyRoom.id + ' for preventive maintenance', work: 'Checking plumbing fixtures and HVAC thermostat in room ' + readyRoom.id, workMethod: 'wrench', maintRoom: readyRoom.id }
-        : { station: 'lobbyFront', minutes: 2.4, walk: 'Inspecting the lobby entrance doors', work: 'Checking entrance door hinges and canopy lighting', workMethod: 'clipboard' },
-      { station: 'lobbyFront', minutes: 2.5, walk: 'Inspecting lobby lighting and fixtures', work: 'Testing entrance brass lamps and door closers', workMethod: 'clipboard' },
-      !cleanerBusyWasher
-        ? { station: 'washer', minutes: 2.4, walk: 'Inspecting commercial laundry machines', work: 'Checking commercial washer hoses and dryer lint traps', workMethod: 'wrench' }
-        : { station: 'utilityBench', minutes: 2.6, walk: 'Returning to the utility bench', work: 'Logging maintenance checklists and organizing tools', workMethod: 'clipboard' },
-      !chefBusyCold
-        ? { station: 'coldStore', minutes: 2.2, walk: 'Checking the kitchen cold store seals', work: 'Checking cold-store compressor gauges and door gaskets', workMethod: 'wrench' }
-        : { station: 'utilityBench', minutes: 2.5, walk: 'Updating the maintenance log', work: 'Logging utility meter readings and inspection schedule', workMethod: 'clipboard' },
-      { station: 'utilityBench', minutes: 2.6, walk: 'Returning to log maintenance notes', work: 'Logging preventive maintenance report and tool check', workMethod: 'clipboard' },
-    ];
-    return rotation[seq % rotation.length];
+    candidates.push(
+      { key: 'bridge-check', tag: 'outdoors', priority: 1.25, station: 'bridgeApex', minutes: 3.0, walk: 'Walking out to inspect the garden creek bridge', work: 'Inspecting garden bollards and wooden creek bridge railings', workMethod: 'wrench' },
+      { key: 'lobby-lamps', tag: 'craft', station: 'lobbyFront', minutes: 2.6, walk: 'Inspecting lobby lighting and entrance doors', work: 'Testing entrance brass lamps and adjusting door closers', workMethod: 'clipboard' },
+      { key: 'utility-log', tag: 'organizing', priority: 1.25, station: 'utilityBench', minutes: 2.8, walk: 'Returning to log maintenance notes', work: 'Logging preventive maintenance checklists and checking tools', workMethod: 'clipboard' },
+      { key: 'bike-bolts', tag: 'outdoors', station: 'bikeRack', minutes: 2.4, walk: 'Checking west exterior fixtures', work: 'Tightening bike-rack anchors and testing loading dock lighting', workMethod: 'wrench' },
+    );
+    if (readyRoom) {
+      candidates.push({
+        key: 'room-maint-' + readyRoom.id, tag: 'craft', priority: 1.3,
+        station: 'room' + readyRoom.id + 'Bath', minutes: 2.8,
+        walk: 'Going to room ' + readyRoom.id + ' for preventive maintenance',
+        work: 'Checking plumbing fixtures and HVAC thermostat in room ' + readyRoom.id,
+        workMethod: 'wrench', maintRoom: readyRoom.id,
+      });
+    }
+    if (!cleanerBusyWasher) {
+      candidates.push({
+        key: 'laundry-mech', tag: 'craft', station: 'washer', minutes: 2.6,
+        walk: 'Inspecting commercial laundry machines', work: 'Checking commercial washer hoses and dryer lint traps',
+        workMethod: 'wrench',
+      });
+    }
+    if (!chefBusyCold) {
+      candidates.push({
+        key: 'cold-seals', tag: 'craft', station: 'coldStore', minutes: 2.4,
+        walk: 'Checking kitchen cold store seals', work: 'Checking cold-store compressor gauges and door gaskets',
+        workMethod: 'wrench',
+      });
+    }
+    return candidates;
   }
 
-  return null;
+  return candidates;
 }
 
-function cooldownFor(s, a) {
-  const day = Math.floor(s.now / DAY);
-  const h = guestHash((a.dutySeq ?? 0) + a.profile.start, day, 37);
-  if (a.post === 'maint') return 6 + h * 5;
-  if (a.id === 'cleaner-late') return 9 + h * 6;
-  if (a.post === 'bar') return 12 + h * 8;
-  if (a.post === 'server') return 13 + h * 8;
-  if (a.post === 'front') return 16 + h * 10;
-  return 15 + h * 9;
+function preferredHome(s, a) {
+  if (a.post === 'server' && s.now >= 506) {
+    const open = minuteOfDay(s.now) >= 420 && minuteOfDay(s.now) < 1260;
+    const shiftEnding = s.now >= a.shiftStart + a.profile.hours - 5 || s.employees?.some(e => e !== a && e.post === 'server' && e.state === 'readyStaff');
+    if (open && !shiftEnding) return 'dining';
+  }
+  return posts[a.post].home;
 }
 
 export function abortStaffDuty(s, a) {
   if (a.state !== 'toDuty' && a.state !== 'onDutyTask') return;
   a.dutyTask = null;
   a.workMethod = null;
-  const home = posts[a.post].home;
-  // When preempted by real work, non-desk staff switch to idle immediately from their current position
-  // only if a task is immediately dispatchable (not a still-cooking order for the server).
+  const home = preferredHome(s, a);
   const serverImmediate = a.post === 'server' && (
     s.orders?.some(o => ['Seated', 'Taking order', 'Ready at pass', 'Collecting', 'Out for service'].includes(o.status)) ||
     Object.entries(s.tableClear || {}).some(([seat, v]) => !barSeats.includes(seat) && v.start != null && v.start + 0.65 <= s.now)
@@ -243,12 +337,7 @@ export function abortStaffDuty(s, a) {
 export function advanceStaffDuties(s, a) {
   if (!a.duty || !['front', 'chef', 'server', 'bar', 'cleaner', 'porter', 'maint'].includes(a.post)) return;
 
-  // Track continuous idle time so staff never dart away 1 second after a task.
-  if (a.state === 'idle' && !a.moving) {
-    if (a.idleSince == null) a.idleSince = s.now;
-  } else if (a.state !== 'toDuty' && a.state !== 'onDutyTask') {
-    a.idleSince = null;
-  }
+  updateMind(a, a.state === 'idle' && !a.moving);
 
   if (a.state === 'toDuty' || a.state === 'onDutyTask') {
     if (shouldPreempt(s, a)) {
@@ -260,7 +349,7 @@ export function advanceStaffDuties(s, a) {
     if (!duty) { abortStaffDuty(s, a); return; }
     if (a.state === 'toDuty') {
       a.workMethod = duty.workMethod ?? null;
-      hold(a, 'onDutyTask', duty.work, duty.minutes, 'work');
+      hold(a, 'onDutyTask', duty.work, duty.minutes, duty.pose ?? 'work');
       return;
     }
     a.remaining -= STEP;
@@ -275,20 +364,20 @@ export function advanceStaffDuties(s, a) {
       if (duty.completeAudit) {
         a.nightAuditDay = day;
         a.nightAuditStep = 0;
-        a.nextDutyAt = s.now + cooldownFor(s, a);
+        a.restlessness = 0.25;
       } else {
         a.nightAuditStep = (a.nightAuditStep ?? 0) + 1;
-        a.nextDutyAt = s.now + 0.4;
+        a.restlessness = 0.95;
       }
     } else {
       a.dutySeq = (a.dutySeq ?? 0) + 1;
-      a.nextDutyAt = s.now + cooldownFor(s, a);
+      // Leave a natural 0.8–1.8 min breather before attention-span restlessness picks the next task.
+      a.restlessness = 0.15;
     }
 
     a.dutyTask = null;
     a.workMethod = null;
-    a.idleSince = null;
-    const home = posts[a.post].home;
+    const home = preferredHome(s, a);
     if (a.station === home) hold(a, 'idle', 'On duty', 0);
     else send(a, home, 'returnStaff', 'Returning to the ' + a.role.toLowerCase() + ' station');
     return;
@@ -296,26 +385,26 @@ export function advanceStaffDuties(s, a) {
 
   if (a.state !== 'idle' || a.moving || a.task != null || s.deskCover === a) return;
   if (servicePending(s, a)) return;
-  if (s.now >= a.shiftStart + a.profile.hours - 10) return;
-  if (a.breaks?.[0] && s.now >= a.breaks[0].due - 5) return;
+  if (s.now >= a.shiftStart + a.profile.hours - 6) return;
+  const benchFree = ['staffEastBench', 'staffWestBench'].some(seat => !s.employees?.some(e => e.breakSeat === seat));
+  if (a.breaks?.[0] && s.now >= a.breaks[0].due - 3 && (a.id === 'front-night' || benchFree)) return;
   if (s.employees?.some(e => e !== a && e.post === a.post && e.state === 'readyStaff')) return;
 
   const isNightAuditWindow = a.id === 'front-night' && minuteOfDay(s.now) < 18 && a.nightAuditDay !== Math.floor(s.now / DAY);
   if (!isNightAuditWindow) {
-    // Allow opening morning rush and breakfast departure study (08:10-08:25) to run uninterrupted.
     if (s.now < 506) return;
-    if (a.idleSince == null || s.now - a.idleSince < 5.0) return;
-    if (a.nextDutyAt != null && s.now < a.nextDutyAt) return;
-  } else if (a.nextDutyAt != null && s.now < a.nextDutyAt) {
-    return;
+    if ((a.restlessness ?? 0) < 1.0) return;
   }
 
-  const duty = pickAmbientDuty(s, a);
-  if (!duty || !stations[duty.station]) return;
+  const day = Math.floor(s.now / DAY);
+  const candidates = buildCandidates(s, a).filter(c => stations[c.station]);
+  const duty = chooseWeightedAction(a, candidates, day, a.dutySeq ?? 0);
+  if (!duty) return;
+  recordChosenDuty(a, duty.key);
   a.dutyTask = duty;
   if (a.station === duty.station) {
     a.workMethod = duty.workMethod ?? null;
-    hold(a, 'onDutyTask', duty.work, duty.minutes, 'work');
+    hold(a, 'onDutyTask', duty.work, duty.minutes, duty.pose ?? 'work');
   } else {
     send(a, duty.station, 'toDuty', duty.walk);
   }

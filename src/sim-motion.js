@@ -1,4 +1,5 @@
 import { route, stations } from './layout.js';
+import { moodOf, personalityFor } from './human-mind.js';
 
 // Distances are metres and clock units are simulated minutes.
 export const STEP = 0.1;
@@ -86,6 +87,9 @@ export function renderPerson(a, residual) {
     ...(p.breakItem ? {breakItem:p.breakItem} : {}),
     ...(p.bikeParked ? {bikeParked:true} : {}),
     ...(p.bellCart ? {bellCart:p.bellCart} : {}),
+    mood: moodOf(p),
+    likes: personalityFor(p).likes,
+    dislikes: personalityFor(p).dislikes,
     ...(p.visitReason ? {localId:p.localId,visitReason:p.visitReason,visitDeadline:p.visitDeadline} : {}), x: center.x, z: center.z, facing: sleeping ? 0 : p.facing,
     ...(p.state==='eating' && p.meal ? {meal:{dish:p.meal.dish,kind:p.meal.kind,
       progress:Math.min(1,Math.max(0,1-(p.remaining-residual)/p.meal.duration))}} : {}),

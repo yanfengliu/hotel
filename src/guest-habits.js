@@ -2,6 +2,7 @@ import { DAY, STEP, hold, minuteOfDay, restInRoom, roomStation, send } from './s
 import { suiteDesigns } from './suite-design.js';
 import { guestHash } from './sim-behavior.js';
 import { stations } from './layout.js';
+import { personalityFor, updateMind } from './human-mind.js';
 
 // The first two appointments at each shared table are separate people.
 // Some neighbours return for a later service with the same name and wardrobe.
@@ -118,29 +119,32 @@ export function offerRoomHabit(s, guest) {
       return;
     }
 
-    // Break up long static desk-chair stretches with realistic in-suite activities.
+    // Break up long static desk-chair stretches based on this guest's own attention span and likes.
     if (s.now < 515 || untilOut < 20 || guest.departAt - s.now < 34 || t >= bedAt - 26) return;
-    if (guest.inRoomSince == null) { guest.inRoomSince = s.now; return; }
+    updateMind(guest, true);
+    if ((guest.restlessness ?? 0) < 1.0) return;
     const seq = guest.suiteHabitSeq ?? 0;
-    const dwellThreshold = 26 + Math.floor(guestHash(guest.number + seq, day, 53) * 16);
-    if (s.now - guest.inRoomSince < dwellThreshold) return;
+    const mind = personalityFor(guest);
 
-    // One brief afternoon rest on the bed for leisure/returning residents.
+    // One brief afternoon rest on the bed, weighted by whether the guest likes quiet rest.
     const restKey = 'rest' + day;
-    if (t >= 810 && t <= 1040 && !guest.meals.has(restKey) && untilOut > 32 && guestHash(guest.number, day, 61) > 0.35) {
+    const restChance = (mind.weights?.rest ?? 1.0) >= 1.2 ? 0.25 : 0.45;
+    if (t >= 810 && t <= 1040 && !guest.meals.has(restKey) && untilOut > 32 && guestHash(guest.number, day, 61) > restChance) {
       guest.meals.add(restKey);
       guest.restMinutes = 15 + Math.floor(guestHash(guest.number, day, 67) * 7);
       guest.suiteHabitSeq = seq + 1;
-      guest.inRoomSince = null;
+      guest.restlessness = 0;
       send(guest, base + 'Bed', 'toSuiteRest', 'Lying down for a short afternoon rest');
       return;
     }
 
     if (stations[base + 'Nook']) {
-      const task = suiteNookTask(guest.room, seq);
+      // Outdoorsy guests lean toward gazing out the creek window; organizers & readers prefer wardrobe/bookcase/minibar.
+      const windowPref = (mind.weights?.window ?? 1.0) > (mind.weights?.nook ?? 1.0) ? (seq % 3 !== 0 ? 1 : 0) : (seq % 2);
+      const task = suiteNookTask(guest.room, windowPref);
       guest.suiteHabit = task;
       guest.suiteHabitSeq = seq + 1;
-      guest.inRoomSince = null;
+      guest.restlessness = 0;
       send(guest, base + 'Nook', 'toSuiteHabit', task.walk);
     }
   }

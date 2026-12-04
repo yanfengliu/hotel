@@ -651,3 +651,50 @@ test('Scenario M2: Morning Café and Afternoon Tea eliminate the daytime orderin
     assert.ok((daytimeHours.get(h) || 0) >= 1, 'Expected seated diners during daytime hour ' + h + ':00');
   }
 });
+
+test('Scenario N1: human attention spans, likes, and coworker/bar interactions eliminate long abyss-staring streaks', () => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  const stats = new Map();
+  let sawBarChat = false, sawCoworkerChat = false, sawNoelPlants = false;
+  for (let i = 0; i < 2880; i++) {
+    const t = 490 + i * 0.5;
+    const snap = sim.snapshot({ details: false });
+    for (const a of snap.agents) {
+      assert.ok(a.mood && Array.isArray(a.likes) && a.likes.length >= 2 && Array.isArray(a.dislikes), 'Every person exposes mood, likes, and dislikes');
+      if (a.workMethod === 'barChat') sawBarChat = true;
+      if (a.workMethod === 'chat') sawCoworkerChat = true;
+      if (a.id === 'front-night' && /palm planter/i.test(a.activity || '')) sawNoelPlants = true;
+      if (!['Receptionist', 'Housekeeper', 'Chef', 'Server', 'Bartender', 'Porter', 'Maintenance'].includes(a.role)) continue;
+      if (t < 508) continue;
+      if (!stats.has(a.id)) stats.set(a.id, { onSite: 0, idle: 0, cur: 0, max: 0 });
+      const r = stats.get(a.id);
+      r.onSite += 0.5;
+      if (a.state === 'idle' && !a.moving) {
+        r.idle += 0.5;
+        r.cur += 0.5;
+        if (r.cur > r.max) r.max = r.cur;
+      } else {
+        r.cur = 0;
+      }
+    }
+    sim.advance(0.5);
+  }
+  assert.ok(sawBarChat, 'Bartender should engage seated bar patrons in conversation');
+  assert.ok(sawCoworkerChat, 'Coworkers should share brief natural chats during lulls');
+  assert.ok(sawNoelPlants, 'Noel Ward (who likes gardening) should tend the lobby palm planters');
+  for (const [id, r] of stats) {
+    const pct = (100 * r.idle) / r.onSite;
+    assert.ok(r.max <= 12, `${id} stared idle for ${r.max}m continuously`);
+    assert.ok(pct < 55, `${id} spent ${pct.toFixed(0)}% of shift idle`);
+  }
+});
+
+test('Scenario N2: stationary idle people notice nearby passersby via ambient awareness gaze', () => {
+  const agents = [
+    { id: 'front', role: 'Receptionist', state: 'idle', pose: 'idle', moving: false, station: 'reception', x: 2.6, z: -0.12, y: 0 },
+    { id: 'g1', role: 'Guest', state: 'toTown', pose: 'walk', moving: true, station: null, x: 0.4, z: 2.0, y: 0 },
+  ];
+  computeSocialGaze(agents);
+  assert.ok(agents[0].gazeAt, 'Idle receptionist should turn head to notice guest walking through lobby');
+  assert.equal(agents[0].gazeAt.x, 0.4);
+});

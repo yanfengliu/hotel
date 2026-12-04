@@ -73,7 +73,7 @@ export function advanceCook(s,worker,isBar,menu,serve) {
   if(worker.state==='idle') {
     const order=s.orders.find(o=>o.status==='Ordered' && (o.kind==='Bar')===isBar);
     if(!order) {
-      if(!isBar && worker.station!=='kitchen') send(worker,'kitchen','returnStaff','Returning to the kitchen range');
+      if(!isBar && worker.station!=='kitchen') send(worker,'kitchen','returnStaff',worker.station==='passShelf'?'Returning from the plating pass':'Returning to the kitchen range');
       return;
     }
     if(!isBar){

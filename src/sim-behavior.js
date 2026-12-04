@@ -30,23 +30,25 @@ export function offerGardenStroll(s, guest) {
   if (!guest.room || guest.state !== 'inRoom' || guest.moving || guest.order) return false;
   const t = minuteOfDay(s.now);
   const day = Math.floor(s.now / DAY);
-  const key = 'garden' + day;
-  if (guest.meals.has(key)) return false;
   // Pleasant daylight hours (09:00–11:15 or 14:45–17:45), clear of checkout and town departure.
   const morningSlot = t >= 545 && t <= 665;
   const afternoonSlot = t >= 885 && t <= 1065;
   if (!morningSlot && !afternoonSlot) return false;
+  const slotKey = (morningSlot ? 'gardenAm' : 'gardenPm') + day;
+  if (guest.meals.has(slotKey)) return false;
+  // Outdoorsy guests (number % 4 === 0) enjoy both morning and afternoon creek walks; others take one walk per day.
+  if (guest.number % 4 !== 0 && (guest.meals.has('gardenAm' + day) || guest.meals.has('gardenPm' + day))) return false;
   if (guest.departAt - s.now < 55) return false;
   if (guest.routine?.phase === 'planned' && guest.routine.departAt - s.now < 48) return false;
   // Cap simultaneous strollers at 2 so the wooden footbridge never feels crowded.
   const activeStrollers = s.guests.filter(g => ['toGarden', 'atGarden', 'fromGarden'].includes(g.state)).length;
   if (activeStrollers >= 2) return false;
   // Stagger individual residents deterministically across the windows.
-  const h = guestHash(guest.number, day, 11);
-  const targetMinute = (guest.number % 2 === 0) ? (550 + Math.floor(h * 90)) : (895 + Math.floor(h * 135));
+  const h = guestHash(guest.number, day, morningSlot ? 11 : 19);
+  const targetMinute = morningSlot ? (550 + Math.floor(h * 90)) : (895 + Math.floor(h * 135));
   if (t < targetMinute || t > targetMinute + 30) return false;
 
-  guest.meals.add(key);
+  guest.meals.add(slotKey);
   send(guest, 'creekOverlook', 'toGarden', 'Strolling across the creek bridge');
   note(s, 'guest', guest.name + ' went for a walk across the creek bridge');
   return true;

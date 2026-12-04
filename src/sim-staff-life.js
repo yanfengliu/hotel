@@ -2,6 +2,7 @@ import { DAY, STEP, hold, note, person, send } from './sim-motion.js';
 import { posts, roster, shiftAt, prepareBreaks, offsiteLife } from './staff-roster.js';
 import { barSeats } from './sim-behavior.js';
 import { advanceStaffDuties } from './sim-staff-duties.js';
+import { moodOf, personalityFor } from './human-mind.js';
 
 const standby = {
   front:'Reception · ready for guests', cleaner:'Checking the housekeeping board', chef:'Checking the kitchen tickets',
@@ -324,6 +325,9 @@ export function staffSnapshot(s) {
       shiftStart:nextStart,shiftEnd:nextStart+a.profile.hours,
       nextBreak:a.onSite&&a.state!=='offShift'&&due?{kind:due.kind,minute:due.due}:null,
       paidMinutes:Math.round(a.workMinutes*10)/10,breakMinutes:Math.round(a.breakMinutes*10)/10,
+      mood: a.onSite ? moodOf(a) : off?.phase,
+      likes: personalityFor(a).likes,
+      dislikes: personalityFor(a).dislikes,
     };
   });
 }

@@ -160,6 +160,40 @@ export function computeSocialGaze(agents) {
       const partner = byStation.get(opp)?.[0];
       if (partner) lookAt(a, partner);
     }
+    // 7. Bartender conversing with a seated bar patron.
+    if (a.workMethod === 'barChat') {
+      const seat = a.station === 'barNorth' ? 'barSeatNorth' : a.station === 'barSouth' ? 'barSeatSouth' : 'barSeat';
+      const patron = byStation.get(seat)?.[0];
+      if (patron) { lookAt(a, patron); lookAt(patron, a); }
+    }
+    // 8. Coworker conversation (e.g. Reception <-> Porter, Chef <-> Server).
+    if (a.workMethod === 'chat') {
+      let best = null, bestD = 4.6;
+      for (const b of agents) {
+        if (b === a || b.pose === 'sleep' || b.role === 'Guest' || b.role === 'Diner') continue;
+        const d = Math.hypot(b.x - a.x, b.z - a.z);
+        if (d < bestD) { bestD = d; best = b; }
+      }
+      if (best) { lookAt(a, best); if (!best.moving && !best.gazeAt) lookAt(best, a); }
+    }
+  }
+
+  // 9. Ambient human awareness: stationary idle people notice nearby moving or seated people
+  // instead of staring blankly into space while someone walks right past them.
+  for (const a of agents) {
+    if (a.moving || a.pose === 'sleep' || a.gazeAt) continue;
+    if (a.pose === 'sit' && (a.state === 'inRoom' || a.state === 'outing')) continue;
+    if (a.state !== 'idle' && a.state !== 'greetShuttle' && a.state !== 'coverDesk') continue;
+    let nearest = null, bestScore = 4.4;
+    for (const b of agents) {
+      if (b === a || b.pose === 'sleep') continue;
+      const d = Math.hypot(b.x - a.x, b.z - a.z);
+      if (d >= 4.4 || d < 0.25) continue;
+      // Prefer watching moving people or guests in front of us.
+      const score = d - (b.moving ? 0.9 : 0) - (b.role === 'Guest' || b.role === 'Diner' ? 0.4 : 0);
+      if (score < bestScore) { bestScore = score; nearest = b; }
+    }
+    if (nearest) lookAt(a, nearest);
   }
 }
 

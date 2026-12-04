@@ -554,6 +554,26 @@ function writeOrderAtTable(actor, t) {
   reach(actor, 'Right', 0.08 + scribble, py + 0.02 + line, pz + 0.01, -0.78, 0.28, -0.24);
 }
 
+function standChat(actor, t) {
+  const u = actor.variation;
+  const speak = accent(cycle(t, 7.6), 0.6, 0.55, 2.3, 0.7);
+  const nod = Math.sin(t * 2.6 + u * 5) * 0.04 * (1 - speak);
+  const shift = accent(cycle(t, 11.4), 1.4, 1.1, 2.8, 1.3) - 0.5;
+  plantStance(actor, shift * 0.025, 0.018, 0.04 * speak, -shift * 0.025, 0.006);
+  rotate(actor, 'Spine', 0.05 + 0.03 * speak, shift * 0.04);
+  rotate(actor, 'Chest', 0.01, 0.04 * Math.sin(t * 0.7 + u * 4));
+  rotate(actor, 'Neck', -0.02 + nod * 0.4);
+  rotate(actor, 'Head', 0.04 + nod, 0.12 * Math.sin(t * 0.65 + u * 3));
+  for (const side of sides) {
+    const s = side === 'Left' ? 1 : -1;
+    const gest = side === 'Right' ? speak * (0.28 + Math.sin(t * 3.4) * 0.12) : speak * 0.16;
+    rotate(actor, side + 'Shoulder', 0, -0.012 * s, -s * 0.03);
+    rotate(actor, side + 'Arm', -0.18 - gest, s * 0.09, s * 0.14);
+    rotate(actor, side + 'ForeArm', -0.45 - gest * 1.15, s * 0.06);
+    rotate(actor, side + 'Hand', 0.08 * speak, s * 0.10);
+  }
+}
+
 export function characterMotion(actor,pose,seconds,context,make) {
   hideCraftProps(actor);
   const menuCard = actor.object.getObjectByName('bistro-menu-card');
@@ -579,6 +599,11 @@ export function characterMotion(actor,pose,seconds,context,make) {
   if (pose==='carry' && context.state==='handoff') { offerTray(actor,t,false); applySocialGaze(actor,context); return; }
   if (pose==='carry' && (context.state==='setDownCrate' || context.state==='stockSpareLinen')) { setDownLoad(actor,t,context); applySocialGaze(actor,context); return; }
   if (pose==='idle' && context.state==='receivingTray') { offerTray(actor,t,true); applySocialGaze(actor,context); return; }
+  if (pose==='idle' && (context.workMethod==='barChat' || context.workMethod==='chat')) {
+    standChat(actor, t);
+    applySocialGaze(actor, context);
+    return;
+  }
   if (pose==='idle' || pose==='sit') { quiet(actor,t,pose==='sit'); applySocialGaze(actor,context); return; }
   if (pose==='carry') {
     const sway = Math.sin(t * 1.2) * 0.014;
@@ -619,7 +644,7 @@ export function characterMotion(actor,pose,seconds,context,make) {
   if(['oven','stockpot','pour','winePrep','polishGlass'].includes(context.workMethod) || (actor.object.name==='lounge-mixologist-bartender' && context.state==='wipeTable')){
     handleAtStation(actor,t,context); applySocialGaze(actor,context); return;
   }
-  if(actor.object.name==='formal-dining-waiter' && (context.state==='takeOrder' || context.state==='collectCheck')){
+  if(actor.object.name==='formal-dining-waiter' && (context.state==='takeOrder' || context.state==='collectCheck' || context.workMethod==='orderPad')){
     writeOrderAtTable(actor,t);
     applySocialGaze(actor,context);
     return;

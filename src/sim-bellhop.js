@@ -11,7 +11,7 @@ export const BELLHOP_STATES = new Set([
 function deliveryApproaching(s) {
   if (!s.supply) return false;
   if (['At loading dock', 'Receiving', 'Moving to pantry', 'Moving to laundry', 'In transit'].includes(s.supply.stage)) return true;
-  return s.supply.eta != null && s.supply.eta <= s.now + 13;
+  return s.supply.eta != null && s.supply.eta <= s.now + 5;
 }
 
 function receptionNeedsCoverSoon(s, porter) {
