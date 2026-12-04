@@ -120,6 +120,7 @@ export function advanceDesk(s) {
     send(a,'desk','toDesk',a.purpose==='in'?'Approaching reception':'Presenting the room key');
   }
   if(a.state==='toDesk' && !a.moving) {
+    if (desk.state==='onDutyTask') { desk.state='idle'; desk.dutyTask=null; desk.workMethod=null; }
     hold(a,'desk',a.purpose==='in'?'Checking in':'Settling room folio',a.purpose==='in'?3.6:2.2);
     desk.activity=(a.purpose==='in'?'Checking in ':'Checking out ')+a.name;
     desk.pose='work';

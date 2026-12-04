@@ -400,3 +400,66 @@ test('Scenario H2: cycling staff commute via the west bicycle rack and park/unlo
   assert.ok(sawArriveWestUnparked, 'Sage must arrive from townWest with no bike parked yet');
   assert.ok(sawLockAtBikeRack, 'Sage must lock her bike at the west bikeRack before walking inside');
 });
+
+test('Scenario I1: staff carry out natural ambient duties and visible midnight night audit during quiet lulls', () => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  const seen = {
+    receptionKeys: false,
+    nightAudit: false,
+    chefPrepDuty: false,
+    serverBuffet: false,
+    barPolish: false,
+    barWineCabinet: false,
+    leahActive: false,
+    turndownOrLounge: false,
+  };
+  const maxIdle = {};
+  const curIdle = {};
+  for (let i = 0; i < 2880; i++) {
+    const snap = sim.snapshot({ details: false });
+    for (const a of snap.agents) {
+      if (['Receptionist', 'Housekeeper', 'Chef', 'Server', 'Bartender'].includes(a.role)) {
+        const isIdle = a.state === 'idle' && !a.moving;
+        curIdle[a.id] = isIdle ? (curIdle[a.id] || 0) + 0.5 : 0;
+        if (curIdle[a.id] > (maxIdle[a.id] || 0)) maxIdle[a.id] = curIdle[a.id];
+      }
+      if (a.state === 'onDutyTask') {
+        if (a.role === 'Receptionist' && a.station === 'receptionKeys') seen.receptionKeys = true;
+        if (a.id === 'front-night' && /night audit/i.test(a.activity)) seen.nightAudit = true;
+        if (a.role === 'Chef' && ['prepBench', 'coldStore', 'dryStore'].includes(a.station)) seen.chefPrepDuty = true;
+        if (a.role === 'Server' && a.station === 'buffetStation') seen.serverBuffet = true;
+        if (a.role === 'Bartender' && a.workMethod === 'polishGlass') seen.barPolish = true;
+        if (a.role === 'Bartender' && a.station === 'wineCabinet') seen.barWineCabinet = true;
+        if (a.id === 'cleaner-late') seen.leahActive = true;
+        if (a.role === 'Housekeeper' && (a.station === 'loungeAisle' || /turndown/i.test(a.activity))) seen.turndownOrLounge = true;
+      }
+    }
+    sim.advance(0.5);
+  }
+  for (const [k, ok] of Object.entries(seen)) assert.ok(ok, 'Missing ambient staff duty: ' + k);
+  assert.ok((maxIdle['front'] || 0) < 45, 'Receptionist front max idle streak should be < 45m, got ' + maxIdle['front']);
+  assert.ok((maxIdle['front-night'] || 0) < 45, 'Receptionist night max idle streak should be < 45m, got ' + maxIdle['front-night']);
+  assert.ok((maxIdle['server-late'] || 0) < 45, 'Server-late max idle streak should be < 45m, got ' + maxIdle['server-late']);
+});
+
+test('Scenario I2: ambient duties immediately preempt when a guest queues at reception', () => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  // Advance until Avery is sorting keys at receptionKeys, then verify no guest waits abnormally if one arrives.
+  let maxCheckinWait = 0;
+  const queueStart = new Map();
+  for (let i = 0; i < 2880; i++) {
+    const snap = sim.snapshot({ details: false });
+    const t = 490 + i * 0.5;
+    for (const g of snap.agents) {
+      if (g.role !== 'Guest') continue;
+      if (g.state === 'queue') {
+        if (!queueStart.has(g.id)) queueStart.set(g.id, t);
+        maxCheckinWait = Math.max(maxCheckinWait, t - queueStart.get(g.id));
+      } else {
+        queueStart.delete(g.id);
+      }
+    }
+    sim.advance(0.5);
+  }
+  assert.ok(maxCheckinWait < 12, 'Ambient front-desk duties must never stall check-in queue; max queue wait=' + maxCheckinWait);
+});

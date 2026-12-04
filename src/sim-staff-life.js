@@ -1,6 +1,7 @@
 import { DAY, STEP, hold, note, person, send } from './sim-motion.js';
 import { posts, roster, shiftAt, prepareBreaks, offsiteLife } from './staff-roster.js';
 import { barSeats } from './sim-behavior.js';
+import { advanceStaffDuties } from './sim-staff-duties.js';
 
 const standby = {
   front:'Reception · ready for guests', cleaner:'Checking the housekeeping board', chef:'Checking the kitchen tickets',
@@ -46,7 +47,7 @@ export function deskWorker(s) {
 export function deskAvailable(s) {
   const a=deskWorker(s);
   return a.duty && a.station==='reception' && !a.moving &&
-    ['idle','coverDesk','deskMeal'].includes(a.state);
+    ['idle','coverDesk','deskMeal','onDutyTask'].includes(a.state);
 }
 
 function serviceWaiting(s,post) {
@@ -259,6 +260,7 @@ function advanceEmployee(s,a) {
   if (s.deskCover===a) { advanceCover(s,a); return; }
   if (['toBreak','onBreak','deskMeal','backFromBreak'].includes(a.state)) { advanceBreak(s,a); return; }
   if (a.state==='returnStaff' && !a.moving) hold(a,'idle',standby[a.post],0);
+  if (a.state==='toDuty' || a.state==='onDutyTask') { advanceStaffDuties(s,a); return; }
   if (a.state!=='idle' || a.moving || a.task!=null) return;
   if (s.now>=a.shiftStart+profile.hours) {
     // A scheduled successor physically claims the post before the old employee leaves.
@@ -267,6 +269,7 @@ function advanceEmployee(s,a) {
     return;
   }
   tryBreak(s,a);
+  if (a.state==='idle' && !a.moving && s.deskCover!==a) advanceStaffDuties(s,a);
 }
 
 export function advanceStaff(s) {
@@ -288,11 +291,12 @@ function phaseOf(a) {
 }
 
 const placeNames = {
-  reception:'Reception',receptionBack:'Behind reception',laundry:'Laundry',laundryDoor:'Laundry entrance',
+  reception:'Reception',receptionBack:'Behind reception',receptionKeys:'Key cabinet',laundry:'Laundry',laundryDoor:'Laundry entrance',
   kitchen:'Kitchen range',kitchenAisle:'Kitchen aisle',kitchenExit:'Kitchen entrance',
   service:'Kitchen pass',kitchenPass:'Kitchen pass',passShelf:'Plating counter',passPickup:'Service pass',
   receiving:'Receiving bay',receivingLedger:'Receiving desk',loading:'Loading dock',coldStore:'Cold store',dryStore:'Dry pantry',prepBench:'Prep bench',
   washer:'Washer',dryer:'Dryer',linenCart:'Linen cart',linenHamper:'Linen hamper',bar:'Bar',barNorth:'North bar',barSouth:'South bar',barServe:'Bar counter',
+  wineCabinet:'Wine cabinet',buffetStation:'Buffet counter',diningCross:'Dining room',loungeAisle:'Reading lounge',lobbyFront:'Hotel lobby',
   staffEastBench:'East garden bench',staffWestBench:'West garden bench',
   bikeRack:'Staff cycle parking',westCycleCorner:'West service path',townEast:'Town pavement',townWest:'West town pavement',
 };

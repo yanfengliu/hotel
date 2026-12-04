@@ -77,7 +77,7 @@ export function advanceGardenStroll(s, guest) {
 export function findStayoverRoom(s) {
   const day = Math.floor(s.now / DAY);
   const t = minuteOfDay(s.now);
-  if (t < 570 || t > 960) return null;
+  if (t < 570 || t > 1005) return null;
   for (const r of s.rooms) {
     if (r.status !== 'occupied' || r.stayoverDay === day) continue;
     const g = s.guests.find(a => a.id === r.guestId);

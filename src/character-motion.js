@@ -411,9 +411,9 @@ export function characterMotion(actor,pose,seconds,context,make) {
     if(context.workMethod==='winePrep' && openWineAtBar(actor,t,context,make)){ applySocialGaze(actor,context); return; }
     if(context.workMethod==='pour' && pourWineAtBar(actor,t,context,make)){ applySocialGaze(actor,context); return; }
     if(context.workMethod==='measure' && measureFizzAtBar(actor,t,context,make)){ applySocialGaze(actor,context); return; }
-    if(context.state==='wipeTable' && wipeBarStation(actor,t,context,make)){ applySocialGaze(actor,context); return; }
+    if((context.state==='wipeTable' || context.workMethod==='polishGlass') && wipeBarStation(actor,t,context,make)){ applySocialGaze(actor,context); return; }
   }
-  if(['oven','stockpot','pour','winePrep'].includes(context.workMethod) || (actor.object.name==='lounge-mixologist-bartender' && context.state==='wipeTable')){
+  if(['oven','stockpot','pour','winePrep','polishGlass'].includes(context.workMethod) || (actor.object.name==='lounge-mixologist-bartender' && context.state==='wipeTable')){
     handleAtStation(actor,t,context); applySocialGaze(actor,context); return;
   }
   if(atToolStation(actor.object.name,context.station)){

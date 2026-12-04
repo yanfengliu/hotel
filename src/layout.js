@@ -45,6 +45,7 @@ for (const r of rooms) {
 point('streetExit',23.4,10.7); point('sidewalkPass',15.9,10.7);
 point('entry',0,7.58); point('curb',0,10.85); point('lobby',0,3.88);
 point('desk',2.6,1.67,{facing:Math.PI}); point('reception',2.6,-.12,{facing:0});
+point('receptionKeys',3.52,-1.42,{facing:Math.PI});
 point('deskCorner',.36,1.67); point('deskSide',.36,.8); point('receptionBack',.36,-.12);
 point('queue1',2.55,2.75,{facing:Math.PI}); point('queue2',2.55,3.8,{facing:Math.PI}); point('queue3',2.55,4.85,{facing:Math.PI});
 point('hallDoor',0,-2.55); point('hall',0,-3.9);
@@ -65,6 +66,8 @@ point('barServe',-4.9,2.20); point('barEnd',-5.7,2.20);
 point('barFront',-7.42,2.20); point('barSeatAisle',-7.42,.02);
 point('barSeatAisleNorth',-7.42,-1.05); point('barSeatAisleSouth',-7.42,.99);
 point('diningEntry',-4.05,3.88); point('diningCross',-11.3,3.88); point('diningFront',-11.3,6.95);
+point('buffetStation',-14.15,4.10,{facing:-Math.PI/2});
+point('wineCabinet',-7.55,-1.42,{facing:Math.PI});
 point('diningWait1',-5.15,3.88,{facing:-Math.PI/2});
 point('diningWait2',-5.15,4.68,{facing:-Math.PI/2});
 point('diningWait3',-5.15,3.08,{facing:-Math.PI/2});
@@ -84,7 +87,7 @@ for(const [i,x] of [-1.2,-2.4,-3.6,-4.8,1.2,2.4].entries()) {
   curbPlaces.push(wait);
 }
 connect('lobby','deskSide','hallDoor','hall');
-connect('deskSide','receptionBack','reception'); connect('lobby','queue3','queue2','queue1','desk');
+connect('deskSide','receptionBack','reception','receptionKeys'); connect('lobby','queue3','queue2','queue1','desk');
 connect('lobby','queue2'); connect('desk','deskCorner','deskSide');
 connect('lobby','deskOverflow2','deskOverflow1','queue3');
 connect('lobby','deskWest','diningEntry','diningCross');
@@ -132,6 +135,8 @@ connect('service','serviceDoor','serviceHall');
 connect('diningEntry','barEnd','barServe','barSouth','bar','barNorth');
 connect('barEnd','barFront','barSeatAisleSouth','barSeatAisle','barSeatAisleNorth');
 connect('barSeatAisle','barSeat'); connect('barSeatAisleNorth','barSeatNorth'); connect('barSeatAisleSouth','barSeatSouth');
+connect('barSeatAisleNorth','wineCabinet');
+connect('diningCross','buffetStation');
 connect('laundryHall','laundryDoor','laundry');
 point('linenCart',13.52,-.48,{facing:0});
 point('washer',11.70,-.97,{facing:Math.PI}); point('dryer',13,-.97,{facing:Math.PI});
@@ -180,7 +185,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const edges=[];
 for(const [id,adj] of links) for(const next of adj) if(id<next) edges.push([id,next]);
 const staffStations = new Set(['coldStore','dryStore','prepBench','passShelf','passPickup','kitchenPass','service','kitchen','kitchenAisle','receiving','receivingLedger','kitchenExit','loading','serviceDoor','laundryDoor','laundry','bar','barNorth','barSouth','barServe','reception','receptionBack']);
-for(const id of ['washer','dryer','linenCart','linenHamper','laundryAisle','bikeRack','westCycleCorner'])staffStations.add(id);
+for(const id of ['washer','dryer','linenCart','linenHamper','laundryAisle','bikeRack','westCycleCorner','receptionKeys','buffetStation','wineCabinet'])staffStations.add(id);
 const publicEdges = edges.filter(([a,b]) => !staffStations.has(a) && !staffStations.has(b));
 
 function project(p,a,b) {

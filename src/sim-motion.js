@@ -81,7 +81,7 @@ export function renderPerson(a, residual) {
   const center = sleeping ?? sitting ?? p;
   return {
     ...(p.state==='returnStaff' && p.pose==='carry' && p.usedDishes ? {usedDishes:[...p.usedDishes]} : {}),
-    ...(['cooking','startBatch','portionDish'].includes(p.state) && p.workMethod ? {workMethod:p.workMethod} : {}),
+    ...(['cooking','startBatch','portionDish','onDutyTask'].includes(p.state) && p.workMethod ? {workMethod:p.workMethod} : {}),
     ticket:p.task??null, id: p.id, name: p.name, role: p.role, model: p.model,
     ...(p.breakItem ? {breakItem:p.breakItem} : {}),
     ...(p.bikeParked ? {bikeParked:true} : {}),
