@@ -55,7 +55,7 @@ function serviceWaiting(s,post) {
   if (post==='front') return s.deskQueue.length>0;
   if (post==='cleaner') return s.rooms.some(r=>r.status==='dirty') || ['Awaiting transfer','Awaiting unload'].includes(s.washer?.stage);
   if (post==='porter') return s.supply && s.supply.eta<s.now+12;
-  if (post==='server') return s.orders.some(o=>['Ready at pass','Collecting','Out for service'].includes(o.status));
+  if (post==='server') return s.orders.some(o=>o.kind!=='Bar' && (['Seated','Taking order','Ordered','Preparing','Ready at pass','Collecting','Out for service'].includes(o.status) || (o.status==='Waiting for companion' && o.meeting!=null && o.meeting<=s.now+8)));
   if (post==='maint') return false;
   return s.orders.some(o=>o.status==='Ordered' && (post==='bar')===(o.kind==='Bar'));
 }
@@ -298,7 +298,7 @@ const placeNames = {
   service:'Kitchen pass',kitchenPass:'Kitchen pass',passShelf:'Plating counter',passPickup:'Service pass',
   receiving:'Receiving bay',receivingLedger:'Receiving desk',loading:'Loading dock',coldStore:'Cold store',dryStore:'Dry pantry',prepBench:'Prep bench',
   washer:'Washer',dryer:'Dryer',linenCart:'Linen cart',linenHamper:'Linen hamper',bar:'Bar',barNorth:'North bar',barSouth:'South bar',barServe:'Bar counter',
-  wineCabinet:'Wine cabinet',buffetStation:'Buffet counter',diningCross:'Dining room',loungeAisle:'Reading lounge',lobbyFront:'Hotel lobby',
+  wineCabinet:'Wine cabinet',buffetStation:'Buffet counter',dining:'Dining room stand',diningCross:'Dining room',loungeAisle:'Reading lounge',lobbyFront:'Hotel lobby',
   bellCart:'Bellman cart',lobbyEast:'East lobby',lobbyGreet:'Hotel entrance',
   utilityBench:'Utility room',bridgeApex:'Creek footbridge',gardenBend:'East garden path',
   staffEastBench:'East garden bench',staffWestBench:'West garden bench',

@@ -11,7 +11,15 @@ export const dishes = {
   fizz:{name:'Citrus fizz',drink:'orange-juice'},
   wine:{name:'Sparkling house white',drink:'stemmed-flute'},
 };
-const menu={Breakfast:['croissant','tart','muffin'],Lunch:['sandwich','greens','nigiri'],Dinner:['roast','nigiri','greens'],Bar:['wine','fizz'],'Room service':['sandwich','roast','greens']};
+const menu={
+  Breakfast:['croissant','tart','muffin'],
+  'Morning café':['croissant','muffin','tart'],
+  Lunch:['sandwich','greens','nigiri'],
+  'Afternoon tea':['tart','muffin','sandwich','croissant'],
+  Dinner:['roast','nigiri','greens'],
+  Bar:['wine','fizz'],
+  'Room service':['sandwich','roast','greens'],
+};
 export function chooseDish(kind,guestNumber,day) {
   const options=menu[kind];
   return options[(guestNumber+day)%options.length];

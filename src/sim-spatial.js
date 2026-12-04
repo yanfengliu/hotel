@@ -138,8 +138,8 @@ export function computeSocialGaze(agents) {
       const guest = byStation.get(roomStationId)?.find(g => g.state === 'receivingTray');
       if (guest) { lookAt(a, guest); lookAt(guest, a); }
     }
-    // 3. Table service handoff.
-    if (a.state === 'handoff' && a.station?.endsWith('Serve')) {
+    // 3. Table service handoff, order taking, table check-ins, and check settlement.
+    if (['handoff', 'takeOrder', 'checkTable', 'collectCheck'].includes(a.state) && a.station?.endsWith('Serve')) {
       const seat = a.station.slice(0, -5);
       const diner = byStation.get(seat)?.[0];
       if (diner) { lookAt(a, diner); lookAt(diner, a); }

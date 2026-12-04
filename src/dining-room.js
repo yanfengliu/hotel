@@ -2,8 +2,12 @@ import * as T from 'three';
 import { dishes } from './dining-menu.js';
 
 const boards={
-  Breakfast:['croissant','tart','muffin'],Lunch:['sandwich','greens','nigiri'],
-  Dinner:['roast','nigiri','greens'],Bar:['wine','fizz'],
+  Breakfast:['croissant','tart','muffin'],
+  'Morning café':['croissant','muffin','tart'],
+  Lunch:['sandwich','greens','nigiri'],
+  'Afternoon tea':['tart','muffin','sandwich'],
+  Dinner:['roast','nigiri','greens'],
+  Bar:['wine','fizz'],
 };
 export function fitDiningRoom(group,{box,post}) {
   // Wainscot and a little brass picture light follow the actual kitchen wall,

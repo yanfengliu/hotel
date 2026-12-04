@@ -24,7 +24,7 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     economics:createEconomics(),
     openingReceivables:0,kitchen:createKitchen(),stock:{food:19,linen:6,soiledLinen:1},supply:null,washer:null,wages:0,
     metrics:{checkIns:0,checkOuts:0,meals:0,roomDeliveries:0,drinks:0,walkInCovers:0,walkInDeclined:0,roomsCleaned:0,deliveries:0,declined:0,shuttleBoardings:0,
-      covers:{Breakfast:0,Lunch:0,Dinner:0,Bar:0,'Room service':0}},
+      covers:{Breakfast:0,'Morning café':0,Lunch:0,'Afternoon tea':0,Dinner:0,Bar:0,'Room service':0}},
     deskQueue:[],bellQueue:[],vehicles:[],nextShuttle:409,nextThrough:397,
   };
   const lives=createLifeLog();

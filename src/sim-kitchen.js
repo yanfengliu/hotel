@@ -19,7 +19,7 @@ export const storeDetails = {
   cold:{name:'Cold store',station:'coldStore'}, dry:{name:'Dry pantry',station:'dryStore'},
 };
 const openingMix = {croissant:3,tart:4,muffin:4,sandwich:2,greens:1,nigiri:1,roast:1,fizz:1,wine:2};
-const parMix = {croissant:4,tart:4,muffin:4,sandwich:5,greens:6,nigiri:5,roast:5,fizz:3,wine:3};
+const parMix = {croissant:5,tart:5,muffin:5,sandwich:5,greens:5,nigiri:5,roast:5,fizz:3,wine:3};
 function quantities(mix) {
   const counts={};
   for (const [dish,servings] of Object.entries(mix)) {

@@ -503,12 +503,65 @@ function useWrenchAtStation(actor, t) {
   reach(actor, 'Left', 0.11, wy + 0.02, wz + 0.03, -0.68, -0.16, 0.20);
 }
 
+// Pocket leatherette server order pad & brass pen used while taking table orders or settling checks.
+let orderPadTemplate = null;
+function getOrderPad() {
+  if (!orderPadTemplate) {
+    const g = new T.Group();
+    g.name = 'server-order-pad';
+    const leather = new T.MeshStandardMaterial({ color: '#2b3b34', roughness: 0.72, flatShading: true });
+    const paper = new T.MeshStandardMaterial({ color: '#f6f0e0', roughness: 0.92, flatShading: true });
+    const brass = new T.MeshStandardMaterial({ color: '#c7a461', roughness: 0.36, metalness: 0.55, flatShading: true });
+    const back = new T.Mesh(new T.BoxGeometry(0.11, 0.16, 0.010), leather);
+    const sheet = new T.Mesh(new T.BoxGeometry(0.095, 0.145, 0.004), paper);
+    sheet.position.set(0, 0, 0.007);
+    const clip = new T.Mesh(new T.BoxGeometry(0.055, 0.014, 0.008), brass);
+    clip.position.set(0, 0.072, 0.008);
+    const pen = new T.Mesh(new T.CylinderGeometry(0.005, 0.004, 0.125, 6), brass);
+    pen.name = 'OrderPen';
+    pen.position.set(0.025, 0.015, 0.028);
+    pen.rotation.set(0.95, 0, -0.45);
+    g.add(back, sheet, clip, pen);
+    orderPadTemplate = g;
+  }
+  return orderPadTemplate.clone();
+}
+
+function writeOrderAtTable(actor, t) {
+  let pad = actor.object.getObjectByName('server-order-pad');
+  if (!pad) {
+    pad = getOrderPad();
+    actor.object.add(pad);
+  }
+  pad.visible = true;
+  const scribble = Math.sin(t * 7.2) * 0.016;
+  const line = Math.sin(t * 1.9) * 0.012;
+  // Step half a pace back from the chair rim and hold the order pad close to the chest
+  // so the server never crowds a seated guest's shoulder while taking an order.
+  plantStance(actor, 0.012, 0.018, -0.18, 0.02, 0.008);
+  rotate(actor, 'Spine', 0.05, 0.03);
+  rotate(actor, 'Chest', 0.02, -0.02);
+  rotate(actor, 'Neck', -0.03);
+  rotate(actor, 'Head', 0.14 + 0.05 * Math.sin(t * 1.4), 0.04 * Math.sin(t * 0.9));
+  const py = 1.09 + actor.surfaceOffset;
+  const pz = 0.08;
+  pad.position.set(0.11, py, pz);
+  pad.rotation.set(-0.68, 0.26, -0.08);
+  pad.updateMatrixWorld(true);
+  const pen = pad.getObjectByName('OrderPen');
+  if (pen) pen.position.set(0.016 + scribble, 0.01 + line, 0.022);
+  reach(actor, 'Left', 0.14, py - 0.03, pz - 0.01, -0.82, -0.18, 0.22);
+  reach(actor, 'Right', 0.08 + scribble, py + 0.02 + line, pz + 0.01, -0.78, 0.28, -0.24);
+}
+
 export function characterMotion(actor,pose,seconds,context,make) {
   hideCraftProps(actor);
   const menuCard = actor.object.getObjectByName('bistro-menu-card');
   if (menuCard) menuCard.visible = false;
   const wrench = actor.object.getObjectByName('mechanic-wrench');
   if (wrench) wrench.visible = false;
+  const orderPad = actor.object.getObjectByName('server-order-pad');
+  if (orderPad) orderPad.visible = false;
   const id = context.id ?? actor.object.name;
   if (actor.motionId !== id) {
     actor.motionId = id;
@@ -565,6 +618,11 @@ export function characterMotion(actor,pose,seconds,context,make) {
   }
   if(['oven','stockpot','pour','winePrep','polishGlass'].includes(context.workMethod) || (actor.object.name==='lounge-mixologist-bartender' && context.state==='wipeTable')){
     handleAtStation(actor,t,context); applySocialGaze(actor,context); return;
+  }
+  if(actor.object.name==='formal-dining-waiter' && (context.state==='takeOrder' || context.state==='collectCheck')){
+    writeOrderAtTable(actor,t);
+    applySocialGaze(actor,context);
+    return;
   }
   if(actor.object.name==='facility-maintenance-tech'){
     if(context.workMethod==='wrench'){ useWrenchAtStation(actor,t); applySocialGaze(actor,context); return; }

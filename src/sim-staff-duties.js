@@ -25,7 +25,7 @@ function servicePending(s, a) {
   }
   if (post === 'server') {
     const clearDue = Object.entries(s.tableClear || {}).some(([seat, v]) => !barSeats.includes(seat) && v.start != null);
-    return Boolean(clearDue || s.orders?.some(o => o.kind !== 'Bar' && ['Ordered', 'Preparing', 'Ready at pass', 'Collecting', 'Out for service'].includes(o.status)));
+    return Boolean(clearDue || s.orders?.some(o => o.kind !== 'Bar' && ['Seated', 'Taking order', 'Ordered', 'Preparing', 'Ready at pass', 'Collecting', 'Out for service'].includes(o.status)));
   }
   if (post === 'bar') {
     const clearDue = Object.entries(s.tableClear || {}).some(([seat, v]) => barSeats.includes(seat) && v.start != null && v.start + 0.65 <= s.now);
@@ -224,7 +224,7 @@ export function abortStaffDuty(s, a) {
   // When preempted by real work, non-desk staff switch to idle immediately from their current position
   // only if a task is immediately dispatchable (not a still-cooking order for the server).
   const serverImmediate = a.post === 'server' && (
-    s.orders?.some(o => ['Ready at pass', 'Collecting', 'Out for service'].includes(o.status)) ||
+    s.orders?.some(o => ['Seated', 'Taking order', 'Ready at pass', 'Collecting', 'Out for service'].includes(o.status)) ||
     Object.entries(s.tableClear || {}).some(([seat, v]) => !barSeats.includes(seat) && v.start != null && v.start + 0.65 <= s.now)
   );
   if (a.post !== 'front' && (a.post !== 'server' ? servicePending(s, a) : serverImmediate)) {

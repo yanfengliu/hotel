@@ -14,14 +14,19 @@ const locals = [
 // The first booking numbers preserve each regular’s menu rotation on opening day.
 const usualOrder = [8,9,11,12,13,14,15,16,17,18,19,23,24,25,26,27,28,29,30,31];
 const localAppointments = new Map([
-  [446,0],[468,1],[501,2],[528,3],[560,4],[725,5],[738,6],[755,7],[773,8],[788,9],[810,10],
+  [446,0],[468,1],[501,2],[528,3],[560,4],
+  [610,15],[628,16],[636,17],[695,18],
+  [725,5],[738,6],[755,7],[773,8],[788,9],[810,10],
+  [860,4],[895,7],[922,8],[932,9],[962,10],[1015,19],
   [1040,11],[1060,12],[1090,13],[1105,14],[1125,15],[1142,16],[1155,17],[1174,18],[1193,19],
   [1221,0],[1270,1],[1305,12],
 ]);
-const companions = new Map([[501,3],[528,2],[725,6],[738,5],[1090,14],[1105,13]]);
+const companions = new Map([[501,3],[528,2],[628,17],[636,16],[725,6],[738,5],[922,9],[932,8],[1090,14],[1105,13]]);
 const byPurpose = {
   Breakfast: ['Eating before opening the shop',8],
+  'Morning café': ['Stopping in for coffee and a pastry',10],
   Lunch: ['Taking a lunch break from work',10],
+  'Afternoon tea': ['Meeting for afternoon tea and pastry',12],
   Dinner: ['Dining in the neighbourhood after work',18],
   Bar: ['Stopping for a drink on the way home',11],
 };

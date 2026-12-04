@@ -86,7 +86,7 @@ export function advanceCook(s,worker,isBar,menu,serve) {
     }
     worker.task=order.id;
     order.status=isBar?'Mixing':'Preparing';
-    order.readyAt=s.now+menu[order.kind].prep;
+    order.readyAt=Math.max(s.now+1.4, (order.seatedAt ?? s.now)+menu[order.kind].prep);
     fetchNext(worker,order,isBar);
     return;
   }

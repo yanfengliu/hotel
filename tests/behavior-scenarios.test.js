@@ -597,3 +597,57 @@ test('Scenario L1: Maintenance Technician performs full-property rounds with wre
   assert.equal(techObj.getObjectByName('receiving-ledger')?.visible, true, 'Supplier driver must hold manifest clipboard at hatch');
   releaseModel(techObj);
 });
+
+test('Scenario M1: server physically takes table orders with notepad, checks on tables, collects checks, and watches dining floor', async t => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  const seen = {
+    takeOrder: false,
+    checkTable: false,
+    collectCheck: false,
+    diningPost: false,
+  };
+  for (let i = 0; i < 2880; i++) {
+    const snap = sim.snapshot({ details: false });
+    const srv = snap.agents.find(a => a.role === 'Server');
+    if (srv) {
+      if (srv.state === 'takeOrder') seen.takeOrder = true;
+      if (srv.state === 'checkTable') seen.checkTable = true;
+      if (srv.state === 'collectCheck') seen.collectCheck = true;
+      if (srv.state === 'idle' && srv.station === 'dining') seen.diningPost = true;
+    }
+    sim.advance(0.5);
+  }
+  for (const [k, ok] of Object.entries(seen)) assert.ok(ok, 'Missing server dining-floor milestone: ' + k);
+
+  t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(new URL('../public/' + url.slice(2), import.meta.url))));
+  await loadModels(['formal-dining-waiter']);
+  const waiter = makeModel('formal-dining-waiter', { height: 1.70 });
+  poseModel(waiter, 'work', 1.4, { id: 'server', role: 'Server', state: 'takeOrder', station: 'table1Serve' });
+  assert.equal(waiter.getObjectByName('server-order-pad')?.visible, true, 'Order pad must show while taking order');
+  poseModel(waiter, 'work', 1.4, { id: 'server', role: 'Server', state: 'collectCheck', station: 'table1Serve' });
+  assert.equal(waiter.getObjectByName('server-order-pad')?.visible, true, 'Order pad must show while settling check');
+  poseModel(waiter, 'idle', 1.4, { id: 'server', role: 'Server', state: 'idle', station: 'dining' });
+  assert.equal(waiter.getObjectByName('server-order-pad')?.visible, false, 'Order pad must hide when idle');
+  releaseModel(waiter);
+});
+
+test('Scenario M2: Morning Café and Afternoon Tea eliminate the daytime ordering drought', () => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  const daytimeHours = new Map();
+  for (let i = 0; i < 2880; i++) {
+    const m = 490 + i * 0.5;
+    const h = Math.floor((m % 1440) / 60);
+    const snap = sim.snapshot({ details: false });
+    if (h >= 8 && h <= 20) {
+      const seated = snap.agents.filter(a => a.pose === 'sit' && a.station?.startsWith('table')).length;
+      daytimeHours.set(h, Math.max(daytimeHours.get(h) || 0, seated));
+    }
+    sim.advance(0.5);
+  }
+  const final = sim.snapshot();
+  assert.ok(final.metrics.covers['Morning café'] >= 3, 'Expected Morning café covers, got ' + final.metrics.covers['Morning café']);
+  assert.ok(final.metrics.covers['Afternoon tea'] >= 4, 'Expected Afternoon tea covers, got ' + final.metrics.covers['Afternoon tea']);
+  for (let h = 8; h <= 20; h++) {
+    assert.ok((daytimeHours.get(h) || 0) >= 1, 'Expected seated diners during daytime hour ' + h + ':00');
+  }
+});

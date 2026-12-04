@@ -59,7 +59,7 @@ point('coldStore',-15.23,-1.18,{facing:Math.PI}); point('dryStore',-13.75,-.48,{
 point('prepBench',-12.78,-.48,{facing:0}); point('passShelf',-12.07,-.48,{facing:0});
 point('passPickup',-11.53,-.30,{facing:-Math.PI/2});
 point('serviceHall',-11.3,-3.9); point('serviceDoor',-11.3,-2.55);
-point('kitchenPass',-11.3,.56); point('dining',-11.3,1.56);
+point('kitchenPass',-11.3,.56); point('dining',-11.3,1.56,{facing:0});
 point('bar',-4.9,.02,{facing:-Math.PI/2}); point('barNorth',-4.9,-1.05,{facing:-Math.PI/2}); point('barSouth',-4.9,.99,{facing:-Math.PI/2});
 point('barSeat',-7.09,.02,{facing:Math.PI/2,sitAt:{x:-6.5,z:.02,y:.29}});
 point('barSeatNorth',-7.09,-1.05,{facing:Math.PI/2,sitAt:{x:-6.5,z:-1.05,y:.29}});

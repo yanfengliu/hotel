@@ -4,7 +4,7 @@ import { advanceTown, leaveForTown, roomActivity, updateDay } from './sim-itiner
 import { advanceRoomHabit, localVisit, offerRoomHabit } from './guest-habits.js';
 import { deskAvailable, deskWorker } from './sim-staff-life.js';
 import { curbPlaces, stations } from './layout.js';
-import { advanceGardenStroll, offerGardenStroll, shuttleWaitExpired } from './sim-behavior.js';
+import { advanceGardenStroll, guestHash, offerGardenStroll, shuttleWaitExpired } from './sim-behavior.js';
 import { claimWaitSlot, deskOverflowSlots, diningWaitSlots, releaseWaitSlot } from './sim-spatial.js';
 import { bookingWillingness, maybeMinibarRefreshment, pickReadySuite, recordExperience, suiteTier } from './sim-economics.js';
 
@@ -85,7 +85,17 @@ function loungeSeat(s) {
 export function dropIn(s,kind) {
   const visit=localVisit(s.now,kind);
   if (s.guests.some(g=>!g.left && g.localId===visit.localId)) return;
-  const a=guest(s,'streetExit');
+  let a;
+  if (kind === 'Morning café' || kind === 'Afternoon tea') {
+    s.cafeId = (s.cafeId || 0) + 1;
+    const speed = 54 + guestHash(visit.menuPreference ?? s.cafeId, Math.floor(s.now / DAY), 79) * 16;
+    a = person('c' + s.cafeId, visit.name, 'Diner', guestModels[visit.wardrobe], 'streetExit', speed);
+    a.number = 500 + s.cafeId;
+    a.folio = 0; a.room = null; a.order = null; a.seat = null; a.meals = new Set(); a.lastServed = -Infinity;
+    s.guests.push(a);
+  } else {
+    a = guest(s,'streetExit');
+  }
   Object.assign(a, visit);
   a.model=guestModels[visit.wardrobe];
   a.role='Diner';a.visitKind=kind;a.waitAt=s.now;
