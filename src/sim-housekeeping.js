@@ -148,6 +148,7 @@ export function advanceLaundry(s) {
   }
   const worker = s.staff.cleaner;
   if (!worker.duty || worker.moving) return;
+  if (worker.state === 'returnStaff') finish(worker);
   const room = worker.task && s.rooms.find(r=>r.id===worker.task);
   if (room) { cleanRoom(s, worker, room); return; }
   if (worker.stayoverRoom) {
@@ -180,6 +181,8 @@ export function advanceLaundry(s) {
       if (stayover) {
         worker.stayoverRoom = stayover.id;
         move(worker, 'room'+stayover.id+'Bed', 'toStayoverBed', 'Refreshing stayover room '+stayover.id);
+      } else if (worker.station !== 'laundry') {
+        move(worker, 'laundry', 'returnStaff', 'Returning to the laundry station');
       }
     }
   }

@@ -100,7 +100,7 @@ export function advanceTraffic(s) {
   }
   if(s.supply?.stage==='Ordered' && s.now>=s.supply.eta &&
     !s.vehicles.some(v=>v.kind==='supplier' || (v.kind==='trafficEast' && Math.abs(v.x)<24.8) || (v.kind==='shuttle' && v.state==='inbound')) &&
-    !pedestriansAtDriveway(s.guests)) {
+    !pedestriansAtDriveway([...s.guests, ...(s.employees || [])])) {
     vehicle(s,'supplier',vehicleRoutes.supplierIn);s.supply.stage='In transit';
   }
   for(const v of s.vehicles) {

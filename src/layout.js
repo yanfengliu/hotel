@@ -113,6 +113,10 @@ connect('curbAisle6','eastPavementTurn','eastPromenade','eastTreeWalk','townEast
 point('westPavementTurn',-5.72,9.56); point('westPromenade',-6.64,10.97);
 point('drivewayCrossing',-20.14,10.75); point('townWest',-154,10.67);
 connect('curbAisle4','westPavementTurn','westPromenade','drivewayCrossing','townWest');
+// Staff cycle parking strip along the west exterior wall, clear of the parked bikes and service lane.
+point('bikeRack',-18.25,2.40,{facing:Math.PI/2});
+point('westCycleCorner',-18.25,10.75);
+connect('loading','bikeRack','westCycleCorner','drivewayCrossing');
 // The outdoor teak benches face the hedge. Approach around the end of each bench.
 for (const [id,x,aisle,side] of [['staffEastBench',8.5,'eastTreeWalk',-1],['staffWestBench',-8.9,'westPromenade',1]]) {
   point(id+'End',x+side*1.39,9.05);
@@ -176,7 +180,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const edges=[];
 for(const [id,adj] of links) for(const next of adj) if(id<next) edges.push([id,next]);
 const staffStations = new Set(['coldStore','dryStore','prepBench','passShelf','passPickup','kitchenPass','service','kitchen','kitchenAisle','receiving','receivingLedger','kitchenExit','loading','serviceDoor','laundryDoor','laundry','bar','barNorth','barSouth','barServe','reception','receptionBack']);
-for(const id of ['washer','dryer','linenCart','linenHamper','laundryAisle'])staffStations.add(id);
+for(const id of ['washer','dryer','linenCart','linenHamper','laundryAisle','bikeRack','westCycleCorner'])staffStations.add(id);
 const publicEdges = edges.filter(([a,b]) => !staffStations.has(a) && !staffStations.has(b));
 
 function project(p,a,b) {

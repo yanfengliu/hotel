@@ -166,6 +166,9 @@ export function advanceMeals(s) {
   const bartender=s.staff.bar;
   advanceCook(s,bartender,true,menu,serve);
   if(bartender.duty && !bartender.moving)advanceClearing(s,bartender,true);
+  if(bartender.duty && !bartender.moving && bartender.state==='idle' && bartender.station!=='bar') {
+    send(bartender,'bar','returnStaff','Returning to the centre of the bar');
+  }
   const server=s.staff.server;
   if(!server.duty || server.moving)return;
   if(server.state==='pickup') {

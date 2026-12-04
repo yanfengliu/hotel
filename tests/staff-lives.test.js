@@ -24,7 +24,7 @@ test('each named employee travels, works and rests under one identity over succe
         if(past && !past.onSite) assert.equal(a.paidMinutes,past.paidMinutes);
       } else {
         assert.equal(actor.name,a.name);
-        if(past && !past.onSite) assert.ok(actor.x>70,'clock-ins start at the edge of town');
+        if(past && !past.onSite) assert.ok(Math.abs(actor.x)>70,'clock-ins start at the edge of town');
         if(actor.state==='onBreak') {
           assert.equal(actor.pose,'sit');
           assert.equal(actor.station.startsWith('staff'),true);

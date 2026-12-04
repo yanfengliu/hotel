@@ -65,16 +65,23 @@ function fetchNext(worker,order,isBar) {
 
 export function advanceCook(s,worker,isBar,menu,serve) {
   if(!worker.duty || worker.moving)return;
+  if(worker.state==='returnStaff') hold(worker,'idle',isBar?'Tending the bar':'Checking the kitchen tickets',0);
   if(!isBar) {
     if(crateWork(s,worker))return;
     if(advanceBatch(s,worker,s.orders.some(o=>o.status==='Ordered' && o.kind!=='Bar')))return;
   }
   if(worker.state==='idle') {
     const order=s.orders.find(o=>o.status==='Ordered' && (o.kind==='Bar')===isBar);
-    if(!order)return;
+    if(!order) {
+      if(!isBar && worker.station!=='kitchen') send(worker,'kitchen','returnStaff','Returning to the kitchen range');
+      return;
+    }
     if(!isBar){
       const place=nextPassPlace(s.orders);
-      if(place===undefined)return;
+      if(place===undefined) {
+        if(worker.station!=='kitchen') send(worker,'kitchen','returnStaff','Returning to the kitchen range');
+        return;
+      }
       order.passPlace=place;
     }
     worker.task=order.id;

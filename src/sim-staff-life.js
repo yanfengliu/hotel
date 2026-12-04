@@ -7,7 +7,7 @@ const standby = {
   server:'Watching the pass and dining room', bar:'Tending the bar', porter:'Checking the receiving ledger',
 };
 const breakSeats = ['staffEastBench','staffWestBench'];
-const exit = 'townEast';
+const staffGate = profile => profile.commute === 'Cycle' ? 'townWest' : 'townEast';
 
 function startShift(a, start) {
   a.shiftStart = start;
@@ -21,8 +21,9 @@ export function initializeStaff(s) {
     const {id,name,post} = profile, position = posts[post];
     const start = shiftAt(s.now,profile);
     const working = s.now-start < profile.hours;
-    const a = person(id,name,position.role,position.model,working?position.home:exit,post==='cleaner'?48:65);
+    const a = person(id,name,position.role,position.model,working?position.home:staffGate(profile),post==='cleaner'?48:65);
     a.profile=profile; a.post=post; a.onSite=working; a.duty=working; a.paid=working;
+    a.bikeParked=profile.commute==='Cycle' && working;
     a.lastLeft=null; a.workMinutes=0; a.breakMinutes=0;
     startShift(a,working?start:start-DAY);
     if (!working) hold(a,'off','Off duty',0);
@@ -73,7 +74,11 @@ function needsOvertime(s,a) {
 
 function release(s,a) {
   a.paid=false; a.duty=false;
-  send(a,exit,'offShift','Walking to the '+(a.profile.commute==='Bus'?'bus stop':a.profile.commute==='Cycle'?'cycle parking':'neighborhood'));
+  if (a.profile.commute==='Cycle') {
+    send(a,'bikeRack','offShift','Walking to the cycle parking');
+  } else {
+    send(a,staffGate(a.profile),'offShift','Walking to the '+(a.profile.commute==='Bus'?'bus stop':'neighborhood'));
+  }
   note(s,'staff',a.name+' clocked out');
 }
 
@@ -205,14 +210,42 @@ function advanceEmployee(s,a) {
     const next=shiftAt(s.now+profile.early,profile);
     if (next<=a.shiftStart || s.now>next+profile.hours) return;
     startShift(a,next); a.onSite=true;
-    send(a,posts[a.post].handover,'arrivingStaff','Walking in for the '+a.role.toLowerCase()+' shift');
+    if (profile.commute==='Cycle') {
+      a.bikeParked=false;
+      send(a,'bikeRack','arrivingStaff','Cycling in to the staff bike rack');
+    } else {
+      send(a,posts[a.post].handover,'arrivingStaff','Walking in for the '+a.role.toLowerCase()+' shift');
+    }
     return;
   }
   if (a.state==='offShift') {
-    if (!a.moving) { a.onSite=false; a.lastLeft=s.now; hold(a,'off','Off duty',0); }
+    if (a.moving) return;
+    if (profile.commute==='Cycle' && a.station==='bikeRack' && a.bikeParked) {
+      if (a.pose!=='work') {
+        hold(a,'offShift','Unlocking bicycle at the rack',0.25,'work');
+        return;
+      }
+      a.remaining-=STEP;
+      if (a.remaining>1e-6) return;
+      a.bikeParked=false;
+      send(a,'townWest','offShift','Cycling home to '+profile.neighborhood);
+      return;
+    }
+    a.onSite=false; a.lastLeft=s.now; hold(a,'off','Off duty',0);
     return;
   }
   if (a.state==='arrivingStaff' && !a.moving) {
+    if (profile.commute==='Cycle' && a.station==='bikeRack') {
+      if (!a.bikeParked) {
+        a.bikeParked=true;
+        hold(a,'arrivingStaff','Parking and locking bicycle at the rack',0.25,'work');
+        return;
+      }
+      a.remaining-=STEP;
+      if (a.remaining>1e-6) return;
+      send(a,posts[a.post].handover,'arrivingStaff','Walking in for the '+a.role.toLowerCase()+' shift');
+      return;
+    }
     a.paid=true;
     hold(a,'readyStaff','Checking in and reading the shift notes',0);
   }
@@ -260,7 +293,8 @@ const placeNames = {
   service:'Kitchen pass',kitchenPass:'Kitchen pass',passShelf:'Plating counter',passPickup:'Service pass',
   receiving:'Receiving bay',receivingLedger:'Receiving desk',loading:'Loading dock',coldStore:'Cold store',dryStore:'Dry pantry',prepBench:'Prep bench',
   washer:'Washer',dryer:'Dryer',linenCart:'Linen cart',linenHamper:'Linen hamper',bar:'Bar',barNorth:'North bar',barSouth:'South bar',barServe:'Bar counter',
-  staffEastBench:'East garden bench',staffWestBench:'West garden bench',townEast:'Town pavement',
+  staffEastBench:'East garden bench',staffWestBench:'West garden bench',
+  bikeRack:'Staff cycle parking',westCycleCorner:'West service path',townEast:'Town pavement',townWest:'West town pavement',
 };
 
 function workLocation(a) {

@@ -163,15 +163,19 @@ export function computeSocialGaze(agents) {
   }
 }
 
+export function isReceivingBusyForChef(s) {
+  const chef = s.staff?.chef;
+  if (!chef) return false;
+  return Boolean(
+    chef.dest === 'receiving' ||
+    chef.station === 'receiving' ||
+    s.kitchen?.lots?.some(l => l.location === 'receiving' || l.location === 'assigned'),
+  );
+}
+
 // Helper for checking whether a porter should yield the receiving bench to the chef.
 export function shouldPorterYieldReceiving(s, porter) {
   if (!porter || porter.moving || porter.state !== 'idle' || porter.station !== 'receiving') return false;
   if (s.supply?.stage === 'At loading dock' || s.supply?.stage === 'Receiving') return false;
-  const chef = s.staff?.chef;
-  if (!chef) return false;
-  const chefNeedsReceiving =
-    chef.dest === 'receiving' ||
-    chef.station === 'receiving' ||
-    s.kitchen?.lots?.some(l => l.location === 'receiving' || l.location === 'assigned');
-  return Boolean(chefNeedsReceiving && stations.receivingLedger);
+  return Boolean(isReceivingBusyForChef(s) && stations.receivingLedger);
 }

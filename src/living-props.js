@@ -381,7 +381,7 @@ export function createLivingProps(scene, makeModel, staticFurnishings = []) {
       if (!chef && a.role === 'Chef') chef = a;
       for (let j = 0; j < staffBikes.length; j++) {
         if (staffBikes[j].id === a.id) {
-          staffBikes[j].bike.visible = a.state !== 'arrivingStaff' && a.state !== 'offShift';
+          staffBikes[j].bike.visible = a.bikeParked ?? (a.state !== 'arrivingStaff' && a.state !== 'offShift');
         }
       }
     }

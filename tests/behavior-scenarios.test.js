@@ -343,3 +343,60 @@ test('Scenario G: every menu dish and prep batch uses accurate workMethod and mu
   }
   for (const [k, ok] of Object.entries(seen)) assert.ok(ok, 'Missing full-day culinary/bar phase: ' + k);
 });
+
+test('Scenario H1: staff return to their home stations instead of getting stranded idle at sub-stations', () => {
+  const sim = createSimulation(147, { startMinute: 490 });
+  const cur = { chef: 0, cleaner: 0, bar: 0, porterLedger: 0 };
+  const max = { chef: 0, cleaner: 0, bar: 0, porterLedger: 0 };
+  for (let i = 0; i < 7200; i++) {
+    const snap = sim.snapshot({ details: false });
+    const chef = snap.agents.find(a => a.role === 'Chef');
+    const cleaner = snap.agents.find(a => a.role === 'Housekeeper');
+    const bar = snap.agents.find(a => a.role === 'Bartender');
+    const porter = snap.agents.find(a => a.role === 'Porter');
+    const check = (key, hit) => {
+      cur[key] = hit ? cur[key] + 0.2 : 0;
+      if (cur[key] > max[key]) max[key] = cur[key];
+    };
+    check('chef', chef?.state === 'idle' && !chef.moving && ['coldStore', 'dryStore', 'passShelf', 'receiving'].includes(chef.station));
+    check('cleaner', cleaner?.state === 'idle' && !cleaner.moving && ['washer', 'dryer', 'linenCart', 'linenHamper'].includes(cleaner.station));
+    check('bar', bar?.state === 'idle' && !bar.moving && ['barNorth', 'barSouth'].includes(bar.station));
+    check('porterLedger', porter?.state === 'idle' && !porter.moving && porter.station === 'receivingLedger');
+    sim.advance(0.2);
+  }
+  assert.ok(max.chef <= 0.4, 'Chef stayed idle at sub-station for ' + max.chef.toFixed(1) + 'm continuously');
+  assert.ok(max.cleaner <= 0.4, 'Housekeeper stayed idle at sub-station for ' + max.cleaner.toFixed(1) + 'm continuously');
+  assert.ok(max.bar <= 0.4, 'Bartender stayed idle at bar wing for ' + max.bar.toFixed(1) + 'm continuously');
+  assert.ok(max.porterLedger <= 6.0, 'Porter stayed idle at receivingLedger for ' + max.porterLedger.toFixed(1) + 'm continuously');
+});
+
+test('Scenario H2: cycling staff commute via the west bicycle rack and park/unlock their bikes there', () => {
+  const sim = createSimulation(147, { startMinute: 855 });
+  let sawWalkToBikeWithBikeParked = false;
+  let sawUnlockAtBikeRack = false;
+  let sawRideWestAfterUnlock = false;
+  let sawArriveWestUnparked = false;
+  let sawLockAtBikeRack = false;
+
+  // Watch Leo Park (chef, Cycle) clock out around 14:30 (870) and Sage Tran (server-late, Cycle) arrive around 14:35 (875).
+  for (let i = 0; i < 350; i++) {
+    const snap = sim.snapshot({ details: false });
+    const leo = snap.agents.find(a => a.id === 'chef');
+    const sage = snap.agents.find(a => a.id === 'server-late');
+    if (leo?.state === 'offShift') {
+      if (leo.moving && leo.destination === 'bikeRack' && leo.bikeParked) sawWalkToBikeWithBikeParked = true;
+      if (!leo.moving && leo.station === 'bikeRack' && leo.pose === 'work') sawUnlockAtBikeRack = true;
+      if (leo.moving && leo.destination === 'townWest' && !leo.bikeParked && leo.x < -19) sawRideWestAfterUnlock = true;
+    }
+    if (sage?.state === 'arrivingStaff') {
+      if (sage.moving && sage.destination === 'bikeRack' && !sage.bikeParked && sage.x < -19) sawArriveWestUnparked = true;
+      if (!sage.moving && sage.station === 'bikeRack' && sage.bikeParked && sage.pose === 'work') sawLockAtBikeRack = true;
+    }
+    sim.advance(0.1);
+  }
+  assert.ok(sawWalkToBikeWithBikeParked, 'Leo must walk to bikeRack while his bike stays visibly parked');
+  assert.ok(sawUnlockAtBikeRack, 'Leo must unlock his bike at the west bikeRack');
+  assert.ok(sawRideWestAfterUnlock, 'Leo must ride west toward townWest after unlocking (bike no longer in rack)');
+  assert.ok(sawArriveWestUnparked, 'Sage must arrive from townWest with no bike parked yet');
+  assert.ok(sawLockAtBikeRack, 'Sage must lock her bike at the west bikeRack before walking inside');
+});

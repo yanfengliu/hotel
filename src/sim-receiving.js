@@ -1,7 +1,7 @@
 import { STEP, hold, send, note, post } from './sim-motion.js';
 import { releaseSupplier } from './sim-drivers.js';
 import { receiveCrate, recordKitchen } from './sim-kitchen.js';
-import { shouldPorterYieldReceiving } from './sim-spatial.js';
+import { isReceivingBusyForChef, shouldPorterYieldReceiving } from './sim-spatial.js';
 
 const nextCase=load=>load.crates.find(lot=>lot.location==='van');
 function nextTrip(s,porter) {
@@ -24,10 +24,13 @@ function nextTrip(s,porter) {
 }
 
 export function advanceReceiving(s,porter) {
+  if(porter.state==='returnStaff') hold(porter,'idle','Checking the receiving ledger',0);
   const load=s.supply;
   if(!load) {
     if(shouldPorterYieldReceiving(s,porter)) {
       send(porter,'receivingLedger','returnStaff','Stepping aside while the chef inspects the crate');
+    } else if(porter.state==='idle' && porter.station==='receivingLedger' && !isReceivingBusyForChef(s)) {
+      send(porter,'receiving','returnStaff','Returning to the receiving bay');
     }
     return;
   }
@@ -40,6 +43,8 @@ export function advanceReceiving(s,porter) {
         send(porter,'loading','atDock','Meeting the supplier');
       } else if(shouldPorterYieldReceiving(s,porter)) {
         send(porter,'receivingLedger','returnStaff','Stepping aside while the chef inspects the crate');
+      } else if(porter.station==='receivingLedger' && !isReceivingBusyForChef(s)) {
+        send(porter,'receiving','returnStaff','Returning to the receiving bay');
       }
       break;
     case 'atDock':
