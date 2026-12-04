@@ -394,18 +394,21 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
       }
     }
 
-    // 2. Suite occupied luggage (moves beside the guest while actively packing for checkout) + dirty-room cue.
-    const packingRooms = new Set((snapshot.agents || []).filter(a => a.state === 'packing' && a.room).map(a => a.room));
+    // 2. Suite occupied luggage (moves right in front of the guest while packing for checkout) + dirty-room cue.
+    const packingByRoom = new Map();
+    for (const a of snapshot.agents || []) {
+      if (a.state === 'packing' && a.room) packingByRoom.set(a.room, a);
+    }
     for (const r of snapshot.rooms || []) {
       const bag = suiteCases.get(r.id);
       if (bag) {
         bag.visible = r.status === 'occupied';
-        if (bag.visible && packingRooms.has(r.id)) {
-          const roomDef = rooms.find(rm => rm.id === r.id);
-          if (roomDef) {
-            bag.position.set(roomDef.x - 0.36, 0.04, -7.82);
-            bag.rotation.y = 0.45;
-          }
+        const packer = bag.visible ? packingByRoom.get(r.id) : null;
+        if (packer) {
+          const fx = Math.sin(packer.facing || 0);
+          const fz = Math.cos(packer.facing || 0);
+          bag.position.set(packer.x + fx * 0.44, 0.04, packer.z + fz * 0.44);
+          bag.rotation.y = (packer.facing || 0) + Math.PI;
         } else if (bag.userData.homePos) {
           bag.position.copy(bag.userData.homePos);
           bag.rotation.y = bag.userData.homeRotY;

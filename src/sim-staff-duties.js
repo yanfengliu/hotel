@@ -222,8 +222,12 @@ export function abortStaffDuty(s, a) {
   a.workMethod = null;
   const home = posts[a.post].home;
   // When preempted by real work, non-desk staff switch to idle immediately from their current position
-  // so their domain handler routes them straight to the job without a wasted detour to home.
-  if (a.post !== 'front' && servicePending(s, a)) {
+  // only if a task is immediately dispatchable (not a still-cooking order for the server).
+  const serverImmediate = a.post === 'server' && (
+    s.orders?.some(o => ['Ready at pass', 'Collecting', 'Out for service'].includes(o.status)) ||
+    Object.entries(s.tableClear || {}).some(([seat, v]) => !barSeats.includes(seat) && v.start != null && v.start + 0.65 <= s.now)
+  );
+  if (a.post !== 'front' && (a.post !== 'server' ? servicePending(s, a) : serverImmediate)) {
     a.moving = false;
     a.path = [];
     hold(a, 'idle', 'On duty', 0);
