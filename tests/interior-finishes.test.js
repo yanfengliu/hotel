@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { Group, Matrix4, Vector3 } from 'three';
 import { loadModels, makeModel } from '../src/assets.js';
 import { makeFloorPbr } from '../src/interior-materials.js';
-import { fitWallLights, receptionLights, suiteLight } from '../src/interior-lights.js';
+import { fitWallLights, hallLights, receptionLights, suiteLight, suitePlaque } from '../src/interior-lights.js';
 import { rooms } from '../src/layout.js';
 
 test('polished marble and parquet use matched color, relief and roughness at every joint',()=>{
@@ -28,15 +28,21 @@ test('polished marble and parquet use matched color, relief and roughness at eve
   }
 });
 
-test('turning each suite light off and back on affects both its diffuser and spill, leaving reception lit',()=>{
+test('each suite switch controls its diffuser and spill while reception and room numbers stay lit',()=>{
   const group=new Group(), switchLights=fitWallLights(group,{box:()=>{}});
   assert.equal(group.children.length,2);
+  assert.equal(hallLights.length,rooms.length);
+  for(const [i,room] of rooms.entries()){
+    const plaque=suitePlaque(room),fixture=hallLights[i];
+    assert.equal(fixture.x,plaque.x);
+    assert.ok(fixture.y>plaque.y+.35 && fixture.y<2.1 && fixture.z>plaque.z);
+  }
   const check=new Matrix4(), point=new Vector3();
   for(const room of rooms){
     switchLights(new Set([room.id]));
     for(const mesh of group.children){
-      assert.equal(mesh.count,rooms.length+receptionLights.length);
-      const lights=[...rooms.map(suiteLight),...receptionLights];
+      assert.equal(mesh.count,rooms.length+receptionLights.length+hallLights.length);
+      const lights=[...rooms.map(suiteLight),...receptionLights,...hallLights];
       for(const [i,light] of lights.entries()){
         mesh.getMatrixAt(i,check);
         if(i<rooms.length && rooms[i]!==room)assert.equal(check.determinant(),0);

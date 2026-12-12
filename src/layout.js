@@ -34,8 +34,13 @@ for (const r of rooms) {
   const pre = 'room'+r.id;
   const {bed,chair,bedside,mattressTop,sleepAt}=getSuiteLayout(r);
   point(pre+'Hall',r.x-.72,-3.9);
-  point(pre+'Door',r.x-.72,-5.13,{ facing: Math.PI });
-  point(pre,r.x-.72,-6.32,{ facing: Math.PI });
+  // Wait with a loaded tray clear of the closed leaf. The Door mark is
+  // reached only after the resident has walked up to accept the tray.
+  point(pre+'Knock',r.x-.72,-4.37,{facing:Math.PI});
+  // Keep the resident behind the inward swing, facing the hall. The server
+  // takes a short step over the sill so the tray is still within reach.
+  point(pre+'Door',r.x-.72,-5.31,{facing:Math.PI});
+  point(pre,r.x-.72,-6.50,{facing:0});
   point(pre+'Aisle',r.x-.72,-7.43);
   point(pre+'Chair',chair.x,chair.z,{facing:chair.ry});
   connect(pre+'Aisle',pre+'Chair');
@@ -47,7 +52,7 @@ for (const r of rooms) {
   point(pre+'Bedside',bedside.x,bed.z+1.60);
   point(pre+'Bed',bedside.x,bedside.z,{ y:mattressTop-.04, facing:bedside.facing, sleepAt });
   point(pre+'Nook',bedside.x,-10.75,{ facing: Math.PI });
-  connect(pre+'Hall',pre+'Door',pre,pre+'Aisle',pre+'Bedside',pre+'Bed',pre+'Nook');
+  connect(pre+'Hall',pre+'Knock',pre+'Door',pre,pre+'Aisle',pre+'Bedside',pre+'Bed',pre+'Nook');
 }
 point('streetExit',23.4,10.7); point('sidewalkPass',15.9,10.7);
 point('entry',0,7.58); point('curb',0,10.85); point('lobby',0,3.88);

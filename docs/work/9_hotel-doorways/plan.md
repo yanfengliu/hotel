@@ -20,13 +20,13 @@ Fit architectural layers to their physical extents and measure actual rendered s
 ## Acceptance criteria
 
 - [x] No competing exposed wall finishes or overlapping floor materials at adjoining boundaries.
-- [ ] Full-height doors fit their openings, swing or slide clear and respect privacy and handoffs.
+- [x] Full-height doors fit their openings, swing or slide clear and respect privacy and handoffs.
 - [ ] Check the annotated views, an orbit and the full hotel. Pass project checks and follow the hosted run.
 
 ## Implementation steps
 
 - [x] Reproduce the joins, correct them and test the shared geometry.
-- [ ] Fit full-height doors and exercise them from both sides.
+- [x] Fit full-height doors and exercise them from both sides.
 - [ ] Verify, review and deliver on main.
 
 ## Outcome
@@ -34,3 +34,5 @@ Fit architectural layers to their physical extents and measure actual rendered s
 Started from `d740dfb641f80facec37f4959fa1963830c7e004`.
 
 The new tests reproduced the marked overlap and six pairs of floor faces. After fitting the courses and floor boundaries, the tests pass and the kitchen return is clean in close views from the restaurant and kitchen.
+
+The original visible guest leaves failed at eye height and a loaded server waited inside the swing. All suites now have panelled doors, lit numbers and adjoining plaster returns. Visitors stop outside until answered. The clearance checks also exposed the cart's shortcut through the kitchen and the way it pivoted across a jamb. Luggage now takes the public hall and the cart follows the turns. The traffic tests follow both legs for all suites, including the handoff, simultaneous motion of people and doors, and privacy at the basin.

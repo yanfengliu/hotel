@@ -1,5 +1,9 @@
 # Defect register
 
+## The entrance to room 102 looked like a gate
+
+The cutaway drew a 99 cm guest door and supplied a head-height silhouette only to the shadow map. Other doors were low too. The visible leaves and casings now fill the openings. Tests trace them from both sides, including glazing, check clearance with moving people and luggage, and require the knock, answer and handoff to happen on the correct sides of the door.
+
 ## Wall finishes flickered at doorways
 
 The kitchen opening exposed four coplanar end faces. Other corners, trim and adjoining floor finishes also doubled up. Each wall course now occupies its own height, corners use fitted joints and the wet floors share their footprint with walking height. The building joint checks compare the transformed faces, sample the marked jamb and every guest opening, and trace the tread heights at the thresholds.

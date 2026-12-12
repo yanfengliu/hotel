@@ -4,6 +4,7 @@ import { getSuiteLayout, suiteDesigns } from './suite-design.js';
 import { hasModel } from './assets.js';
 import { commuterBikes } from './commuter-bikes.js';
 import { caseLocation } from './baggage.js';
+import { placeBellCart } from './bell-cart-view.js';
 
 function disableShadows(obj) {
   obj.traverse(c => { if (c.isMesh) c.castShadow = false; });
@@ -165,11 +166,6 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
     lanterns.push({ lantern, flameNode, sprite, phase: t.x * 1.7 + t.z });
   }
 
-  // 2. Bellman cart vintage suitcase (moves dynamically with the real lobby bellman cart when Porter wheels it).
-  const bellmanCartMesh = dynamicRefs.bellmanCart || null;
-  const bellmanHome = bellmanCartMesh
-    ? { x: bellmanCartMesh.position.x, y: bellmanCartMesh.position.y, z: bellmanCartMesh.position.z, ry: bellmanCartMesh.rotation.y }
-    : { x: 5.87, y: 0.032, z: 1.36, ry: -0.15 };
   const cartSpinner = disableShadows(makeModel('spinner-suitcase-1a55f1', { height: 0.68 }));
   cartSpinner.visible = false;
   root.add(cartSpinner);
@@ -379,11 +375,13 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
 
     // 2. Suite occupied luggage (moves right in front of the guest while packing for checkout) + dirty-room cue.
     const travellers = new Map();
-    let cartOwner, stored=0;
+    let bellhop, stored=0;
     for (const a of snapshot.agents || []) {
       if(a.role==='Guest')travellers.set(a.id,a);
-      if(a.bellCart==='loaded')cartOwner=a.luggageFor;
+      if(a.cart)bellhop=a;
     }
+    if(dynamicRefs.bellmanCart)placeBellCart(dynamicRefs.bellmanCart,cartSpinner,bellhop);
+    const cartOwner=bellhop?.bellCart==='loaded'?bellhop.luggageFor:null;
     for (const r of snapshot.rooms || []) {
       const bag = suiteCases.get(r.id);
       if (bag) {
@@ -414,39 +412,8 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
     const riceCooking = batches.some(b => b.raw === 'rice' && b.stage === 'Cooking');
     const beefBaking = batches.some(b => b.raw === 'beef' && b.stage === 'Cooking');
     const activeAgents = snapshot.agents || [];
-    let chef = null;
-    let bellhop = null;
+    const chef=activeAgents.find(a=>a.role==='Chef');
     updateBicycles(activeAgents,people);
-    for (let i = 0; i < activeAgents.length; i++) {
-      const a = activeAgents[i];
-      if (!chef && a.role === 'Chef') chef = a;
-      if (!bellhop && a.bellCart) bellhop = a;
-    }
-    if (bellhop && bellmanCartMesh) {
-      const heading=people?.get(bellhop.id)?.rotation.y ?? bellhop.facing;
-      const fx = Math.sin(heading);
-      const fz = Math.cos(heading);
-      // Bellman cart half-length is 0.55 m; placing center 1.04 m ahead puts the rear push rail
-      // at 0.49 m in front of the porter, right in his outstretched hands with full stride clearance.
-      const cx = bellhop.x + fx * 1.04;
-      const cz = bellhop.z + fz * 1.04;
-      // Rotate cart lengthwise along walking heading so its narrow 0.68 m width glides cleanly through doors.
-      const cry = heading + Math.PI / 2;
-      bellmanCartMesh.position.set(cx, 0.032, cz);
-      bellmanCartMesh.rotation.y = cry;
-      const loaded = bellhop.bellCart === 'loaded';
-      cartSpinner.visible = loaded;
-      if (loaded) {
-        cartSpinner.position.set(cx, 0.22, cz);
-        cartSpinner.rotation.y = cry - 0.1;
-      }
-    } else {
-      if (bellmanCartMesh) {
-        bellmanCartMesh.position.set(bellmanHome.x, bellmanHome.y, bellmanHome.z);
-        bellmanCartMesh.rotation.y = bellmanHome.ry;
-      }
-      cartSpinner.visible = false;
-    }
     const skilletHot = chef?.state === 'cooking' && chef.workMethod === 'skillet';
     const ovenHot = beefBaking || ((chef?.state === 'cooking' || chef?.state === 'startBatch') && chef.workMethod === 'oven');
     const stockpotLoading = chef?.state === 'startBatch' && chef.workMethod === 'stockpot';

@@ -1,10 +1,13 @@
 import { route, stations } from './layout.js';
+import { cartPose, cartRoute } from './bell-cart.js';
 import { moodOf, personalityFor } from './human-mind.js';
 
 // Distances are metres and clock units are simulated minutes.
 export const STEP = 0.1;
 export const DAY = 1440;
 export const minuteOfDay = t => ((t % DAY) + DAY) % DAY;
+// Keep the heavy wheeled cart at a walking pace even around a bend.
+export const walkingSpeed = actor => actor.bellCart ? Math.min(actor.speed,46) : actor.speed;
 
 export function rng(seed) {
   let state = (Number(seed) >>> 0) || 1;
@@ -29,8 +32,11 @@ export function person(id, name, role, model, station, speed = 63) {
 }
 
 export function send(a, destination, state, activity, pose = 'walk') {
-  a.path = route(a, destination, { publicOnly: a.role === 'Guest' || a.role === 'Diner' });
+  a.path = a.bellJob && (state==='pushBellCart' || state==='returnBellCart')
+    ? cartRoute(a.bellJob.roomId,a.bellCart==='empty')
+    : route(a, destination, { publicOnly: a.role === 'Guest' || a.role === 'Diner' });
   a.fromStation = a.station;
+  a.lastDoor = thresholds.includes(a.station)?a.station:null;
   a.dest = destination;
   a.state = state;
   a.activity = activity;
@@ -66,6 +72,7 @@ export function advancePath(a, distance) {
     }
     a.x = next.x;
     a.z = next.z;
+    a.lastDoor=thresholdAt(next)??a.lastDoor;
     distance -= length;
     a.path.shift();
   }
@@ -74,11 +81,30 @@ export function advancePath(a, distance) {
   if (stations[a.dest]?.facing !== undefined) a.facing = stations[a.dest].facing;
 }
 
+const thresholds=['entry','hallDoor','serviceDoor','laundryDoor','kitchenExit',
+  ...Object.keys(stations).filter(id=>/^room\d+Door$/.test(id))];
+const thresholdAt=p=>thresholds.find(id=>stations[id].x===p.x && stations[id].z===p.z);
+
+// A crossing belongs to the route. Proximity alone would open private
+// rooms for passers-by, or the dock for someone using the fridge.
+function doorwayAhead(p){
+  let remaining=p.bellCart?2.55:2.05;
+  let last=p;
+  for(const next of p.path){
+    remaining-=Math.hypot(last.x-next.x,last.z-next.z);
+    if(remaining<0)break;
+    const mark=thresholdAt(next);
+    if(mark)return mark;
+    last=next;
+  }
+  return null;
+}
+
 export function renderPerson(a, residual) {
   // Fixed operational ticks must not make walking snap between positions in the viewport.
   const p = { ...a, path: [...a.path] };
   if (p.moving && residual > 0) {
-    advancePath(p, residual * p.speed);
+    advancePath(p, residual * walkingSpeed(p));
     // A short final stride can finish between two six-second work ticks.
     // Start the cleaning pose on contact without moving the work timer forward.
     if (!p.moving && ['toMakeBed','toInspectRoom','toCleanBath'].includes(p.state)) p.pose='work';
@@ -91,11 +117,13 @@ export function renderPerson(a, residual) {
     ...(['cooking','startBatch','portionDish','onDutyTask'].includes(p.state) && p.workMethod ? {workMethod:p.workMethod} : {}),
     ticket:p.task??null, id: p.id, name: p.name, role: p.role, model: p.model,
     ...(p.moving && p.fromStation ? {fromStation:p.fromStation} : {}),
+    ...(p.moving ? {doorwayAhead:doorwayAhead(p),lastDoor:p.lastDoor} : {}),
+    ...(p.state==='washingUp' && p.remaining-residual<1/60 ? {leavingBath:true} : {}),
     ...(p.breakItem ? {breakItem:p.breakItem} : {}),
     ...(p.bikeParked ? {bikeParked:true} : {}),
     ...(p.profile?.commute==='Cycle' && !p.bikeParked &&
       ((p.state==='arrivingStaff' && p.dest==='bikeRack') || (p.state==='offShift' && p.dest==='townWest')) ? {walkingBike:true} : {}),
-    ...(p.bellCart ? {bellCart:p.bellCart} : {}),
+    ...(p.bellCart ? {bellCart:p.bellCart,cart:cartPose(p)} : {}),
     ...(p.bellJob ? {luggageFor:p.bellJob.guestId} : {}),
     ...(p.luggage ? {luggage:p.luggage} : {}),
     mood: moodOf(p),

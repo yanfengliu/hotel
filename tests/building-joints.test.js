@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3, Color, Matrix4, Raycaster, Scene, Vector3 } from 'three';
 import { createArchitecture } from '../src/world-architecture.js';
+import { makeGuestDoors } from '../src/world-doors.js';
 import { rooms, stations } from '../src/layout.js';
 import { groundHeight } from '../src/actor-floor.js';
 
@@ -32,8 +33,8 @@ function conflicts(boxes,normal,side){
   return hits;
 }
 
-test('architectural finishes meet without competing faces at exposed ends and corners',t=>{
-  const house=buildHouse(t),boxes=[],matrix=new Matrix4(),color=new Color();
+function solidBoxes(house){
+  const boxes=[],matrix=new Matrix4(),color=new Color();
   for(const mesh of house.children){
     if(!mesh.isInstancedMesh || mesh.geometry.type!=='BoxGeometry' || !mesh.material.isMeshStandardMaterial)continue;
     if(!mesh.material.colorWrite || !mesh.material.depthWrite)continue;
@@ -49,6 +50,16 @@ test('architectural finishes meet without competing faces at exposed ends and co
       boxes.push(box);
     }
   }
+  return boxes;
+}
+
+function checkJoints(boxes){
+  const hits=axes.flatMap(axis=>[...conflicts(boxes,axis,'min'),...conflicts(boxes,axis,'max')]);
+  assert.equal(hits.length,0,hits.slice(0,6).join('\n'));
+}
+
+test('architectural finishes meet without competing faces at exposed ends and corners',t=>{
+  const house=buildHouse(t),boxes=solidBoxes(house);
   const ends=[[-12.02,.58],[-10.6,.58],...rooms.flatMap(r=>[[r.x-1.36,-5.15],[r.x-.06,-5.15]])];
   for(const [x,z] of ends){
     for(const y of [.04,.11,.20,.25,.36,.58]){
@@ -57,8 +68,12 @@ test('architectural finishes meet without competing faces at exposed ends and co
       assert.equal(faces.length,1,'finish at '+point.toArray()+' '+faces.map(b=>b.name));
     }
   }
-  const hits=axes.flatMap(axis=>[...conflicts(boxes,axis,'min'),...conflicts(boxes,axis,'max')]);
-  assert.equal(hits.length,0,hits.slice(0,6).join('\n'));
+  checkJoints(boxes);
+  const doors=makeGuestDoors(house);
+  checkJoints(solidBoxes(house));
+  const marks=['entry','hallDoor','serviceDoor','laundryDoor','kitchenExit',...rooms.map(r=>'room'+r.id+'Door')];
+  doors(marks.map(id=>stations[id]),0,true);
+  checkJoints(solidBoxes(house));
 });
 
 test('floors give every doorway a continuous surface without coplanar material overlap',t=>{
@@ -77,12 +92,17 @@ test('floors give every doorway a continuous surface without coplanar material o
   const hits=conflicts(quads,'y','max');
   assert.equal(hits.length,0,hits.slice(0,6).join('\n'));
   const down=new Vector3(0,-1,0);
-  const marks=['hallDoor','serviceDoor','laundryDoor','kitchenPass',...rooms.flatMap(r=>['room'+r.id+'Door','room'+r.id+'Bath'])];
-  for(const id of marks){
-    const {x,z}=stations[id];
+  const marks=['hallDoor','serviceDoor','laundryDoor','kitchenPass',...rooms.flatMap(r=>['room'+r.id+'Door','room'+r.id+'Bath'])]
+    .map(id=>({id,...stations[id]}));
+  for(const r of rooms){
+    marks.push({id:r.id+' sill',x:r.x-.71,z:-5.15});
+    marks.push({id:r.id+' pocket',x:r.x+.96,z:-6.84,vertical:true});
+  }
+  for(const {x,z,id,vertical} of marks){
     for(const offset of [-.04,-.01,.01,.04]){
-      const hit=new Raycaster(new Vector3(x,.15,z+offset),down).intersectObjects(floors)[0];
-      assert.ok(hit && Math.abs(hit.point.y-groundHeight(x,z+offset))<.0001,id+' feet at '+(z+offset));
+      const u=vertical?x+offset:x,v=vertical?z:z+offset;
+      const hit=new Raycaster(new Vector3(u,.15,v),down).intersectObjects(floors)[0];
+      assert.ok(hit && Math.abs(hit.point.y-groundHeight(u,v))<.0001,id+' feet at '+[u,v]);
     }
   }
 });

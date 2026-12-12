@@ -2,7 +2,7 @@ import { createLifeLog } from './sim-life-log.js';
 import { createKitchen, kitchenSnapshot } from './sim-kitchen.js';
 import { initializeStaff, advanceStaff, staffSnapshot } from './sim-staff-life.js';
 import { advanceDriverLives, driverActivity, driverSnapshot } from './sim-drivers.js';
-import { DAY, STEP, minuteOfDay, rng, advancePath, renderPerson, note, post, roundMoney } from './sim-motion.js';
+import { DAY, STEP, minuteOfDay, rng, advancePath, walkingSpeed, renderPerson, note, post, roundMoney } from './sim-motion.js';
 import { publicRoutine } from './sim-itinerary.js';
 import { guestNeeds } from './guest-needs.js';
 import { advanceLocals, localsSnapshot } from './local-life.js';
@@ -53,7 +53,7 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     }
     if(s.now>=s.kitchen.nextExpiry)inspectPerishableStock(s);
     for(const a of [...s.guests,...s.employees]) {
-      if(a.moving)advancePath(a,a.speed*STEP);
+      if(a.moving)advancePath(a,walkingSpeed(a)*STEP);
     }
     advanceStaff(s);advanceGuests(s,offerMeal);advanceDesk(s);advanceMeals(s);advanceLaundry(s);advanceTraffic(s);
     advanceLocals(s);

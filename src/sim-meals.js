@@ -234,17 +234,22 @@ export function advanceMeals(s) {
   } else if(server.state==='pickup') {
     const o=s.orders.find(x=>x.id===server.task);o.status='Out for service';
     recordKitchen(s,server,'collected','Collected '+dishes[o.dish].name+' at the pass',{order:o});
-    const target=o.kind==='Room service'?'room'+o.room+'Door':o.seat+'Serve';
+    const target=o.kind==='Room service'?'room'+o.room+'Knock':o.seat+'Serve';
     send(server,target,'serve','Carrying '+o.kind.toLowerCase()+' to '+o.guest,'carry');
   } else if(server.state==='serve') {
     const o=s.orders.find(x=>x.id===server.task);
     const g=s.guests.find(x=>x.id===o.guestId);
     if(o.kind==='Room service' && g.state==='waitingRoom') {
+      server.activity='Knocking at room '+o.room;
       send(g,roomStation(g),'answerDoor','Answering the room-service knock');
       return;
     }
     if(g.moving || (g.station!==(o.seat??roomStation(g))))return;
     if(o.kind==='Room service') {
+      if(server.station===roomStation(g)+'Knock'){
+        send(server,roomStation(g)+'Door','serve','Stepping forward with the tray','carry');
+        return;
+      }
       g.facing=Math.atan2(server.x-g.x,server.z-g.z);
       server.facing=Math.atan2(g.x-server.x,g.z-server.z);
       hold(g,'receivingTray','Accepting the room-service tray',0);

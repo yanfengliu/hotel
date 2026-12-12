@@ -3,6 +3,7 @@ import { BoxGeometry, InstancedMesh, MeshBasicMaterial, Object3D, DoubleSide } f
 // The roof underside meets the cornice already drawn along the suite windows.
 const ceiling=2.84;
 export const doorHead=2.12;
+export const entryHead=doorHead+.09;
 
 export function shadowBoxes(count,name) {
   // Three builds the sun's depth pass from the caster's geometry. In every

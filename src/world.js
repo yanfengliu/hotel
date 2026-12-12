@@ -8,6 +8,7 @@ import { actorElevation } from './actor-floor.js';
 import { configureCameraControls, onCanvasTap } from './camera-controls.js';
 import { rooms, tables } from './layout.js';
 import { createArchitecture, furnishings } from './world-architecture.js';
+import { suitePlaque } from './interior-lights.js';
 import { makeGuestDoors } from './world-doors.js';
 import { createHotelLighting } from './world-lighting.js';
 import { createHotelFinish } from './hotel-finish.js';
@@ -27,7 +28,7 @@ const focus = {
 };
 for(const table of tables)focus[table.id]={x:table.x,z:table.z,w:5.1,l:4.3,h:1.7,angle:-.81,elevation:.72};
 for(const r of rooms) {
-  focus['room'+r.id]={x:r.x,z:-7.8,w:5.8,l:9.15,h:2.2,angle:.28,elevation:.69};
+  focus['room'+r.id]={x:r.x,z:-7.8,w:5.8,l:9.15,h:2.2,angle:.30,elevation:.86};
 }
 const actorModels=['front-desk-receptionist','housekeeping-attendant','hotel-bellhop-porter','formal-dining-waiter','lounge-mixologist-bartender','artisan-chef','facility-maintenance-tech','summer-resort-vacationer','formal-evening-gala-guest','business-flyer','backpacker-traveller','luxury-first-class-guest','executive-shuttle-minibus','parcel-delivery-van'];
 // Discrete shift jumps place guests and vehicles directly at their destination pose.
@@ -57,8 +58,8 @@ function roomPlaques(scene, list, width=.45, height=.23, background='#344c3e', i
   const pos=[], norm=[], uv=[], idx=[];
   const hw=width/2, hh=height/2;
   for(let i=0;i<n;i++){
-    const r=list[i], cx=r.x+1.08, cy=.54, cz=-4.958;
-    ctx.fillText(r.id, i*cellW+cellW/2, cellH/2+1, cellW-8);
+    const {x:cx,y:cy,z:cz}=suitePlaque(list[i]);
+    ctx.fillText(list[i].id,i*cellW+cellW/2,cellH/2+1,cellW-8);
     const u0=i/n, u1=(i+1)/n, b=i*4;
     pos.push(cx-hw,cy-hh,cz, cx+hw,cy-hh,cz, cx-hw,cy+hh,cz, cx+hw,cy+hh,cz);
     norm.push(0,0,1, 0,0,1, 0,0,1, 0,0,1);
@@ -359,6 +360,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
       else if(lastMinute!==snapshot.minute)clock+=dt;
       if(snapshot.minute>=600 && !deferredStarted)startDeferredLoad();
       landscapeUniforms.uTime.value=clock;
+      const doorSeconds=snapMotion?0:Math.max(0,(snapshot.minute-lastMinute)*60);
       lastMinute=snapshot.minute;
       lighting.setTime(snapshot.minute,snapshot);
       architecture.userData.lightRooms(lighting.litRooms);
@@ -369,7 +371,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
       drawAgents(snapshot.vehicles||[],cars,true,dt,snapMotion,nightFactor);
       updateKitchen(snapshot);
       updateUsedSettings(snapshot.service.usedSettings);
-      updateDoors(snapshot.agents||[],dt,snapMotion);
+      updateDoors(snapshot.agents||[],doorSeconds,snapMotion);
       livingProps.update(snapshot,clock,nightFactor,people);
       architecture.userData.writeMenu(snapshot.service.period);
       const chosenId=chosen?.type==='agent' && (snapshot.agents.find(a=>a.localId===chosen.id)?.id??chosen.id);
@@ -379,7 +381,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
         const v=snapshot.vehicles.find(v=>v.driver?.id===chosen.id);
         selection.position.set(v.x,.06,v.z);selection.scale.setScalar(2.5);selection.visible=true;
       }else if(chosen?.type==='room'){
-        const r=rooms.find(r=>r.id===chosen.id);if(r){selection.position.set(r.x-.72,.11,-6.1);selection.scale.setScalar(1.15);selection.visible=true;}
+        const r=rooms.find(r=>r.id===chosen.id);if(r){selection.position.set(r.x+.07,.11,-7.42);selection.scale.setScalar(1.15);selection.visible=true;}
       }else selection.visible=false;
     }
   }

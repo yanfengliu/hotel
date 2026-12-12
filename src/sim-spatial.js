@@ -67,12 +67,21 @@ function limitStep(a,dx,dz){
 // instead provide all of the clearance. Seated and working contacts stay fixed.
 export function applyPersonalSpace(agents) {
   const offsets=[];
+  // The porter keeps the loaded trolley lined up with the opening. Passers
+  // need to yield to the entire wheelbase, including the trailing end.
+  const carts=[];
+  for(const a of agents)if(a.cart){
+    for(const s of [-.29,.29])carts.push({
+      x:a.cart.x+s*Math.cos(a.cart.ry),z:a.cart.z-s*Math.sin(a.cart.ry),
+    });
+  }
+  const neighbors=carts.length?agents.concat(carts):agents;
   for(let i=0;i<agents.length;i++){
     const a=agents[i];
-    if(!a.moving || a.pose==='sleep' || a.pose==='sit')continue;
+    if(!a.moving || a.cart || a.pose==='sleep' || a.pose==='sit')continue;
     const fx=Math.sin(a.facing||0),fz=Math.cos(a.facing||0);
     let ox=0,oz=0;
-    for(const b of agents){
+    for(const b of neighbors){
       if(b===a || b.pose==='sleep')continue;
       const x=b.x-a.x,z=b.z-a.z;
       if(x*x+z*z>=2.56)continue;
@@ -93,10 +102,11 @@ export function applyPersonalSpace(agents) {
       if(clearance<=0)continue;
       const along=Math.abs(x*rz-z*rx);
       const weight=1-smootherstep(along,.36,1.58);
-      let shift=(across>.025?-1:1)*weight*(b.moving?.5:1)*clearance;
+      const share=b.moving && !b.cart ? .5 : 1;
+      let shift=(across>.025?-1:1)*weight*share*clearance;
       // At a handover, two colleagues may flank a turn. Take the open
       // side of the person straight ahead instead of stepping into the other.
-      if(!b.moving && Math.abs(across)<.08 && agents.some(c=>c!==a && c!==b &&
+      if(!b.moving && Math.abs(across)<.08 && neighbors.some(c=>c!==a && c!==b &&
         Math.hypot(c.x-a.x-rx*shift,c.z-a.z-rz*shift)<.5))shift=-shift;
       // A fridge door and a hot range leave no gap behind the worker.
       if(!b.moving && (b.station==='coldStore' || b.station==='kitchen') && Math.abs(rz)>.8){

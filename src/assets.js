@@ -9,6 +9,7 @@ import { updateStaffBreak } from './staff-break-props.js';
 import { updateServerSetting } from './server-setting.js';
 import { updateDining } from './dining-setting.js';
 import { groundHeight } from './actor-floor.js';
+import { guideCart } from './bell-cart-view.js';
 import { holdHandlebar } from './commuter-bikes.js';
 import { finishModel } from './model-finishes.js';
 export { actorPose } from './character-motion.js';
@@ -269,15 +270,8 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
   if (actor.tool?.visible && pose==='idle' && context.station==='kitchen') toolAt(actor,-.120,.901+actor.surfaceOffset,.826,-Math.PI/2);
   if (actor.tool?.visible && pose==='idle' && context.station==='bar') toolAt(actor,-.075,.655+actor.surfaceOffset,.473,-.28);
   if (pose === 'carry' || pose === 'walk-carry') {
-    if (context.bellCart) {
-      // Two-handed bellman cart push posture: elbows slightly bent, palms forward on the brass rail.
-      for (const side of sides) {
-        const s = side === 'Left' ? 1 : -1;
-        rotate(actor, side + 'Arm', -0.78, s * 0.06, s * 0.08);
-        rotate(actor, side + 'ForeArm', -0.46, 0, 0);
-        rotate(actor, side + 'Hand', 0.28, 0, 0);
-      }
-      rotate(actor, 'Spine', 0.06);
+    if (context.cart) {
+      rotate(actor, 'Spine',context.bellCart==='loaded'?-.03:.06);
       rotate(actor, 'Head', 0.04, Math.sin(seconds * 0.8) * 0.06);
     } else {
       for (const side of sides) {
@@ -289,6 +283,7 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
     }
   }
   characterMotion(actor,pose,seconds,context,makeModel);
+  if(context.cart && (pose==='carry'||pose==='walk-carry'))guideCart(actor,context);
   if(context.walkingBike)holdHandlebar(actor,context);
   updateServerSetting(actor,pose,context,makeModel);
   updateDining(actor,pose,seconds,context,makeModel);

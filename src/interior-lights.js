@@ -4,11 +4,13 @@ import { suiteDesigns } from './suite-design.js';
 
 export const receptionLights = [1.76,5.28].map(x => ({x,y:1.33,z:-2.345}));
 export const suiteLight = room => ({x:room.x-suiteDesigns[room.id].side*1.70,y:2.01,z:-11.80});
+export const suitePlaque = room => ({x:room.x+.26,y:1.29,z:-5.012});
+export const hallLights = rooms.map(r=>({x:suitePlaque(r).x,y:1.835,z:-4.935}));
 
 // The strips and the spill on the plaster share the room's light switch.
 // Their housings stay visible when the guest turns in or leaves.
 export function fitWallLights(group,{box}) {
-  const lights = [...rooms.map(suiteLight), ...receptionLights];
+  const lights = [...rooms.map(suiteLight),...receptionLights,...hallLights];
   const panel = new T.InstancedMesh(new T.BoxGeometry(.107,.329,.058),
     new T.MeshBasicMaterial({color:new T.Color(3.2,1.93,.85)}),lights.length);
   const size = 64, pixels = new Uint8Array(size*size*4);

@@ -106,7 +106,7 @@ export function addSuiteArchitecture(architecture, room, {box,shape,wall,rug,add
   // and the edge of the frame cast a physical shadow in morning light.
   const rearHeight=room.id==='101'?1.95:1.75;
   wall(x-2,-11.9,x-2,-9.18,rearHeight,d.plaster);
-  wall(x-2,-9.18,x-2,-5.15,room.id==='101'?1.51:1.06,d.plaster,{end:room.id==='101'?null:'through'});
+  wall(x-2,-9.18,x-2,-5.15,room.id==='101'?1.51:1.06,d.plaster,{end:room.id==='101'?null:'butt'});
   const art=new T.Mesh(new T.PlaneGeometry(.86,.59),new T.MeshStandardMaterial({map:landscapePrint(d,Number(room.id)-101),roughness:.95}));
   const artZ=-9.92;
   box(x-1.872,1.34,artZ,.077,.76,1.04,timber);
