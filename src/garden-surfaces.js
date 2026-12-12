@@ -115,10 +115,10 @@ export function landscapePaving(group) {
     group.add(mesh);
   }
   const sidewalk=gardenMaterial('pavers'),tarmac=gardenMaterial('road');
-  cover('Arrival paving',2.49,9.83,.02735,41.98,3.62,sidewalk,3.15);
+  cover('Arrival paving',2.49,9.83,driveway.pavement,41.98,3.62,sidewalk,3.15);
   cover('Opposite sidewalk',0,17.58,-.04965,360,1.36,sidewalk,3.15);
-  cover('West sidewalk',-101,10.67,.02735,158.35,1.94,sidewalk,3.15);
-  cover('East sidewalk',101.75,10.67,.02735,156.54,1.94,sidewalk,3.15);
+  cover('West sidewalk',-101,10.67,driveway.pavement,158.35,1.94,sidewalk,3.15);
+  cover('East sidewalk',101.75,10.67,driveway.pavement,156.54,1.94,sidewalk,3.15);
   cover('Front street',0,14.24,-.12565,360,5.30,tarmac,6.1);
   cover('Service lane',-20,.05,-.12515,3.65,23.8,tarmac,6.1);
   cover('Service road',-100,-13.1,-.12365,163.8,3.5,tarmac,6.1);

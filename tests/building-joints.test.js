@@ -125,14 +125,16 @@ test('the lobby sill supports the full depth of both jambs and matches footsteps
   assert.equal(jambs.length,8);
   assert.equal(stiles.length,4);
   const down=new Vector3(0,-1,0);
-  function surface(x,z){
+  function surface(x,z,objects=house.children){
     const ray=new Raycaster(new Vector3(x,.16,z),down);
-    return ray.intersectObject(house).find(hit=>hit.object.material.colorWrite)?.point.y;
+    return ray.intersectObjects(objects).find(hit=>hit.object.material.colorWrite)?.point.y;
   }
   for(const b of jambs){
-    const x=(b.min.x+b.max.x)/2;
-    for(const z of [b.min.z+.001,b.max.z-.001]){
-      assert.ok(Math.abs(b.min.y-surface(x,z))<tolerance,'unsupported jamb at '+[x,z]+' by '+(b.min.y-surface(x,z)));
+    for(const x of [b.min.x+.001,(b.min.x+b.max.x)/2,b.max.x-.001]){
+      for(const z of [b.min.z+.001,b.max.z-.001]){
+        const gap=b.min.y-surface(x,z);
+        assert.ok(Math.abs(gap)<tolerance,'unsupported jamb at '+[x,z]+' by '+gap);
+      }
     }
   }
   for(const b of stiles){
@@ -143,10 +145,24 @@ test('the lobby sill supports the full depth of both jambs and matches footsteps
     for(const z of [7.689,7.69,7.691]){
       assert.ok(Math.abs(surface(x,z)-.027)<tolerance && Math.abs(groundHeight(x,z)-.027)<tolerance,'gap at sill to apron seam '+z);
     }
-    for(let i=0;i<=100;i++){
+    for(let i=0;i<=180;i++){
       const z=7.381+i*.01;
       assert.ok(Math.abs(groundHeight(x,z)-surface(x,z))<.0005,'feet at '+[x,z]);
     }
+  }
+  // The centre grout line runs directly under the street edge of the mat.
+  for(const x of [-1.305,-1.26,-.72,0,.72,1.26,1.305]){
+    for(const z of [7.86,8.16,8.48,9.04,9.08,9.10,9.11,9.5]){
+      assert.ok(Math.abs(groundHeight(x,z)-surface(x,z))<.0005,'mat at '+[x,z]);
+    }
+  }
+  // The first row includes a planted tree pit. Measure the stone beneath
+  // its rim there, then the complete scene along the public walking route.
+  const paving=house.children.filter(o=>o.name!=='Grounds · disk');
+  for(let x=-16;x<=16;x+=2){
+    assert.ok(Math.abs(surface(x,9.4,paving)-groundHeight(x,9.4))<tolerance,'paver above grade at '+x);
+    assert.ok(Math.abs(surface(x,10.85)-groundHeight(x,10.85))<tolerance,'public walk at '+x);
+    assert.ok(Math.abs(surface(x,17.58)+.04965)<tolerance,'opposite paving at '+x);
   }
 });
 

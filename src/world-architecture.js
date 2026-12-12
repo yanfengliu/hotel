@@ -79,15 +79,14 @@ export function createArchitecture(scene) {
   box(-20,-.151,.05,3.65,.051,23.8,'#738080');
   box(-100.0,-.15,-13.1,163.8,.052,3.5,'#738080');
   box(0,-.12,17.58,360,.14,1.36,'#d4c3a4');
+  // The paving material already draws the stone joints. Raised strips over
+  // the same joints protruded through the mat and the walking surface.
   box(2.49,-.068,9.83,41.98,.19,3.62,'#dfcfb2');
   box(-101.0,-.068,10.67,158.35,.19,1.94,'#d7c9ab');
   box(101.75,-.068,10.67,156.54,.19,1.94,'#d7c9ab');
   for(let i=-76;i<=76;i++){
     const x=i*2;
     box(x,-.111,15.02,.88,.018,.078,'#ddc480');
-    box(x,-.044,17.58,.018,.014,1.32,'#bcad94');
-    if(x>=-18&&x<=22)box(x,.032,9.86,.016,.009,3.53,'#cec1a8');
-    if(x < -22 || x > 23.5)box(x,.032,10.67,.016,.009,1.89,'#c4b69c');
   }
   for(const x of [-19,19])for(let i=0;i<7;i++)box(x,-.125,11.93+i*.73,1.28,.025,.32,'#ddd5bf');
   // Two off-street guest spaces share a reversing apron and a dropped curb.

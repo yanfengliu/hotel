@@ -62,9 +62,9 @@ export function groundHeight(x,z) {
   for(const stone of entryStones)if(inside(x,z,...stone))return entryLevel;
   for(const [cx,cz,w,d] of serviceFloors)if(inside(x,z,cx,cz,w,d))return .026;
   if (inside(x,z,0,-2.25,32,19.6)) return .014;
-  if (z>=8.02 && z<=11.64 && x>=-18.5 && x<=23.48) return .027;
+  if (z>=8.02 && z<=11.64 && x>=-18.5 && x<=23.48) return driveway.pavement;
   if (z>=9.70 && z<=11.64) {
-    if (x>=-180 && x<=driveway.westEdge || x>=23.48 && x<=180) return .027;
+    if (x>=-180 && x<=driveway.westEdge || x>=23.48 && x<=180) return driveway.pavement;
     if (z>=driveway.back && z<=driveway.front && x>driveway.westEdge && x<driveway.eastEdge)
       return drivewayHeight(x);
   }
