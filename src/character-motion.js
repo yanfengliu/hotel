@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { MathUtils } from 'three';
-import { grip, palmSurface, plantStance, reach, rotate, sides, toolAt } from './character-pose.js';
+import { attendToServer, grip, palmSurface, plantStance, reach, rotate, sides, toolAt } from './character-pose.js';
 import { suiteDesigns } from './suite-design.js';
 import { groundHeight } from './actor-floor.js';
 import { settleSleeper } from './bed-contact.js';
@@ -592,6 +592,11 @@ export function characterMotion(actor,pose,seconds,context,make) {
   if (pose==='sleep') return restOnPillow(actor,context.station,make,t);
   if (reading(pose,context) && actor.tool?.name==='guest-reading-book') { readBook(actor,t); applySocialGaze(actor,context); return; }
   if (pose==='sit' && context.state==='atMeal' && context.station?.startsWith('table')) {
+    if (context.tableVisit) {
+      quiet(actor,t,true);
+      attendToServer(actor,context,1,seconds);
+      return;
+    }
     tableWaiting(actor, t, context);
     applySocialGaze(actor, context);
     return;
@@ -599,7 +604,7 @@ export function characterMotion(actor,pose,seconds,context,make) {
   if (pose==='carry' && context.state==='handoff') { offerTray(actor,t,false); applySocialGaze(actor,context); return; }
   if (pose==='carry' && (context.state==='setDownCrate' || context.state==='stockSpareLinen')) { setDownLoad(actor,t,context); applySocialGaze(actor,context); return; }
   if (pose==='idle' && context.state==='receivingTray') { offerTray(actor,t,true); applySocialGaze(actor,context); return; }
-  if (pose==='idle' && (context.workMethod==='barChat' || context.workMethod==='chat')) {
+  if (pose==='idle' && (context.workMethod==='barChat' || context.workMethod==='chat' || context.state==='checkTable')) {
     standChat(actor, t);
     applySocialGaze(actor, context);
     return;

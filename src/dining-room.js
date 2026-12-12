@@ -36,9 +36,9 @@ export function fitDiningRoom(group,{box,post}) {
     shown=key;
     ctx.fillStyle='#293b33';ctx.fillRect(0,0,640,400);
     ctx.strokeStyle='#798a72';ctx.lineWidth=2;ctx.strokeRect(17,16,606,368);
-    ctx.fillStyle='#f5e4be';ctx.font='italic 65px Georgia';ctx.textAlign='center';ctx.fillText(key,320,97);
+    ctx.fillStyle='#f5e4be';ctx.font='600 55px system-ui, sans-serif';ctx.textAlign='center';ctx.fillText(key,320,97,555);
     ctx.strokeStyle='#b59d70';ctx.beginPath();ctx.moveTo(180,122);ctx.lineTo(460,122);ctx.stroke();
-    ctx.font='36px Georgia';
+    ctx.font='34px system-ui, sans-serif';
     const lines=boards[key]?.map(id=>dishes[id].name.split(' & ')[0])??['Breakfast  7 – 10','Lunch  12 – 2','Dinner  6 – 9'];
     lines.forEach((line,i)=>ctx.fillText(line,320,192+i*65,540));texture.needsUpdate=true;
   };

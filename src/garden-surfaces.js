@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { driveway, drivewayHeight } from './driveway.js';
+import { gardenRandom } from './garden-botany.js';
 
 const fade = t => t*t*(3-2*t);
 function hashCell(a, b, cells, seed) {
@@ -17,42 +18,44 @@ function noise(x,y,cells,seed) {
 const surfaceCache = new Map();
 function surfaceTexture(kind) {
   if (surfaceCache.has(kind)) return surfaceCache.get(kind);
-  const size=128,data=new Uint8Array(size*size*4);
+  const size=kind==='meadow'||kind==='water'?256:128,data=new Uint8Array(size*size*4);
   for(let j=0;j<size;j++)for(let i=0;i<size;i++){
     const u=(i+.5)/size,v=(j+.5)/size;
-    const fine=noise(u,v,64,17),grit=noise(u,v,127,91);
+    const fine=noise(u,v,64,17),grit=hashCell(i,j,size,91);
     const patch=noise(u,v,4,641)*.6+noise(u,v,9,34)*.4-.5;
     let r,g,b;
     if(kind==='meadow'){
-      const blades=noise(u+(j%3)/size,v,48,68);
-      const n=patch*30+(fine-.5)*14+(blades-.5)*11+(grit-.5)*5;
-      r=232+n;g=235+n;b=222+n-patch*9;
+      const blades=noise(u+(j%3)/size,v,109,68);
+      const n=patch*36+(fine-.5)*18+(blades-.5)*21+(grit-.5)*48;
+      r=179+n+patch*16;g=183+n;b=155+n-patch*18;
     }else if(kind==='water'){
-      // Sunlight breaks across long ripples; their spacing broadens in the pools.
-      const bend=noise(u,v,5,61)*7.7;
-      const glint=Math.max(0,Math.sin(2*Math.PI*(v*19+u*2)+bend)-.74)/.26;
-      const n=patch*34+glint*(6+fine*22);
-      r=206+n;g=226+n;b=217+n;
+      // Two components of the wave slope and a broader patch of reflected sky.
+      const bend=noise(u,v,14,61)*10.5;
+      const wave=Math.sin(2*Math.PI*(v*25+u*2)+bend);
+      r=128+patch*40+86*(fine-.5)+23*Math.cos(6.28318*(u*16-v*9)+bend);
+      g=128+wave*48+65*(fine-.5)+24*Math.sin(6.28318*(v*49-u*6)+bend*1.8);
+      b=124+patch*147+(fine-.5)*66;
     }else if(kind==='pavers'){
       const row=Math.floor(v*8),px=u*4+(row%2)*.5,py=v*8;
       const edge=Math.min((px%1)*2,(1-px%1)*2,py%1,1-py%1);
       const tile=noise((Math.floor(px)%4)/4,row/8,8,77);
-      const n=patch*12+(fine-.5)*12+(grit-.5)*10+(tile-.5)*22;
-      const joint=1-T.MathUtils.smoothstep(edge,.007,.033);
-      r=202+n-30*joint;g=188+n-28*joint;b=165+n-26*joint;
+      const n=patch*15+(fine-.5)*8+(grit-.5)*13+(tile-.5)*34;
+      const joint=1-T.MathUtils.smoothstep(edge,.01,.065);
+      r=191+n-42*joint;g=183+n-41*joint;b=168+n-39*joint;
     }else if(kind==='gravel'){
-      const n=patch*22+(fine-.5)*32+(grit-.5)*24;
-      r=193+n;g=176+n;b=147+n;
+      const n=patch*26+(fine-.5)*28+(grit-.5)*50;
+      r=163+n;g=150+n;b=126+n;
     }else{
-      const n=patch*12+(fine-.5)*20+(grit-.5)*15;
-      r=92+n;g=96+n;b=91+n;
+      const n=patch*14+(fine-.5)*7+(grit-.5)*18;
+      r=77+n;g=79+n;b=81+n;
     }
     const k=(j*size+i)*4;
     data[k]=Math.max(0,Math.min(255,r));data[k+1]=Math.max(0,Math.min(255,g));
     data[k+2]=Math.max(0,Math.min(255,b));data[k+3]=255;
   }
   const texture=new T.DataTexture(data,size,size,T.RGBAFormat);
-  texture.colorSpace=T.SRGBColorSpace;texture.wrapS=texture.wrapT=T.RepeatWrapping;
+  if(kind!=='water')texture.colorSpace=T.SRGBColorSpace;
+  texture.wrapS=texture.wrapT=T.RepeatWrapping;
   texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;
   texture.anisotropy=4;texture.needsUpdate=true;texture.name=kind;
   texture.userData.cached = true;
@@ -63,7 +66,7 @@ function surfaceTexture(kind) {
 export function gardenMaterial(kind,vertexColors=false,uniforms=null) {
   const parameters={map:surfaceTexture(kind),vertexColors};
   if (kind==='water') {
-    const mat = new T.MeshStandardMaterial({...parameters,roughness:.16,metalness:.20});
+    const mat = new T.MeshStandardMaterial({...parameters,roughness:.17,metalness:.26});
     if (uniforms) {
       mat.onBeforeCompile = shader => {
         shader.uniforms.uTime = uniforms.uTime;
@@ -71,23 +74,36 @@ export function gardenMaterial(kind,vertexColors=false,uniforms=null) {
           .replace('#include <common>', '#include <common>\nuniform float uTime;')
           .replace(
             '#include <map_fragment>',
-            `#ifdef USE_MAP
-              vec2 flowA = vMapUv + vec2(uTime * 0.042, sin(vMapUv.x * 3.5 + uTime * 0.45) * 0.015);
-              vec2 flowB = vMapUv * 1.45 + vec2(uTime * 0.028, -uTime * 0.016);
-              vec4 sampleA = texture2D(map, flowA);
-              vec4 sampleB = texture2D(map, flowB);
-              vec4 sampledDiffuseColor = mix(sampleA, sampleB, 0.42);
-              float shimmer = pow(max(0.0, sin(vMapUv.x * 16.0 - uTime * 1.8 + sin(vMapUv.y * 11.0)) * cos(vMapUv.y * 13.0 + uTime * 1.2)), 6.0);
-              sampledDiffuseColor.rgb += vec3(0.08, 0.11, 0.10) * shimmer;
-              diffuseColor *= sampledDiffuseColor;
-            #endif`
+            `vec3 swell = texture2D(map, vMapUv + vec2(uTime * .027, .0)).rgb;
+             vec3 ripples = texture2D(map, vMapUv * vec2(1.72, 1.33) + vec2(uTime * .035, -uTime * .012)).rgb;
+             vec2 slope = swell.rg + ripples.rg * .72 - .86;
+             float sky = smoothstep(.27,.72, swell.b * .66 + ripples.b * .34 + slope.y * .56);
+             float glint = smoothstep(.235,.415,slope.y - .44 * slope.x);
+             diffuseColor.rgb *= mix(vec3(.78,.73,.61), vec3(1.57,1.49,1.46), sky);
+             diffuseColor.rgb += vec3(2.65,2.60,2.47) * glint;`
+          )
+          .replace(
+            '#include <normal_fragment_maps>',
+            `normal = normalize(normal + mat3(viewMatrix) * vec3(slope.x,0.,slope.y) * .58);`
           );
       };
-      mat.customProgramCacheKey = () => 'juniper-flowing-water-v1';
+      mat.customProgramCacheKey = () => 'juniper-flowing-water-v2';
     }
     return mat;
   }
-  return new T.MeshLambertMaterial(parameters);
+  const material=new T.MeshLambertMaterial(parameters);
+  if(kind==='meadow'){
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        // Two rotated scales break up the repeats across the long banks.
+        vec3 grass = texture2D(map,vMapUv).rgb;
+        vec3 patchTint = texture2D(map,mat2(.39,.27,-.27,.39)*vMapUv).rgb;
+        diffuseColor.rgb *= grass * (.54 + .89 * patchTint);
+      `);
+    };
+    material.customProgramCacheKey=()=>'juniper-meadow';
+  }
+  return material;
 }
 
 export function landscapePaving(group) {
@@ -105,6 +121,9 @@ export function landscapePaving(group) {
   cover('East sidewalk',101.75,10.67,.02735,156.54,1.94,sidewalk,3.15);
   cover('Front street',0,14.24,-.12565,360,5.30,tarmac,6.1);
   cover('Service lane',-20,.05,-.12515,3.65,23.8,tarmac,6.1);
+  cover('Service road',-100,-13.1,-.12365,163.8,3.5,tarmac,6.1);
+  cover('Guest parking',20.57,2.17,.01235,5.42,9.92,tarmac,6.1);
+  cover('Parking apron',21.20,8.94,.01735,4.16,5.68,tarmac,6.1);
   const {westEdge,eastEdge,slope,back,front}=driveway;
   for (const start of [westEdge,eastEdge-slope]) {
     const x1=start, x2=start+slope, y1=drivewayHeight(x1), y2=drivewayHeight(x2);
@@ -122,6 +141,9 @@ let cachedLeafSpray = null;
 export function leafSprayTexture() {
   if (cachedLeafSpray) return cachedLeafSpray;
   const size=128,data=new Uint8Array(size*size*4);
+  const random=gardenRandom(3441);
+  // Transparent pixels keep the leaf color, avoiding black mipmap fringes.
+  for(let i=0;i<data.length;i+=4){data[i]=202;data[i+1]=211;data[i+2]=190;}
   function set(x,y,v,g=v,b=v) {
     if(x<0||x>=size||y<0||y>=size)return;
     const i=(y*size+x)*4;data[i]=v;data[i+1]=g;data[i+2]=b;data[i+3]=255;
@@ -141,23 +163,23 @@ export function leafSprayTexture() {
       const t=k/Math.ceil(len),half=Math.sin(Math.PI*t)**.78*width;
       const cx=x+t*dx+nx*width*Math.sin(Math.PI*t)*.12,cy=y+t*dy+ny*width*Math.sin(Math.PI*t)*.12;
       for(let j=-half;j<=half;j+=.55){
-        const c=Math.round(tone+(j>0?-9:5)+t*6);
+        const c=Math.min(253,Math.round(tone+(j>0?-19:11)+t*10));
         set(Math.round(cx+j*nx),Math.round(cy+j*ny),c,c+2,c-6);
       }
     }
   }
   stroke(65,8,66,112,2);
-  for(let row=0;row<5;row++)for(const sign of [-1,1]){
-    const base=18+row*18+(sign===1?5:0),run=39-row*5;
-    const tx=65+sign*run,ty=base+21;
+  for(let row=0;row<6;row++)for(const sign of [-1,1]){
+    const base=10+row*14+random()*9,run=34+random()*10-row*2;
+    const tx=65+sign*run,ty=base+11+random()*10;
     stroke(65,base,tx,ty,1);
     for(let i=1;i<=4;i++){
       const f=i/4,x=65+(tx-65)*f,y=base+(ty-base)*f;
-      leaflet(x,y,sign*(9+4*f),7+7*f,2.8+1.3*f,196+row*5+i*3);
-      if(i<4)leaflet(x-2*sign,y,sign*2,12+3*i,3.7,205+row*4);
+      leaflet(x,y,sign*(9+random()*7),1+random()*11,2.7+random()*1.9,128+random()*110);
+      leaflet(x-2*sign,y,sign*(random()*9-5),8+random()*10,2.6+random()*1.7,148+random()*89);
     }
   }
-  leaflet(66,105,2,16,4.3,234);
+  leaflet(66,105,2,20,5.3,234);
   const tex=new T.DataTexture(data,size,size,T.RGBAFormat);
   tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=true;
   tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;

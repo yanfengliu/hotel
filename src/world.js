@@ -10,6 +10,7 @@ import { rooms, tables } from './layout.js';
 import { createArchitecture, furnishings } from './world-architecture.js';
 import { makeGuestDoors } from './world-doors.js';
 import { createHotelLighting } from './world-lighting.js';
+import { createHotelFinish } from './hotel-finish.js';
 import { attachVehicleRig, createLivingProps, updateVehicleRig } from './living-props.js';
 import { landscapeUniforms } from './world-landscape.js';
 
@@ -40,7 +41,7 @@ function lettering(scene, text, at, width, height, background='#344c3e', ink='#f
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;
   const ctx=canvas.getContext('2d');ctx.fillStyle=background;ctx.fillRect(0,0,512,96);
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=ink;
-  ctx.font='500 '+(text.length<5?60:52)+'px Georgia';ctx.fillText(text,256,49,485);
+  ctx.font='600 '+(text.length<5?60:52)+'px system-ui, sans-serif';ctx.fillText(text,256,49,485);
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   const p=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshStandardMaterial({map,roughness:.44,metalness:.14,emissive:'#4a3f29',emissiveIntensity:.32}));p.position.set(...at);scene.add(p);
 }
@@ -51,7 +52,7 @@ function roomPlaques(scene, list, width=.45, height=.23, background='#344c3e', i
   const n=list.length, cellW=96, cellH=48;
   const canvas=document.createElement('canvas');canvas.width=cellW*n;canvas.height=cellH;
   const ctx=canvas.getContext('2d');ctx.fillStyle=background;ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=ink;ctx.font='500 30px Georgia';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=ink;ctx.font='600 30px system-ui, sans-serif';
   const pos=[], norm=[], uv=[], idx=[];
   const hw=width/2, hh=height/2;
   for(let i=0;i<n;i++){
@@ -87,6 +88,7 @@ const NO_CAST_SHADOW = new Set([
   'bicycle-parking-rack-282058',
 ]);
 const CUSTOM_STATIC_IDS = new Set([
+  'curved-velvet-sofa', 'fluted-palm-planter',
   'panel-twin-bed', 'upholstered-king-bed', 'modern-canopy-bed',
   'wrought-iron-bistro-table', 'harbour-lamp-post-3d8032',
 ]);
@@ -124,7 +126,8 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
   const criticalLoad = loadModels(criticalIds, onProgress);
 
   const scene=new T.Scene();scene.background=new T.Color('#92a376');
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+  const renderer=new T.WebGLRenderer({canvas,alpha:false,powerPreference:'high-performance'});
+  const finish=createHotelFinish(renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.5));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.01;
@@ -209,6 +212,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
   await criticalLoad;
   if(closed)return;
   const streetLamps=[];
+  const fixed=new T.Scene();
   const instancedGroups=[];
   const dynamicRefs={};
   const groupedProps=new Map();
@@ -219,7 +223,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
     } else {
       const m=makeModel(p.id,p);m.position.set(p.x,p.y||.032,p.z);m.rotation.y=p.ry;
       if(NO_CAST_SHADOW.has(p.id))m.traverse(c=>{if(c.isMesh)c.castShadow=false;});
-      scene.add(m);
+      fixed.add(m);
       if(p.id==='harbour-lamp-post-3d8032')streetLamps.push(m);
       freezeStatic(m);
     }
@@ -229,17 +233,23 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
     if(list.length>=2){
       const g=makeInstancedProps(id,list,cast);
       instancedGroups.push(g);
-      scene.add(g);
+      fixed.add(g);
       freezeStatic(g);
     } else {
       const p=list[0];
       const m=makeModel(p.id,p);m.position.set(p.x,p.y||.032,p.z);m.rotation.y=p.ry;
       if(!cast)m.traverse(c=>{if(c.isMesh)c.castShadow=false;});
-      scene.add(m);
-      if(id==='brass-bellman-cart') dynamicRefs.bellmanCart=m;
-      else freezeStatic(m);
+      if(id==='brass-bellman-cart') {
+        scene.add(m);
+        dynamicRefs.bellmanCart=m;
+      } else {
+        fixed.add(m);
+        freezeStatic(m);
+      }
     }
   }
+  finish.bake(fixed);
+  scene.add(...fixed.children.slice());
   lighting.fitStreetLamps(streetLamps);
   const livingProps=createLivingProps(scene,makeModel,props,dynamicRefs);
   // Preload deferred afternoon/evening/traffic models after the opening frame paints
@@ -343,6 +353,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
       landscapeUniforms.uTime.value=clock;
       lastMinute=snapshot.minute;
       lighting.setTime(snapshot.minute,snapshot);
+      architecture.userData.lightRooms(lighting.litRooms);
       const nightFactor=lighting.eveningFactor?.()??0;
       orderById.clear();
       for(const o of snapshot.service?.orders||[])orderById.set(o.id,o);
@@ -381,7 +392,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
         el.style.transform='translate('+((s.x+1)*width/2).toFixed(1)+'px,'+((1-s.y)*height/2).toFixed(1)+'px) translate(-50%,-100%)';
       }
     }
-    renderer.render(scene,camera);
+    finish.render(scene,camera,1-lighting.eveningFactor());
   }
   if(initialSnapshot){
     syncScene(initialSnapshot,0);
@@ -445,7 +456,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
         }
       });
       selection.geometry.dispose();selection.material.dispose();
-      lighting.dispose();renderer.dispose();scene.clear();
+      finish.dispose();lighting.dispose();renderer.dispose();scene.clear();
     }
   };
 }

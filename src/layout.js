@@ -158,22 +158,25 @@ point('diningFrontAisle',-11.3,tables[2].z+.78);
 connect('dining','diningBackAisle','diningCross','diningFrontAisle','diningFront');
 for(const [i,t] of tables.entries()){
   const aisle=i<2?'diningBackAisle':'diningFrontAisle';
-  const x=t.x+Math.sin(t.angle)*.78, z=t.z+Math.cos(t.angle)*.78;
+  const dx=Math.sin(t.angle),dz=Math.cos(t.angle);
+  const x=t.x+dx*.78, z=t.z+dz*.78;
   const direction=i%2===0?1:-1;
-  const serveX=t.x+direction*1.03, serveZ=i===1?z:t.z+Math.cos(t.angle)*.88;
-  point(t.id+'Serve',serveX,serveZ,{facing:Math.atan2(x-serveX,z-serveZ)});
+  // Stand beside the chair, including at angled tables. Face the place
+  // setting so an extended tray clears the diner at both seats.
+  const side=Math.sign(direction*dz)||1;
+  const serveX=x+side*dz*.90, serveZ=z-side*dx*.90;
+  point(t.id+'Serve',serveX,serveZ,{facing:Math.atan2(t.x-serveX,t.z-serveZ)});
   point(t.id,x,z,{facing:Math.atan2(t.x-x,t.z-z)});
   connect(aisle,t.id+'Serve',t.id);
-  const opposite=t.id+'Opposite',dx=Math.sin(t.angle),dz=Math.cos(t.angle);
+  const opposite=t.id+'Opposite';
   const ox=t.x-dx*.78,oz=t.z-dz*.78;
-  const side=Math.sign(direction*dz)||1;
   const sx=ox+side*dz*.69,sz=oz-side*dx*.69;
   // Approach each companion from the clear side of the chair. The outer turn
   // keeps the route around the tabletop even for the diagonally placed tables.
   const turnZ=t.z+(Math.sign(sz-t.z)||1)*1.34;
   const companionAisle=['diningCross','dining','diningCross','diningFront'][i];
   point(opposite+'Turn',sx,turnZ);
-  point(opposite+'Serve',sx,sz,{facing:Math.atan2(ox-sx,oz-sz)});
+  point(opposite+'Serve',sx,sz,{facing:Math.atan2(t.x-sx,t.z-sz)});
   point(opposite,ox,oz,{facing:Math.atan2(t.x-ox,t.z-oz)});
   connect(companionAisle,opposite+'Turn',opposite+'Serve',opposite);
 }

@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { createHotelLighting } from '../src/world-lighting.js';
 import { furnishings } from '../src/world-architecture.js';
+import { rooms } from '../src/layout.js';
+
+test('evening wall lights follow the actual suite occupants and housekeeper',t=>{
+  const lighting=createHotelLighting(new Scene(),{});
+  t.after(lighting.dispose);
+  const stay={
+    rooms:rooms.map((r,i)=>({...r,status:i===0?'cleaning':i===1?'ready':'occupied',guestId:r.id})),
+    agents:rooms.slice(2,-1).map((r,i)=>({id:r.id,station:'room'+r.id+'Bed',pose:i===0?'sleep':'idle'})),
+  };
+  lighting.setTime(1280,stay);
+  assert.deepEqual([...lighting.litRooms],['101','104','105','106','107']);
+  stay.agents[0].pose='idle';
+  lighting.setTime(1280,stay);
+  assert.ok(lighting.litRooms.has('103'));
+  lighting.setTime(490,stay);
+  assert.deepEqual([...lighting.litRooms],rooms.map(r=>r.id));
+});
 
 test('morning and evening cast opposite shadows, with shorter shadows at noon and a cool night sky',t=>{
   const scene=new Scene(),lighting=createHotelLighting(scene,{});

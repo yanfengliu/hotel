@@ -20,7 +20,7 @@
   font-weight: 500;
   color: var(--ui-muted);
 }
-.motion-captions h2 { margin: 0; font: clamp(23px, 2vw, 32px)/1.1 var(--ui-serif); }
+.motion-captions h2 { margin: 0; font: 600 clamp(17px, 1.5vw, 24px)/1.2 var(--ui-sans); }
 @media (max-width: 660px) {
   .motion-captions section { padding-inline: 12px; }
 }

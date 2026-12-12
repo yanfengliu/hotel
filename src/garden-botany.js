@@ -55,44 +55,41 @@ function plantMesh(build, seed) {
     face(base,mid,left,color);face(mid,tip,left,color);
     face(base,right,mid,color);face(right,tip,mid,color);
   }
+  // Each woody tip supports a fan of leafy stems. Spread the cards in three
+  // dimensions so the sun can get between them and the crown reads from above.
   function crown(cx,cy,cz,rx,ry,rz,palette,detail) {
-    const rings=[],offset=rng()*tau, sides=detail>10?6:5;
-    for(const [height,span] of (detail>10?[[-.92,.22],[-.53,.77],[.04,.90],[.65,.67],[.94,.18]]:[[-.87,.33],[-.05,1],[.71,.73],[.96,.21]])) {
-      const ring=[];
-      for(let i=0;i<sides;i++){
-        const a=offset+(i+.15*rng())*tau/sides, r=span*(.82+.3*rng());
-        const n=vec(Math.cos(a)*span,height,Math.sin(a)*span).normalize();
-        ring.push({p:vec(cx+Math.cos(a)*rx*r,cy+(height+(rng()-.5)*.17)*ry,cz+Math.sin(a)*rz*r),n});
-      }
-      rings.push(ring);
-    }
-    for(let j=0;j<rings.length-1;j++)for(let i=0;i<sides;i++) {
-      const k=(i+1)%sides, a=rings[j][i],b=rings[j+1][i],c=rings[j+1][k],d=rings[j][k];
-      const tone=palette[Math.min(palette.length-1,Math.max(0,j-1)+(rng()>.76?1:0))];
-      face(a.p,b.p,d.p,tone,[a.n,b.n,d.n]);face(b.p,c.p,d.p,tone,[b.n,c.n,d.n]);
-    }
-    for(let i=0;i<sides;i++) {
-      const a=rings.at(-1)[i].p,b=rings.at(-1)[(i+1)%sides].p;
-      face(a,vec(cx,cy+ry,cz),b,palette[2]);
-    }
-    // Individual leaflets give a canopy many small points and openings at the
-    // rim. Layer branching sprays over a smaller solid crown for a porous edge.
-    if(detail<4)return;
-    for(let i=0;i<detail;i++) {
-      const h=.92-(i+.23)*1.62/detail,a=offset+i*2.4+rng()*.32;
-      const r=Math.sqrt(1-h*h)*(.74+.21*rng());
-      const base=vec(cx+Math.sin(a)*rx*r,cy+h*ry,cz+Math.cos(a)*rz*r);
-      const along=vec(Math.sin(a)*rx*(.76+rng()*.19),(-.17+h*.41)*ry,Math.cos(a)*rz*(.76+rng()*.19));
-      const across=vec(Math.cos(a)*rx*.34,-.11*ry,-Math.sin(a)*rz*.34);
-      const tail=base.clone().add(along),b0=base.clone().sub(across),b1=base.clone().add(across);
-      const t0=tail.clone().sub(across),t1=tail.clone().add(across);
-      const n=vec(Math.sin(a)*.59,.63+h*.24,Math.cos(a)*.59).normalize(),ns=[n,n,n];
-      const tone=palette[h>.45?3:h>-.27?2:1];
-      face(b0,t0,b1,tone,ns,[[.08,.06],[.08,.98],[.98,.06]]);
-      face(b1,t0,t1,tone,ns,[[.98,.06],[.08,.98],[.98,.98]]);
+    const offset=rng()*tau,center=vec(cx,cy,cz);
+    const count=detail===4?10:detail*2;
+    for(let i=0;i<count;i++){
+      const h=.96-(i+.2)*1.77/count, a=offset+i*2.40+rng()*.61;
+      const horizontal=Math.sqrt(1-h*h);
+      const outward=vec(Math.sin(a)*horizontal,h,Math.cos(a)*horizontal);
+      const tangent=vec(Math.cos(a),0,-Math.sin(a));
+      const span=vec(rx,ry,rz).multiplyScalar(.88+.37*rng());
+      const base=center.clone().add(outward.clone().multiply(span).multiplyScalar(-.18));
+      const tip=center.clone().add(outward.clone().multiply(span).multiplyScalar(1.55));
+      const half=tangent.applyAxisAngle(outward,(rng()-.5)*2.4).multiply(span).multiplyScalar(.73);
+      const b0=base.clone().sub(half),b1=base.clone().add(half);
+      const t0=tip.clone().sub(half),t1=tip.clone().add(half);
+      // Normals follow the canopy, independent of the projection of each leaf.
+      const n=outward.clone().add(vec(0,.68,0)).normalize();
+      const left=n.clone().addScaledVector(half,-3).normalize();
+      const right=n.clone().addScaledVector(half,3).normalize();
+      const tone=palette[T.MathUtils.clamp(Math.floor(1.35+h*1.65+rng()),0,3)];
+      face(b0,t0,b1,tone,[n,left,n],[[.07,.06],[.07,1],[1,.06]]);
+      face(b1,t0,t1,tone,[n,left,right],[[1,.06],[.07,1],[1,1]]);
     }
   }
-  build({ branch, leaf, crown, face, rng });
+  function floret(cx,cy,cz,rx,ry,rz,palette) {
+    const offset=rng()*tau,center=vec(cx,cy,cz),top=vec(cx,cy+.6*ry,cz);
+    for(let i=0;i<6;i++) {
+      const a=offset+i*tau/6, b=a+tau/12;
+      const rim=vec(cx+rx*Math.cos(a),cy+ry*(.35+rng()*.45),cz+rz*Math.sin(a));
+      const fold=vec(cx+rx*Math.cos(b)*.83,cy+.14*ry,cz+rz*Math.sin(b)*.83);
+      face(center,fold,rim,palette[1]);face(top,fold,rim,palette[i%2+2]);
+    }
+  }
+  build({ branch, leaf, crown, floret, face, rng });
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
@@ -104,10 +101,10 @@ function plantMesh(build, seed) {
 
 function broadleaf(species, detailed) {
   const birch=species==='birch', maple=species==='maple';
-  const bark=birch?'#c3bbaa':maple?'#655546':'#786653';
-  const palette=birch?['#4c6742','#658048','#86a156','#a4af66']
-    :maple?['#665649','#936b4e','#ad815a','#c99d65']
-    :['#3c5c47','#537753','#718c5c','#9aa768'];
+  const bark=birch?'#948677':maple?'#60473b':'#635041';
+  const palette=birch?['#405739','#526e36','#889845','#b4c766']
+    :maple?['#424621','#626929','#858131','#b7a14a']
+    :['#273b2c','#455d33','#6c8033','#a7ad4d'];
   return plantMesh(({branch,crown,rng})=>{
     const trunks=birch?3:1;
     for(let s=0;s<trunks;s++){
@@ -130,7 +127,7 @@ function broadleaf(species, detailed) {
         const knee=start.clone().lerp(end,.51);knee.y-=.027;
         branch(start,knee,.014*(1-f*.55),.010,bark,4);
         branch(knee,end,.010,.003,bark,4);
-        const rad=(birch?.088:.146)*(1-.18*f)*(.87+.31*rng());
+        const rad=(birch?.119:.166)*(1-.18*f)*(.87+.31*rng());
         crown(end.x,end.y,end.z,rad*(birch?.93:1.14),rad*(birch?1.13:.81),rad,palette,detailed?9:4);
         if(!birch && detailed && j%2===0){
           const secondary=knee.clone().add(vec(Math.sin(a+.95)*.095,.095,Math.cos(a+.95)*.095));
@@ -177,7 +174,7 @@ function cedar(detailed) {
 }
 
 function borderPlant(kind) {
-  return plantMesh(({branch,leaf,crown,face,rng})=>{
+  return plantMesh(({branch,leaf,floret,face,rng})=>{
     const flowering=kind!=='grass', salvia=kind==='salvia';
     for(let k=0;k<(flowering?5:8);k++){
       const a=k*2.4+rng()*.45,r=rng()*.30,x=Math.sin(a)*r,z=Math.cos(a)*r;
@@ -198,7 +195,7 @@ function borderPlant(kind) {
         const t=.19+.16*j, p=bottom.clone().lerp(top,t),ang=a+j*2.5;
         leaf(p.x,p.y,p.z,salvia?.24:.30,salvia?.052:.088,ang,.27,'#748154');
       }
-      const colors=salvia?['#736777','#887991','#a295ac','#b2a2b3']:['#969e74','#b9bd93','#d5d4b0','#e8dcb7'];
+      const colors=salvia?['#956474','#b06882','#e39cad','#eabdc4']:['#a3997d','#dccc9e','#fff7df','#fffff0'];
       if(salvia)for(let j=0;j<3;j++) {
         const radius=.058-j*.008,mid=h-.145+.072*j;
         const base=vec(x,mid-.04,z),tip=vec(x,mid+.055,z);
@@ -208,7 +205,7 @@ function borderPlant(kind) {
           const w=vec(x+Math.cos(b)*radius,mid,z+Math.sin(b)*radius);
           face(base,v,w,colors[1]);face(w,v,tip,colors[2]);
         }
-      } else crown(x,h,z,.165,.124,.166,colors,0);
+      } else floret(x,h,z,.105,.092,.11,colors);
     }
   },kind==='grass'?818:kind==='salvia'?91:43);
 }

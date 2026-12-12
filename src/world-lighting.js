@@ -59,9 +59,9 @@ const atmosphere = [
   [-0.20, '#8ba8d8', '#7488aa', '#3f4752', '#202e3c', 0.30, 0.48],
   [-0.07, '#c7a4be', '#8d96b8', '#686470', '#4f5a6b', 0.28, 0.72],
   [ 0.03, '#ff985a', '#bcb5c9', '#a3897f', '#a7958b', 0.96, 1.04],
-  [ 0.17, '#ffc27e', '#cfd2dc', '#baa08a', '#b4a895', 1.72, 1.18],
-  [ 0.49, '#ffe0b0', '#dde5ee', '#b8ac95', '#b5bcab', 2.16, 1.26],
-  [ 0.90, '#fff0d4', '#e7eef5', '#bbb399', '#b5c2ad', 2.50, 1.38],
+  [ 0.17, '#ffc27e', '#cfd2dc', '#baa08a', '#b4a895', 2.72, 1.02],
+  [ 0.49, '#ffda9e', '#cfdcee', '#bfa88c', '#b5bcab', 4.42, 1.04],
+  [ 0.90, '#ffeed1', '#dce8f6', '#c5b699', '#b5c2ad', 3.75, 1.25],
 ].map(([height, sun, sky, ground, horizon, key, fill]) => ({
   height,
   sun: new T.Color(sun),
@@ -111,9 +111,9 @@ function buildProceduralEnvironment(renderer) {
     domeGeo.setAttribute('color', new T.BufferAttribute(colors, 3));
     const dome = new T.Mesh(domeGeo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide }));
     // Add a warm sun bounce disc and cool skylight fill panel for crisp specular highlights.
-    const sunDisc = new T.Mesh(new T.SphereGeometry(2.6, 12, 12), new T.MeshBasicMaterial({ color: '#fff3d6' }));
+    const sunDisc = new T.Mesh(new T.SphereGeometry(2.1, 12, 12), new T.MeshBasicMaterial({ color: new T.Color(12,9,6) }));
     sunDisc.position.set(-10, 12, 7);
-    const warmBounce = new T.Mesh(new T.PlaneGeometry(14, 14), new T.MeshBasicMaterial({ color: '#f5d9ae', side: T.DoubleSide }));
+    const warmBounce = new T.Mesh(new T.PlaneGeometry(5, 9), new T.MeshBasicMaterial({ color: new T.Color(3.6,2.75,1.85), side: T.DoubleSide }));
     warmBounce.position.set(8, 3, -9);
     warmBounce.lookAt(0, 0, 0);
     envScene.add(dome, sunDisc, warmBounce);
@@ -133,11 +133,11 @@ export function createHotelLighting(scene, renderer) {
   sky.name = 'Sky and ground bounce';
   sunlight.name = 'Directional daylight';
   sunlight.castShadow = true;
-  sunlight.shadow.mapSize.set(1536, 1536);
+  sunlight.shadow.mapSize.set(2048, 2048);
   Object.assign(sunlight.shadow.camera, { left: -29, right: 29, top: 29, bottom: -29, near: 0.2, far: 120 });
   sunlight.shadow.bias = -0.0002;
   sunlight.shadow.normalBias = 0.025;
-  sunlight.shadow.radius = 2.6;
+  sunlight.shadow.radius = 1.65;
   scene.background ??= new T.Color();
   scene.fog = new T.Fog(scene.background, 96, 174);
   scene.add(sky, sunlight);
@@ -296,6 +296,10 @@ export function createHotelLighting(scene, renderer) {
 
   const roomById = new Map();
   const agentById = new Map();
+  const litRooms = new Set();
+  // The front windows face a little east of south. Rotate the whole solar
+  // path so early sun reaches the breakfast tables through the glazing.
+  const vertical = new T.Vector3(0, 1, 0);
 
   function suiteShouldBeLit(roomId, snapshot) {
     if (!snapshot) return true;
@@ -339,9 +343,9 @@ export function createHotelLighting(scene, renderer) {
         cosDec * Math.sin(angle),
         Math.max(0.095, height) + night * 0.46,
         sinLat * cosDec * cosHour - cosLat * sinDec,
-      ).normalize().multiplyScalar(55);
-      renderer.toneMappingExposure = 1.04 - 0.035 * night;
-      if (envRT) scene.environmentIntensity = mix(0.38, 0.14, night);
+      ).applyAxisAngle(vertical, .54).normalize().multiplyScalar(55);
+      renderer.toneMappingExposure = 1.11 - 0.07 * night;
+      if (envRT) scene.environmentIntensity = mix(0.44, 0.14, night);
     }
 
     fixtures.visible = on > 0.001;
@@ -360,10 +364,12 @@ export function createHotelLighting(scene, renderer) {
     const tod = T.MathUtils.euclideanModulo(minute, 1440);
     const diningClosed = snapshot && (tod < 405 || tod >= 1390);
 
+    litRooms.clear();
     let shadesChanged = false;
     for (const { lamp, power, roomId } of points) {
       if (roomId) {
         const lit = fixtures.visible ? suiteShouldBeLit(roomId, snapshot) : false;
+        if (lit || on < 0.5) litRooms.add(roomId);
         lamp.intensity = lit ? power * on : 0;
         const entry = suiteLamps.get(roomId);
         if (entry) {
@@ -396,6 +402,7 @@ export function createHotelLighting(scene, renderer) {
   setTime(490);
   return {
     setTime,
+    litRooms,
     fitStreetLamps,
     eveningFactor: () => lastOn,
     dispose() {

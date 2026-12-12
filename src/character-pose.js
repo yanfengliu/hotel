@@ -13,6 +13,26 @@ export function rotate(actor, name, x, y = 0, z = 0) {
   actor.bones.get(name)?.bone.rotation.set(x, y, z);
 }
 
+// A server approaches from beside the chair. Turn at the waist first, then
+// lift the chin to meet their eye line. Keep hips, feet and table fixed.
+export function attendToServer(actor, person, amount, seconds) {
+  if (!person.tableVisit || !person.gazeAt || amount <= 0) return;
+  amount *= person.tableVisit.attention;
+  const { x, y, z } = person.gazeAt;
+  const dx = x - person.x, dz = z - person.z;
+  const angle = Math.atan2(dx, dz) - person.facing;
+  const yaw = MathUtils.clamp(Math.atan2(Math.sin(angle), Math.cos(angle)), -1.42, 1.42);
+  const pitch = -Math.atan2(y - 1.16, Math.hypot(dx, dz));
+  const nod = .055 * Math.sin(seconds * 4.1 + actor.variation * 7);
+  for (const [name, share, tilt] of [
+    ['Spine', .15, .06], ['Chest', .17, .02], ['Neck', .24, -.12], ['Head', .44, pitch + .04 + nod],
+  ]) {
+    const bone = actor.bones.get(name).bone;
+    bone.rotation.x = MathUtils.lerp(bone.rotation.x, tilt, amount);
+    bone.rotation.y = MathUtils.lerp(bone.rotation.y, yaw * share, amount);
+  }
+}
+
 // Express a target and a preferred elbow/knee plane in the first bone's parent frame.
 // The solution uses the original segment lengths, including the small off-axis offsets.
 function solve(actor, upper, lower, end, goal, poleDirection) {

@@ -37,3 +37,28 @@ test('the creek has continuous water, front-facing banks and an unbroken gravel 
     assert.ok(farBank.get(x).near<nearBank.get(x).far,'banks obscure the pool at x='+x);
   }
 });
+
+test('broadleaf crowns filter sun through leafy sprays while trunks stay solid',()=>{
+  const group=new T.Group();
+  createLandscape(group);
+  for(const species of ['oak','birch','maple']){
+    const tree=group.getObjectByName('Grounds · '+species);
+    const {uv,position}=tree.geometry.attributes;
+    const {map,alphaTest}=tree.material;
+    const {data,width,height}=map.image;
+    assert.ok(tree.castShadow && alphaTest>0 && alphaTest<1);
+    let twigs=0,leafArea=0;
+    for(let i=0;i<position.count;i+=3){
+      const span=Math.abs(uv.getX(i)-uv.getX(i+2));
+      if(span>.5)leafArea++;
+      if(position.getY(i)<.12){
+        const x=Math.floor(uv.getX(i)*width),y=Math.floor(uv.getY(i)*height);
+        assert.equal(data[4*(x+y*width)+3],255,species+' trunk samples an opaque texel');
+        twigs++;
+      }
+    }
+    const coverage=data.filter((value,i)=>i%4===3&&value>alphaTest*255).length/(width*height);
+    assert.ok(twigs>0 && leafArea>100,species+' needs bark and leafy tips');
+    assert.ok(coverage>.2 && coverage<.65,species+' foliage must have both leaves and openings');
+  }
+});

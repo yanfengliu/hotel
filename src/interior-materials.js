@@ -22,137 +22,88 @@ function wrapTexture(pixels, size, srgb = true) {
 
 const clamp255 = v => (v < 0 ? 0 : v > 255 ? 255 : v);
 
-const floorCache = new Map();
 const pbrCache = new Map();
 const weaveCache = new Map();
 
-export function makeFloorTexture(kind) {
-  let tex = floorCache.get(kind);
-  if (tex) return tex;
-  const size = 256, pixels = new Uint8Array(size * size * 4);
-  if (kind === 'wood') {
-    for (let y = 0; y < size; y++) {
-      const row = y >> 5, seamY = (y & 31) === 0;
-      const rowShift = row * 61, baseY = y * 1.85;
-      for (let x = 0; x < size; x++) {
-        const xOff = x + rowShift;
-        const joint = (xOff & 127) === 0;
-        const board = noise(xOff >> 7, row);
-        const grain = Math.sin(baseY + 0.55 * Math.sin(x * 0.047 + row) + 0.24 * Math.sin(x * 0.091 - row));
-        const shade = (seamY || joint ? 0.80 : 0.97) + board * 0.08 + grain * 0.019 + noise(x, y) * 0.034;
-        const k = (x + (y << 8)) << 2;
-        pixels[k] = clamp255(174 * shade);
-        pixels[k + 1] = clamp255((129 + board * 5) * shade);
-        pixels[k + 2] = clamp255((91 + board * 6) * shade);
-        pixels[k + 3] = 255;
-      }
-    }
-  } else if (kind === 'tile') {
-    for (let y = 0; y < size; y++) {
-      const dy = y & 63, minDy = dy < 64 - dy ? dy : 64 - dy, yBlk = y >> 6;
-      for (let x = 0; x < size; x++) {
-        const dx = x & 63, minDx = dx < 64 - dx ? dx : 64 - dx;
-        const stud = minDx + minDy;
-        const fine = noise(x, y) * 0.035 + Math.sin((x + y) * 0.19) * 0.006;
-        let r, g, b, shade;
-        if (stud < 8) { r = 104; g = 100; b = 82; shade = 0.98 + fine; }
-        else if (dx === 0 || dy === 0 || stud === 8) { r = 174; g = 159; b = 135; shade = 0.97 + fine; }
-        else { r = 207; g = 193; b = 169; shade = 0.96 + fine + 0.02 * noise(x >> 6, yBlk); }
-        const k = (x + (y << 8)) << 2;
-        pixels[k] = clamp255(r * shade);
-        pixels[k + 1] = clamp255(g * shade);
-        pixels[k + 2] = clamp255(b * shade);
-        pixels[k + 3] = 255;
-      }
-    }
-  } else {
-    const isService = kind === 'service';
-    const br = isService ? 162 : 190, bg = isService ? 167 : 174, bb = isService ? 148 : 147;
-    for (let y = 0; y < size; y++) {
-      const yBlk = y >> 6, stagger = (yBlk & 1) << 5, dy = y & 63;
-      const sinY22 = Math.sin(y * 0.22), cosY16 = Math.cos(y * 0.16);
-      for (let x = 0; x < size; x++) {
-        const xs = x + stagger, dx = xs & 63;
-        const chip = dx === 0 || dy === 0;
-        const mottling = 0.026 * Math.sin(x * 0.21 + sinY22) * cosY16 + noise(x, y) * 0.038;
-        const block = noise(xs >> 6, yBlk);
-        const shade = (chip ? 0.80 : 0.95) + block * 0.065 + mottling;
-        const k = (x + (y << 8)) << 2;
-        pixels[k] = clamp255(br * shade);
-        pixels[k + 1] = clamp255(bg * shade);
-        pixels[k + 2] = clamp255(bb * shade);
-        pixels[k + 3] = 255;
-      }
-    }
-  }
-  tex = wrapTexture(pixels, size, true);
-  floorCache.set(kind, tex);
-  return tex;
+// The red channel supplies relief and green the microfacet roughness. Sampling the
+// same joints for both keeps grout recessed while the cut stone catches sunlight.
+function finish(pixels, relief, index, r, g, b, height, roughness) {
+  pixels[index] = clamp255(r);
+  pixels[index+1] = clamp255(g);
+  pixels[index+2] = clamp255(b);
+  pixels[index+3] = 255;
+  relief[index] = clamp255(height);
+  relief[index+1] = clamp255(roughness);
+  relief[index+3] = 255;
 }
 
-// Paired 128x128 bump & roughness maps baked in a single allocation-free scalar pass.
+function walnut(pixels, relief, k, u, v) {
+  // A 45-degree lattice. Each alternating diagonal band holds four cells of
+  // a stave. The seed at its heel follows the grain around the texture seam.
+  const a = (u+v)*16+16, b = (v-u)*16+16;
+  const i = Math.floor(a), j = Math.floor(b);
+  const strip = (i+j)%8, vertical = strip>=4, cell = strip%4;
+  const t = cell + fract(vertical ? b : a), s = fract(vertical ? a : b);
+  const board = noise((vertical ? i : i-cell)&15, (vertical ? j-cell : j)&15);
+  const wave = s*26 + Math.sin(t*1.6+board*19)*.65 + Math.sin(t*4+board*7)*.12;
+  const grain = Math.sin(wave*2.4)*.027 + Math.sin(wave*.76)*.035 + Math.sin(wave*5.3)*.012;
+  const edge = Math.min(t,4-t,s,1-s);
+  const bevel = Math.max(0,1-edge*29);
+  const tone = .9 + .19*board + (vertical ? -.029 : .029) + grain - .23*bevel;
+  finish(pixels,relief,k,146*tone,103*tone+board*4,68*tone+board*5,
+    203-95*bevel+40*grain,90+board*36+85*bevel);
+}
+
+function marble(pixels, relief, k, u, v, inlay) {
+  const x = u*4, y = v*4;
+  const a = fract(x), b = fract(y);
+  const dx = Math.min(a,1-a), dy = Math.min(b,1-b);
+  const stone = noise(Math.floor(x),Math.floor(y));
+  const distance = dx+dy-.135;
+  const black = inlay && distance<0;
+  const grout = inlay && Math.min(Math.abs(distance), black ? 1 : Math.min(dx,dy)) < .005;
+  const bend = Math.sin(a*8.5+b*3+stone*23)*.085 + Math.sin(b*32+a*18)*.019
+    + .007*Math.sin(b*119+a*50);
+  const cut = a+stone*5 + (.65-stone*1.53)*b + bend;
+  const vein = Math.abs(Math.sin(cut*5.2));
+  const cloud = Math.sin(cut*8.3+b*4) + Math.cos(b*9+cut*5);
+  const tone = .955 + .06*stone + .014*cloud - .12/(1+vein*24) - .04/(1+vein*4);
+  if (grout) finish(pixels,relief,k,145,130,116,80,226);
+  else if (black) finish(pixels,relief,k,35*tone,39*tone,36*tone,200,61);
+  else finish(pixels,relief,k,237*tone,230*tone,217*tone,203+cloud,55+18*stone+cloud*5);
+}
+
 export function makeFloorPbr(kind) {
-  let cached = pbrCache.get(kind);
-  if (cached) return cached;
-  const map = makeFloorTexture(kind);
-  const size = 128;
-  const bumpPx = new Uint8Array(size * size * 4);
-  const roughPx = new Uint8Array(size * size * 4);
-  if (kind === 'wood') {
-    for (let y = 0; y < size; y++) {
-      const sy = y << 1, row = sy >> 5, seamY = (sy & 31) === 0, rowShift = row * 61, baseY = sy * 1.85;
-      for (let x = 0; x < size; x++) {
-        const sx = x << 1, xOff = sx + rowShift;
-        const seam = seamY || (xOff & 127) === 0;
-        const n = noise(sx, sy);
-        const h = seam ? 90 : clamp255(210 + Math.sin(baseY + 0.55 * Math.sin(sx * 0.047 + row)) * 14 + n * 10);
-        const r = seam ? 245 : clamp255(152 + noise(xOff >> 7, row) * 28 + n * 14);
-        const k = (x + (y << 7)) << 2;
-        bumpPx[k] = bumpPx[k + 1] = bumpPx[k + 2] = h; bumpPx[k + 3] = 255;
-        roughPx[k] = roughPx[k + 1] = roughPx[k + 2] = r; roughPx[k + 3] = 255;
-      }
-    }
-  } else if (kind === 'tile') {
-    for (let y = 0; y < size; y++) {
-      const sy = y << 1, dy = sy & 63, minDy = dy < 64 - dy ? dy : 64 - dy, yBlk = sy >> 6;
-      for (let x = 0; x < size; x++) {
-        const sx = x << 1, dx = sx & 63, minDx = dx < 64 - dx ? dx : 64 - dx;
-        const stud = minDx + minDy;
-        const grout = dx === 0 || dy === 0 || stud === 8;
-        const h = grout ? 85 : stud < 8 ? 200 : clamp255(225 + noise(sx, sy) * 8);
-        const r = grout ? 246 : stud < 8 ? 148 : clamp255(118 + noise(sx >> 6, yBlk) * 20);
-        const k = (x + (y << 7)) << 2;
-        bumpPx[k] = bumpPx[k + 1] = bumpPx[k + 2] = h; bumpPx[k + 3] = 255;
-        roughPx[k] = roughPx[k + 1] = roughPx[k + 2] = r; roughPx[k + 3] = 255;
-      }
-    }
-  } else {
-    const rBase = kind === 'service' ? 184 : 208;
-    const rGrout = kind === 'service' ? 245 : 248;
-    for (let y = 0; y < size; y++) {
-      const sy = y << 1, stagger = ((sy >> 6) & 1) << 5, dy = sy & 63;
-      for (let x = 0; x < size; x++) {
-        const sx = x << 1, dx = (sx + stagger) & 63;
-        const chip = dx === 0 || dy === 0;
-        const n = noise(sx, sy);
-        const h = chip ? 80 : clamp255(205 + n * 24);
-        const r = chip ? rGrout : clamp255(rBase + n * 20);
-        const k = (x + (y << 7)) << 2;
-        bumpPx[k] = bumpPx[k + 1] = bumpPx[k + 2] = h; bumpPx[k + 3] = 255;
-        roughPx[k] = roughPx[k + 1] = roughPx[k + 2] = r; roughPx[k + 3] = 255;
-      }
+  if (pbrCache.has(kind)) return pbrCache.get(kind);
+  const polished = kind==='tile' || kind==='marble';
+  const size = polished || kind==='wood' ? 512 : 256;
+  const pixels = new Uint8Array(size*size*4), relief = new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
+    const k = (x+y*size)*4, u = (x+.5)/size, v = (y+.5)/size;
+    if (kind==='wood') walnut(pixels,relief,k,u,v);
+    else if (polished) marble(pixels,relief,k,u,v,kind==='tile');
+    else {
+      const service = kind==='service';
+      const row = y>>6, xs = x+((row&1)<<5);
+      const joint = (xs&63)===0 || (y&63)===0;
+      const n = noise(x,y);
+      const tone = (joint ? .74 : .94) + noise(xs>>6,row)*.07 + n*.039;
+      finish(pixels,relief,k,(service?177:209)*tone,(service?181:196)*tone,(service?169:177)*tone,
+        joint ? 80 : 205+n*24, joint ? 248 : 144+n*28);
     }
   }
-  cached = {
-    map,
-    bumpMap: wrapTexture(bumpPx, size, false),
-    bumpScale: kind === 'tile' ? 0.012 : 0.018,
-    roughnessMap: wrapTexture(roughPx, size, false),
-    roughness: 1.0,
-    metalness: kind === 'tile' ? 0.05 : 0.02,
+  const detail = wrapTexture(relief,size,false);
+  const material = {
+    map:wrapTexture(pixels,size),
+    bumpMap:detail, roughnessMap:detail, bumpScale:polished ? .006 : .012,
+    roughness:1, metalness:polished ? .065 : .02,
   };
-  pbrCache.set(kind, cached);
-  return cached;
+  pbrCache.set(kind,material);
+  return material;
+}
+
+export function makeFloorTexture(kind) {
+  return makeFloorPbr(kind).map;
 }
 
 function weave(pattern, x, y) {
@@ -170,9 +121,46 @@ function weave(pattern, x, y) {
   return false;
 }
 
+// Tile the motifs, keeping the border and central medallion unique to the
+// lounge rug. A narrower vertical repeat follows the rug's longer warp.
+function medallion() {
+  const size=384,pixels=new Uint8Array(size*size*4);
+  const madder=0x994c36, ink=0x354441, straw=0xd6a66a, wool=0xf1d6a6, wine=0x713b32;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const u=Math.abs((x+.5)/size-.5),v=Math.abs((y+.5)/size-.5);
+    const edge=Math.min((.5-u)*1.6,.5-v);
+    const dx=Math.abs(fract(u*16)-.5),dy=Math.abs(fract(v*10)-.5);
+    const rosette=Math.hypot(dx,dy)+.086*Math.cos(8*Math.atan2(dy,dx));
+    const radius=Math.hypot(u*1.6,v)+.017*Math.cos(12*Math.atan2(v,u*1.6));
+    let color=madder;
+    if(edge<.102){
+      if(edge<.011||edge>.097||Math.abs(edge-.027)<.005)color=straw;
+      else if(edge<.021)color=wine;
+      else color=rosette<.16?wool:rosette<.32?madder:ink;
+    }else if(radius<.213){
+      color=radius<.06?wine:radius<.072?straw:radius<.149?ink:radius<.166?wool:radius<.19?wine:straw;
+      if(rosette<.10)color=straw;
+    }else if(rosette<.09)color=wool;
+    else if(rosette<.18)color=ink;
+    else if(Math.abs(dx+dy-.42)<.055)color=straw;
+    else if(rosette>.54)color=wine;
+    const k=(y*size+x)*4;
+    const thread=.84+noise(x,y)*.24+(x%3===0?.05:0);
+    pixels[k]=clamp255((color>>16)*thread);
+    pixels[k+1]=clamp255(((color>>8)&255)*thread);
+    pixels[k+2]=clamp255((color&255)*thread);
+    pixels[k+3]=255;
+  }
+  return wrapTexture(pixels,size);
+}
+
 export function makeWeave(pattern, rug = false) {
   const key = pattern + ':' + (rug ? '1' : '0');
   let tex = weaveCache.get(key);
+  if(!tex && pattern==='medallion'){
+    tex=medallion();
+    weaveCache.set(key,tex);
+  }
   if (!tex) {
     const size = 128, pixels = new Uint8Array(size * size * 4);
     const motifVal = rug ? 0.865 : 0.920;

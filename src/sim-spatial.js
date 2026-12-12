@@ -75,14 +75,16 @@ export function applyPersonalSpace(agents) {
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const dist = Math.hypot(dx, dz);
-      if (dist >= 1.55 || dist < 1e-4) continue;
-      // Only sidestep people ahead or directly abreast.
+      if (dist >= 1.55) continue;
+      // Hold the passing lane through the crossing, even at the instant the
+      // two projected positions coincide. Ease back after the shoulders clear.
       const along = dx * fx + dz * fz;
-      if (along < -0.35) continue;
+      if (along <= -1.35) continue;
       const across = dx * rx + dz * rz;
       // If the other person is already well off to one side, no shift needed.
       if (Math.abs(across) > 0.72) continue;
-      const proximity = 1 - smootherstep(dist, 0.35, 1.55);
+      const proximity = (1 - smootherstep(dist, 0.35, 1.55)) *
+        (1 - smootherstep(Math.abs(across), 0.4, 0.72)) * smootherstep(along, -1.35, -0.35);
       // Prefer right-hand passing unless the obstacle is clearly sitting on our right.
       const dir = b.moving ? 1 : (across > 0.06 ? -1 : 1);
       shift += dir * proximity * 0.24;
@@ -122,7 +124,7 @@ export function computeSocialGaze(agents) {
   }
   const lookAt = (subject, target) => {
     if (!target || target === subject) return;
-    subject.gazeAt = { x: target.x, z: target.z, y: (target.y || 0) + 1.52 };
+    subject.gazeAt = { x: target.x, z: target.z, y: (target.y || 0) + (target.pose === 'sit' ? 1.16 : 1.52) };
   };
 
   for (const a of agents) {
@@ -142,7 +144,12 @@ export function computeSocialGaze(agents) {
     if (['handoff', 'takeOrder', 'checkTable', 'collectCheck'].includes(a.state) && a.station?.endsWith('Serve')) {
       const seat = a.station.slice(0, -5);
       const diner = byStation.get(seat)?.[0];
-      if (diner) { lookAt(a, diner); lookAt(diner, a); }
+      if (diner) {
+        const progress = a.actionProgress ?? .5;
+        diner.tableVisit = { state: a.state, attention: smootherstep(Math.min(progress, 1-progress), 0, .18) };
+        lookAt(a, diner);
+        lookAt(diner, a);
+      }
     }
     // 4. Shift handover briefing.
     if (a.state === 'handingOver') {
@@ -155,7 +162,7 @@ export function computeSocialGaze(agents) {
       if (driver) { lookAt(a, driver); lookAt(driver, a); }
     }
     // 6. Dining companions across the same bistro table.
-    if (a.companion && a.station?.startsWith('table')) {
+    if (a.companion && !a.tableVisit && a.station?.startsWith('table')) {
       const opp = a.station.endsWith('Opposite') ? a.station.slice(0, -8) : a.station + 'Opposite';
       const partner = byStation.get(opp)?.[0];
       if (partner) lookAt(a, partner);

@@ -86,6 +86,9 @@ async function checkBrowser() {
     const probe=await browser.newPage();
     try {
       await probe.addScriptTag({content:bundle[0].output[0].code});
+      for (const {sheltered,open} of await probe.evaluate(()=>CutawayProbe.sampleFinish())) {
+        assert.ok(open>110 && sheltered+20<open,'Floor shade under a raised surface: '+sheltered+' / '+open);
+      }
       const {readings,visible,hidden}=await probe.evaluate(()=>CutawayProbe.sampleCutaway());
       assert.ok(visible>20 && visible===hidden,'Cutaway must leave camera color and depth untouched');
       for(const {minute,covered,existing,open} of readings){
@@ -133,6 +136,9 @@ async function checkBrowser() {
   await fillsViewport('#world');
   await checkClockLayout(page, '#clock', '#pause');
   await checkImage('morning','#world');
+  for(const selector of ['.property-hud h1', '#clock', '.command-dock button', '#drawer h2']){
+    assert.match(await page.locator(selector).first().evaluate(el=>getComputedStyle(el).fontFamily),/^system-ui/);
+  }
   assert.equal(await page.locator('.world-zone-label:visible').count(),0);
   assert.equal(await page.locator('#cash').isVisible(),false);
   assert.equal(await page.locator('#jump-service').isVisible(),false);

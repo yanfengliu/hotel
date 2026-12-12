@@ -17,10 +17,10 @@
   font: 13px/1.4 var(--ui-sans);
 }
 
-#drawer h2 { margin: 0 35px 14px 0; font: 30px/1.08 var(--ui-serif); }
+#drawer h2 { margin: 0 35px 14px 0; font: 620 22px/1.2 var(--ui-sans); }
 #drawer h2:focus { outline: none; }
 #drawer h3, #drawer p { margin: 0; }
-#drawer h3 { font: 21px/1.1 var(--ui-serif); }
+#drawer h3 { font: 600 16px/1.25 var(--ui-sans); }
 #drawer p, #drawer small, .service-clock, .section-title > span {
   color: var(--ui-muted);
   font-size: 12px;

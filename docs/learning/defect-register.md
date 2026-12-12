@@ -1,5 +1,9 @@
 # Defect register
 
+## The hotel felt flat and breakfast looked staged
+
+The owner chose the naturalistic breakfast reference and requested simpler type. The Chrome gate checks system type and measures floor shadow under a raised furnishing after changing both angle and resolution. Node checks cover the surfaces, leafy canopies, room lights, opening service, seat and tray clearance and the guest's gaze during table visits. Visual likeness still requires checking the full scene.
+
 ## Hotel playfield rendered inside a dashboard
 
 The original hotel occupied one card in a scrolling page. Management panels and headings took space away from the simulation, and the behavior studies repeated that layout. The game and each replay now own the viewport. The browser gate measures all four playfields at their normal entry points, resizes the hotel, opens a management panel, and exercises native fullscreen.

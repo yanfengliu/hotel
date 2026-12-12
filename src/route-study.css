@@ -37,7 +37,7 @@
 #curb-map text { fill: #344b3c; }
 #curb-map .map-label { font-size: .32px; letter-spacing: .024px; font-weight: 650; }
 .curb-person { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-.curb-person i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: white; font: 650 12px "DM Sans", Arial, sans-serif; }
+.curb-person i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: white; font: 650 12px var(--ui-sans); }
 .curb-person .luca { background: #a94f35; }
 .curb-person .clara { background: #496c83; }
 .curb-person strong { margin-left: auto; font-size: 12px; }

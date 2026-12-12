@@ -67,9 +67,9 @@ function grounds(group) {
   },6.8);
   const water=ribbon('Creek pools and shallows',streambed,x=>{
     const center=stream(x),w=bankWidth(x);
-    return [[-w-.02,'#aaa990'],[-w+.37,'#87a99c'],[-w+.93,'#779888'],
-      [-w*.19,'#5b8178'],[w*.41,'#66887a'],[w-.71,'#7aa497'],
-      [w-.20,'#9bb4a3'],[w+.02,'#afa98d']].map(([offset,color])=>[center+offset,waterY,color]);
+    return [[-w-.02,'#958260'],[-w+.37,'#555c44'],[-w+.93,'#516c5b'],
+      [-w*.19,'#4a6460'],[w*.41,'#4a6460'],[w-.71,'#586d5d'],
+      [w-.20,'#6b744f'],[w+.02,'#948360']].map(([offset,color])=>[center+offset,waterY,color]);
   },4.7);
   group.add(near,far,water);
   return [near,far];
@@ -150,14 +150,18 @@ export function createLandscape(architecture) {
   // crowns hang over the garden edge, away from the work and dining stations.
   const streetTrees=[
     ['oak',-17.62,5.65,4.0,.85],['birch',-17.85,-6.65,4.6,.81],['oak',17.83,-9.65,4.75,.88],
-    ['birch',17.74,-3.74,3.8,.86],['maple',18.20,6,3.92,.92],['birch',-12.2,-14.29,4.2,.88],
-    ['oak',-.50,-14.25,3.8,.76],['birch',12.40,-14.15,4.38,.83],['birch',-13.74,10.0,3.85,.82],
+    ['birch',17.74,-3.74,3.8,.86],['maple',17.37,6,3.92,.92],['birch',-12.2,-14.29,4.2,.88],
+    ['oak',-.50,-14.25,3.8,.76],['birch',14.52,-14.15,4.38,.83],['birch',-13.74,10.0,3.85,.82],
     ['oak',13.25,10.16,3.55,.85],
   ];
   for(const [kind,x,z,h,spread] of streetTrees) {
     const y=z>8?.027:z< -13?.044:lawn;
-    add('disk',x,y+.006,z,1.55,.021,1.30,'#8e8068',rng()*.54);
-    tree(kind,x,z,h,spread,y+.013);
+    const yaw=rng()*.54;
+    if(y>0){
+      add('disk',x,y+.006,z,1.25,.021,1.25,'#433d31',yaw);
+      add('disk',x,y+.003,z,1.35,.016,1.35,'#74674d',yaw);
+    }
+    tree(kind,x,z,h*1.12,spread,y);
   }
   // Groups feather into a clearing with a low edge and older trees at the centre.
   const groves=[[-28,-7,7,4],[-29,3,6,4],[-24,-19,5,4],[-16,-19,3,2.5],
@@ -176,7 +180,28 @@ export function createLandscape(architecture) {
     const z=stream(x)+Math.sign(offset)*bankWidth(x)+offset;
     tree('birch',x,z,h,.78);
   }
+  // Mature trees and low bankside shrubs sheltered from the footbridge trail.
+  for(const [x,z,h] of [[-18,23,6.5],[-16.5,25.6,5.4],[-22,21,5.6],
+    [-24.8,-2.7,7.1],[-25,7.7,6.7],[-8,-18.5,5.1],[2,-27.4,6.7],
+    [6.3,-27.5,5.9],[21.2,-15.6,6.4],[24,-12,5.1],[30,5,5.8]]){
+    tree('oak',x,z,h,.93);
+  }
+  for(let i=0;i<68;i++){
+    const x=-13+rng()*38;
+    const near=i%3===0;
+    if(near ? x>2&&x<16 : x>8&&x<12.6)continue;
+    const z=stream(x)+(near?1:-1)*(bankWidth(x)+.65+rng()*1.02);
+    tree('copse',x,z,.68+rng()*1.18,1.55);
+  }
   const col=(a)=>a[Math.floor(rng()*a.length)];
+  // Tuck evergreen clumps into tree pits without infringing pedestrian clearance.
+  for(const [,x,z] of streetTrees){
+    const y=z>8?.04:z< -13?.06:lawn;
+    for(let j=0;j<9;j++){
+      const a=j*.698, r=.32+rng()*.10;
+      add('grass',x+r*Math.sin(a),y,z+r*Math.cos(a),.36,.29+rng()*.24,.32,col(locusts),rng()*6.28);
+    }
+  }
   const stones=['#94927d','#a59a86','#7f897b','#bbb19b'];
   for(let i=0;i<128;i++){
     const x=rng()*137-68,sign=i%2?1:-1,z=stream(x)+sign*(bankWidth(x)-.33+rng()*.5);
@@ -197,23 +222,30 @@ export function createLandscape(architecture) {
     const alongX=Math.cos(angle),alongZ=Math.sin(angle);
     add('box',x,.116,z,Math.abs(alongX)>.5?len:.75,.28,Math.abs(alongX)>.5?.75:len,'#b39a7c');
     add('box',x,.259,z,Math.abs(alongX)>.5?len-.12:.65,.016,Math.abs(alongX)>.5?.65:len-.12,'#6f6750');
-    const n=Math.ceil(len/.39);
+    const n=Math.ceil(len/.23);
     for(let j=0;j<n;j++){
       const u=(j+.5)*len/n-len/2, off=(rng()-.5)*.28;
       const xx=x+alongX*u-alongZ*off,zz=z+alongZ*u+alongX*off;
-      const kind=j%8===1||j%8===2?'hydrangea':j%8===5||j%8===6?'salvia':'grass';
+      const kind=j%3===0?'grass':j%9===7?'salvia':'hydrangea';
       const h=.42+rng()*.27+(kind==='hydrangea'?.10:0);
       add(kind,xx,.263,zz,h,h,h,col(locusts),rng()*6.28);
     }
   }
-  border(-9.75,8.21,8.2,0);border(10.5,8.23,8.9,0);border(17,-.4,6,Math.PI/2);border(6.4,-13.12,6.2,0);
-  for(let i=0;i<34;i++){
-    const x=rng()*86-43, atRear=i%2,z=atRear?-16.2-rng()*1.55:21.6+rng()*5.0;
-    if((atRear&&Math.abs(x-5)<1.75)||(!atRear&&Math.abs(x+18.5)<1.6))continue;
-    for(let j=0;j<3+rng()*4;j++){
-      const xx=x+(rng()-.5)*2.05,zz=z+(rng()-.5)*1.35;
-      const h=.25+rng()*.28,kind=j===1&&i%4===0?'hydrangea':(j===2&&i%3===0?'salvia':'grass');
-      add(kind,xx,heightAt(xx,zz),zz,h*1.25,h,h*1.22,col(locusts),rng()*6.28);
+  border(-9.75,8.21,8.2,0);border(10.5,8.23,8.9,0);border(17,-.4,6,Math.PI/2);
+  // Use the low bank foliage again under the sashes, below eye level and
+  // entirely inside the planting strip between the facade and garden walk.
+  add('box',0,.124,-13.02,31.7,.16,1.08,'#67593f');
+  for(let i=0;i<52;i++){
+    const x=(i-25.5)*.60;
+    add('copse',x,.20,-13.02,1.28,1.06+rng()*.18,.98,col(locusts),rng()*6.28);
+  }
+  for(let i=0;i<92;i++){
+    const x=rng()*54-27, atRear=i%2,z=atRear?-16.1-rng()*1.4:19.1+rng()*6.6;
+    if(atRear&&x>3&&x<18)continue;
+    for(let j=0;j<9;j++){
+      const xx=x+(rng()-.5)*2.05,zz=z+(rng()-.5)*1.3;
+      const h=.31+rng()*.34,kind=j<6?'grass':i%4===0?'salvia':'hydrangea';
+      add(kind,xx,heightAt(xx,zz),zz,h*1.3,h,h*1.22,col(locusts),rng()*6.28);
     }
   }
   for(const [start,bays] of [[-37,6],[-14,5],[22,6]])for(let i=0;i<=bays;i++){
@@ -223,21 +255,26 @@ export function createLandscape(architecture) {
   }
   const leafSpray=leafSprayTexture();
   const materials=new Map();
-  // Distant perimeter woodland ('copse', 'distantCedar') sits outside/at the edge
-  // of the hotel shadow frustum; skipping their shadow passes saves >115K tris/frame
-  // while near trees (birch, oak, maple, cedar) retain full shadows on the hotel & lawn.
+  // Reserve sun shadow casters for nearby trees and fences. Skip distant woods,
+  // rocks and low planting to avoid processing them again for the shadow map.
   const noShadowKinds = new Set(['grass', 'stone', 'disk', 'hydrangea', 'salvia', 'copse', 'distantCedar']);
   for(const {kind,items,minX,maxX,minZ,maxZ} of batches.values()){
     const g=shapes[kind],plant=!!g.getAttribute('color');
     const hasSprays=!!g.getAttribute('uv') && plant;
     if(!materials.has(kind)) {
       const mat = new T.MeshLambertMaterial({vertexColors:plant,
-        side:plant?T.DoubleSide:T.FrontSide,...(hasSprays?{map:leafSpray,alphaTest:.27}:{})});
+        side:plant?T.DoubleSide:T.FrontSide,...(hasSprays?{map:leafSpray,alphaTest:.39}:{})});
       if (plant) {
         const amp = { value: kind === 'grass' ? 0.045 : (kind === 'hydrangea' || kind === 'salvia') ? 0.028 : 0.022 };
         mat.onBeforeCompile = shader => {
           shader.uniforms.uTime = landscapeUniforms.uTime;
           shader.uniforms.uWindAmp = amp;
+          // A two-sided spray represents many leaves at different angles.
+          // Keep its crown normal even when the viewer sees the reverse side.
+          if(hasSprays)shader.fragmentShader=shader.fragmentShader.replace(
+            '#include <normal_fragment_begin>',
+            '#include <normal_fragment_begin>\nif (vMapUv.x > .05) normal = normalize(vNormal);'
+          );
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uWindAmp;')
             .replace(

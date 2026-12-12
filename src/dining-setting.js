@@ -1,7 +1,7 @@
 import { Box3, Group, MathUtils, Raycaster, Vector3 } from 'three';
 import { suiteDesigns } from './suite-design.js';
 import { dishes } from './dining-menu.js';
-import { palmSurface, reach, rotate, sides } from './character-pose.js';
+import { attendToServer, palmSurface, reach, rotate, sides } from './character-pose.js';
 
 // All locations are relative to the seated actor, facing +Z. Tabletops are
 // measured on the actual dining, bar and guest-room furniture.
@@ -137,6 +137,8 @@ export function updateDining(actor,pose,seconds,person,make) {
   const listening=person.companion?smooth(turn,.43,.60)*(1-smooth(turn,.89,.99)):0;
   rotate(actor,'Head',.17+.13*grip-.36*lift-listening*(.39+.056*Math.sin(turn*39)),
     (1-listening)*(sign*(.16-.19*grip)+.10*Math.sin(turn*6.28)));
+  // Finish setting down the fork or cup before turning to answer.
+  attendToServer(actor,person,1-grip,seconds);
   // The skull location varies with the catalog rig's stature and the lean.
   const mouth=actor.bones.get('Head').bone;
   const contact=actor.mouthPoint??=mouth.position.clone();

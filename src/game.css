@@ -43,7 +43,7 @@ button:disabled { opacity: .5; cursor: default; }
   padding: 6px 7px 6px 15px;
 }
 .property-hud { padding: 0 13px 0 0; border-right: 1px solid var(--ui-line); }
-.property-hud h1 { margin: 0; font: 27px/1.02 var(--ui-serif); letter-spacing: -.025em; }
+.property-hud h1 { margin: 0; font: 620 20px/1.2 var(--ui-sans); letter-spacing: -.025em; }
 #current-service { display: block; color: var(--ui-muted); font-size: 11px; line-height: 1.35; }
 .clock-hud, .bottom-tools, .command-dock, .tool-row, .tool-disclosure summary {
   display: flex; align-items: center;
@@ -95,7 +95,7 @@ summary::-webkit-details-marker { display: none; }
 kbd { color: var(--ui-muted); font: 11px var(--ui-sans); }
 #picked { right: var(--edge); bottom: calc(var(--edge) + var(--tool-height) + 8px); max-width: min(315px, 38vw); padding: 12px 15px; }
 @media (min-width: 940px) { #picked { bottom: var(--edge); } }
-#picked strong { display: block; margin-bottom: 4px; font: 20px/1.13 var(--ui-serif); }
+#picked strong { display: block; margin-bottom: 4px; font: 600 16px/1.25 var(--ui-sans); }
 #picked span { display: block; font-size: 12px; line-height: 1.5; color: var(--ui-muted); }
 #picked .picked-itinerary { color: var(--ui-accent); font-variant-numeric: tabular-nums; }
 #show-hud { position: fixed; z-index: 4; top: var(--edge); left: var(--edge); display: flex; align-items: center; gap: 8px; padding: 8px 11px; font-size: 12px; }

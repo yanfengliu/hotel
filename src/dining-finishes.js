@@ -1,18 +1,18 @@
 import * as T from 'three';
 import { makeWeave, makeFloorTexture } from './interior-materials.js';
 
-// Keep the iron bases and paired chairs. Two bare marquetry tops and two
+// Keep the iron bases and paired chairs. Two stone-faced timber tops and two
 // hemmed linen toppers give the four settings their own character.
 const finishes={
-  table1:{wood:'#c39d77',linen:'#ddcbaa',pattern:'ticking'},
-  table2:{wood:'#bf936a'},
-  table3:{wood:'#aaa188'},
-  table4:{wood:'#ab7b57',linen:'#9eaa94',pattern:'check'},
+  table1:{wood:'#c39d77',linen:'#f5efdc',pattern:'ticking'},
+  table2:{wood:'#e5bd91'},
+  table3:{wood:'#f5f1e5'},
+  table4:{wood:'#ab7b57',linen:'#e4dcc7',pattern:'check'},
 };
 const templates=new Map();
 function topper(d) {
   const group=new T.Group();
-  const timber=new T.MeshStandardMaterial({color:d.wood,map:makeFloorTexture('wood'),roughness:.66});
+  const timber=new T.MeshStandardMaterial({color:d.wood,map:makeFloorTexture('marble'),roughness:.27});
   const slab=new T.Mesh(new T.CylinderGeometry(1,1,.011,40),timber);
   slab.name='Timber tabletop';slab.scale.set(.539,1,.439);slab.position.y=.764;slab.castShadow=slab.receiveShadow=true;group.add(slab);
   if(d.linen){

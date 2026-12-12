@@ -1,7 +1,8 @@
 import { DAY, STEP, hold, minuteOfDay, send } from './sim-motion.js';
 import { posts } from './staff-roster.js';
 import { barSeats, barServeStation } from './sim-behavior.js';
-import { stations } from './layout.js';
+import { stations, tables } from './layout.js';
+import { availableTable, diningRoomFull, serverStation } from './sim-dining-room.js';
 import { chooseWeightedAction, recordChosenDuty, updateMind } from './human-mind.js';
 
 // Human-paced proactive agency driven by each employee's attention span, likes,
@@ -28,7 +29,7 @@ function servicePending(s, a) {
   }
   if (post === 'server') {
     const clearDue = Object.entries(s.tableClear || {}).some(([seat, v]) => !barSeats.includes(seat) && v.start != null && v.start + 0.65 <= s.now);
-    return Boolean(clearDue || s.orders?.some(o => o.kind !== 'Bar' && ['Seated', 'Taking order', 'Ready at pass', 'Collecting', 'Out for service'].includes(o.status)));
+    return Boolean(clearDue || diningRoomFull(s) || s.orders?.some(o => o.kind !== 'Bar' && ['Seated', 'Taking order', 'Ready at pass', 'Collecting', 'Out for service'].includes(o.status)));
   }
   if (post === 'bar') {
     const clearDue = Object.entries(s.tableClear || {}).some(([seat, v]) => barSeats.includes(seat) && v.start != null && v.start + 0.65 <= s.now);
@@ -49,6 +50,7 @@ function shouldPreempt(s, a) {
   if (a.breaks?.[0] && s.now >= a.breaks[0].due && (a.id === 'front-night' || benchFree)) return true;
   if (s.now >= a.shiftStart + a.profile.hours - 4) return true;
   if (s.employees?.some(e => e !== a && e.post === a.post && e.state === 'readyStaff')) return true;
+  if (a.dutyTask?.table && !availableTable(s, a.dutyTask.table)) return true;
   if (a.dutyTask?.turndownRoom) {
     const room = s.rooms?.find(r => r.id === a.dutyTask.turndownRoom);
     const guest = room?.guestId && s.guests?.find(g => g.id === room.guestId);
@@ -94,16 +96,6 @@ function findTurndownRoom(s) {
     if (['inTown', 'outing', 'atGarden', 'toGarden', 'eating', 'atMeal'].includes(g.state)) return r;
   }
   return null;
-}
-
-function freeCleanTables(s) {
-  const out = [];
-  for (const id of ['table1', 'table2', 'table3', 'table4']) {
-    if (s.tableClear?.[id]) continue;
-    const busy = s.guests?.some(g => !g.left && (g.station?.startsWith(id) || g.dest?.startsWith(id)));
-    if (!busy && stations[id + 'Serve']) out.push(id);
-  }
-  return out;
 }
 
 function buildCandidates(s, a) {
@@ -166,17 +158,17 @@ function buildCandidates(s, a) {
   }
 
   if (a.post === 'server') {
-    const tables = freeCleanTables(s);
+    const free = tables.filter(t => availableTable(s, t.id));
     candidates.push(
       { key: 'buffet-tend', tag: 'tidying', station: 'buffetStation', minutes: 2.8, walk: 'Walking to tend the buffet counter', work: 'Folding cloth napkins and replenishing the buffet counter' },
       { key: 'buffet-tongs', tag: 'hospitality', station: 'buffetStation', minutes: 2.4, walk: 'Polishing buffet serviceware', work: 'Polishing serving tongs and arranging café trays' },
       { key: 'dining-notes', tag: 'organizing', station: 'dining', minutes: 2.4, walk: 'Checking table reservations', work: 'Reviewing table reservations and daily specials on notepad', workMethod: 'orderPad' },
       { key: 'dining-entry', tag: 'hospitality', station: 'diningEntry', minutes: 2.0, walk: 'Stepping to the dining entrance', work: 'Welcoming passersby and scanning the vestibule for walk-ins', pose: 'idle' },
     );
-    if (tables.length) {
-      const tbl = tables[(a.dutySeq ?? 0) % tables.length];
+    if (free.length) {
+      const tbl = free[(a.dutySeq ?? 0) % free.length].id;
       candidates.push({
-        key: 'table-align-' + tbl, tag: 'tidying', priority: 1.2, station: tbl + 'Serve', minutes: 2.5,
+        key: 'table-align-' + tbl, tag: 'tidying', priority: 1.2, table: tbl, station: tbl + 'Serve', minutes: 2.5,
         walk: 'Checking place settings at ' + tbl,
         work: 'Aligning chairs, polishing cutlery, and checking table ' + tbl.slice(5) + ' lantern',
       });
@@ -304,12 +296,7 @@ function buildCandidates(s, a) {
 }
 
 function preferredHome(s, a) {
-  if (a.post === 'server' && s.now >= 506) {
-    const open = minuteOfDay(s.now) >= 420 && minuteOfDay(s.now) < 1260;
-    const shiftEnding = s.now >= a.shiftStart + a.profile.hours - 5 || s.employees?.some(e => e !== a && e.post === 'server' && e.state === 'readyStaff');
-    if (open && !shiftEnding) return 'dining';
-  }
-  return posts[a.post].home;
+  return a.post === 'server' ? serverStation(s, a) : posts[a.post].home;
 }
 
 export function abortStaffDuty(s, a) {
@@ -391,10 +378,7 @@ export function advanceStaffDuties(s, a) {
   if (s.employees?.some(e => e !== a && e.post === a.post && e.state === 'readyStaff')) return;
 
   const isNightAuditWindow = a.id === 'front-night' && minuteOfDay(s.now) < 18 && a.nightAuditDay !== Math.floor(s.now / DAY);
-  if (!isNightAuditWindow) {
-    if (s.now < 506) return;
-    if ((a.restlessness ?? 0) < 1.0) return;
-  }
+  if (!isNightAuditWindow && (a.restlessness ?? 0) < 1.0) return;
 
   const day = Math.floor(s.now / DAY);
   const candidates = buildCandidates(s, a).filter(c => stations[c.station]);

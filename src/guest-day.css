@@ -7,7 +7,7 @@
   padding: 6px 12px 6px 17px;
 }
 .day-card { grid-row: 1 / 3; min-width: 0; }
-.day-card h2 { margin: 0 0 3px; font: 24px/1.08 var(--ui-serif); text-wrap: balance; }
+.day-card h2 { margin: 0 0 3px; font: 600 19px/1.2 var(--ui-sans); text-wrap: balance; }
 .day-card p { margin: 0; font-size: 12px; line-height: 1.4; color: var(--ui-muted); }
 .day-moments, .day-clock-row { grid-column: 2; display: flex; align-items: center; }
 .day-moments { justify-content: space-between; }
@@ -30,6 +30,6 @@
 @media (max-width: 640px) {
   .day-transport { width: min(430px, calc(100% - 2 * var(--edge))); grid-template-columns: 100%; gap: 3px; padding: 12px 14px 6px; }
   .day-card { grid-row: 1; }
-  .day-card h2 { font-size: 22px; }
+  .day-card h2 { font-size: 17px; }
   .day-moments, .day-clock-row { grid-column: 1; }
 }

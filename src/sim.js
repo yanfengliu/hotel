@@ -68,7 +68,10 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     const diners=new Map(agents.filter(a=>a.pose==='sit' && a.station?.startsWith('table')).map(a=>[a.station,a]));
     for(const [seat,guest] of diners){
       const opposite=seat.endsWith('Opposite')?seat.slice(0,-8):seat+'Opposite';
-      if(diners.has(opposite))guest.companion=diners.get(opposite).name;
+      if(diners.has(opposite)){
+        guest.companion=diners.get(opposite).name;
+        guest.mood='Sociable';
+      }
     }
     computeSocialGaze(agents);
     const vehicles=s.vehicles.map(a=>{

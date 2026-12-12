@@ -1,6 +1,41 @@
 import * as T from 'three';
 import { createArchitecture } from '../src/world-architecture.js';
 import { createHotelLighting } from '../src/world-lighting.js';
+import { createHotelFinish } from '../src/hotel-finish.js';
+
+// Render an elevated worktop in isolation, then move the camera to look
+// beneath it. Its diffuse shade should stay on the ground in world space.
+export function sampleFinish(){
+  const renderer=new T.WebGLRenderer();
+  renderer.toneMapping=T.ACESFilmicToneMapping;
+  const finish=createHotelFinish(renderer), props=new T.Scene(), scene=new T.Scene();
+  const panel=new T.Mesh(new T.BoxGeometry(1.2,.09,1.2),new T.MeshBasicMaterial());
+  panel.position.set(0,1,0);
+  props.add(panel);
+  finish.bake(props);
+  const floor=new T.Mesh(new T.PlaneGeometry(12,12),new T.MeshBasicMaterial({color:'#aaaaaa'}));
+  floor.rotation.x=-Math.PI/2;
+  scene.add(floor,panel);
+  const camera=new T.OrthographicCamera(-3,3,2,-2,.05,40);
+  const gl=renderer.getContext(), pixel=new Uint8Array(4);
+  const read=(x,z)=>{
+    const p=new T.Vector3(x,0,z).project(camera);
+    gl.readPixels(Math.floor((p.x+1)*gl.drawingBufferWidth/2),Math.floor((p.y+1)*gl.drawingBufferHeight/2),
+      1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+    return pixel[0];
+  };
+  try {
+    return [1,-1].map((side,i)=>{
+      renderer.setSize(300+i*90,200+i*60);
+      camera.position.set(side*4,3,5);camera.lookAt(0,0,0);
+      finish.render(scene,camera,0);
+      return {sheltered:read(0,0),open:read(2,0)};
+    });
+  } finally {
+    for(const obj of [floor,panel]){obj.geometry.dispose();obj.material.dispose();}
+    finish.dispose();renderer.dispose();renderer.forceContextLoss();
+  }
+}
 
 // Isolate the real cutaway caster over a neutral floor. This lets the Chrome
 // gate compare actual shadow-map pixels without depending on furniture colors.

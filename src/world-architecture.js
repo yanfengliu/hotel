@@ -1,13 +1,14 @@
 import * as T from 'three';
 import { rooms, tables } from './layout.js';
 import { makeFloorPbr, makeWeave } from './interior-materials.js';
+import { fitWallLights } from './interior-lights.js';
 import { suiteDesigns, getSuiteLayout, bathHasTub } from './suite-design.js';
 import { addSuiteArchitecture } from './suite-architecture.js';
 import { cutawayEnvelope, doorHead } from './cutaway-shadows.js';
 import { fitDiningRoom } from './dining-room.js';
 import { createLandscape, creekBridge } from './world-landscape.js';
 
-const P = { stone:'#dfceb0', ivory:'#f1e3cb', cap:'#f8e9ce', wood:'#995b3b', oak:'#b78255', dark:'#453b32', pine:'#2d554b', brass:'#a7834e', glass:'#bad4c8' };
+const P = { stone:'#aa9176', ivory:'#eedfca', cap:'#f8ebd5', pine:'#164a3f', brass:'#d4b676' };
 export function createArchitecture(scene) {
   const architecture=new T.Group();scene.add(architecture);architecture.name='Juniper House';
   const envelope=cutawayEnvelope();
@@ -49,9 +50,17 @@ export function createArchitecture(scene) {
     if(windows)envelope.streetWall(x1,x2,windows);
     else envelope.wallTop(x1,z1,x2,z2,h);
     const len=Math.hypot(x2-x1,z2-z1),yaw=-Math.atan2(z2-z1,x2-x1),x=(x1+x2)/2,z=(z1+z2)/2;
-    box(x,h/2,z,len,h,.18,style,yaw);
+    // The cutaway exposes the top. End the plaster inside the cap so the
+    // two finishes never share a depth plane when viewed from overhead.
+    const core=h>.55?h-.075:h;
+    box(x,core/2,z,len,core,.18,style,yaw);
     box(x,.13,z,len,.26,.202,P.stone,yaw);
-    if(h>.55)box(x,h-.045,z,len+.05,.09,.235,P.cap,yaw);
+    box(x,.115,z,len,.096,.221,'#73513f',yaw);
+    box(x,.247,z,len,.023,.228,'#c9ad87',yaw);
+    if(h>.55){
+      box(x,h-.103,z,len,.036,.212,'#c6a77d',yaw);
+      box(x,h-.045,z,len+.05,.09,.235,P.cap,yaw);
+    }
   }
   function rug(x,z,w,l,col,accent,motif='lozenge'){
     box(x,.035,z,w,.035,l,'#ab875e');box(x,.055,z,w-.08,.02,l-.08,accent);
@@ -94,8 +103,10 @@ export function createArchitecture(scene) {
   floor(-10.05,2.52,11.9,10.1,'wood');floor(2.12,2.52,12.45,10.1,'tile');
   floor(12.15,2.52,7.72,10.1,'wood');floor(-13.15,-.98,5.68,3.14,'service',.026);
   floor(12.2,-.87,7.55,3.38,'service',.026);
-  const runnerMap=makeWeave('kilim',true);runnerMap.repeat.set(17,1);
+  const runnerMap=makeWeave('kilim',true);
   const runner=new T.Mesh(new T.PlaneGeometry(31.4,1.08),new T.MeshStandardMaterial({map:runnerMap,color:'#8e725f',roughness:1}));
+  const runnerUV=runner.geometry.attributes.uv;
+  for(let i=0;i<runnerUV.count;i++)runnerUV.setX(i,runnerUV.getX(i)*17);
   runner.rotation.x=-Math.PI/2;runner.position.set(0,.0145,-3.85);runner.receiveShadow=true;architecture.add(runner);
   for(let i=0;i<9;i++)box(-16+i*4,1.42,-12.05,.22,2.84,.30,P.stone);
   for(const r of rooms){
@@ -118,7 +129,14 @@ export function createArchitecture(scene) {
     box(r.x+1.08,.53,-4.995,.23,.045,.015,'#d4b676');
   }
   wall(16,-12,16,-5.15,1.18);
-  for(const [a,b] of [[-16,-12.05],[-10.55,-.78],[.78,8.48],[10.04,16]])wall(a,-2.55,b,-2.55,.97);
+  for(const [a,b] of [[-16,-12.05],[-10.55,-.78],[.78,8.48],[10.04,16]])wall(a,-2.55,b,-2.55,a===.78?1.89:.97);
+  // Raised plaster returns frame the key cabinet and the two flanking lights.
+  for(const [left,right] of [[.83,2.24],[4.78,5.81],[5.91,8.33]]){
+    const x=(left+right)/2,w=right-left;
+    for(const y of [.37,1.73])box(x,y,-2.444,w,.039,.042,'#d4bc9b');
+    for(const edge of [left,right])box(edge,1.05,-2.444,.036,1.36,.042,'#d4bc9b');
+  }
+  architecture.userData.lightRooms=fitWallLights(architecture,{box});
   wall(-16,-5.15,-16,-1.94,1.4);wall(-16,-.49,-16,7.55,.72);wall(16,-5.15,16,7.55,.76);
   wall(-16,7.55,-.93,7.55,.43,P.ivory,[[-14.9,-12.3],[-10.2,-7.6],[-5.1,-2.55]]);
   wall(.93,7.55,16,7.55,.43,P.ivory,[[2.55,5.1],[7.6,10.2],[12.3,14.9]]);
@@ -130,13 +148,16 @@ export function createArchitecture(scene) {
   architecture.userData.writeMenu=fitDiningRoom(architecture,{box,post});
   wall(8.4,-2.55,8.4,.81,1.05);wall(8.4,.81,16,.81,1.1);
   for(const [a,b] of [[-2.5,2.9],[4.95,7.55]])wall(-4.1,a,-4.1,b,.57);
-  rug(2.7,.66,4.23,2.42,'#5e7868','#c99e67');
-  rug(10.4,4.5,7.65,4.85,'#a56c50','#e4bf91');
+  rug(2.7,.66,4.23,2.42,'#526d5c','#c99e67');
+  rug(10.4,4.5,7.65,4.85,'#ffffff','#c19f73','medallion');
   // Entry threshold, bronze canopy columns, and pavement awning stripes.
   box(0,.045,7.92,2.5,.105,.74,'#d0b48a');rug(0,8.48,2.63,1.25,'#31564b','#c3aa77');
   for(const x of [-1.62,1.62]){post(x,1.19,8.90,.095,2.46,P.brass);post(x,.13,8.90,.20,.25,P.stone);}
   box(0,2.48,8.19,3.75,.15,1.75,P.pine);box(0,2.37,8.99,3.77,.13,.12,P.brass);
-  for(let i=-3;i<=3;i++)box(i*.50,2.567,8.19,.17,.013,1.67,'#78927b');
+  for(let i=-3;i<=3;i++){
+    box(i*.50,2.561,8.19,.069,.014,1.72,'#e5d3a2');
+    box(i*.50,2.44,9.062,.067,.27,.014,'#c7ad75');
+  }
   for(const [kind,b] of floorQuads){
     const geometry=new T.BufferGeometry();
     geometry.setAttribute('position',new T.Float32BufferAttribute(b.positions,3));
@@ -252,7 +273,7 @@ export function furnishings(){
     list.at(-1).table=t.id;
   }
   add('mediterranean-olive-urn',-15.46,1.37,.68,1.30,.68,.64);
-  add('fluted-palm-planter',-5.13,6.93,.75,1.33,.75);
+  add('fluted-palm-planter',-5.13,6.93,1.05,1.60,1.05);
   add('chafing-buffet-counter',-15.14,4.1,3,.94,.82,Math.PI/2);
   add('fluted-cocktail-bar-counter',-5.69,-.18,3.6,1.04,.83,-Math.PI/2);
   add('architectural-wine-cabinet',-7.23,-2.12,2.14,1.69,.59);
@@ -269,13 +290,15 @@ export function furnishings(){
   add('retro-refrigerator',-15.23,-2.03,.94,1.88,.83);
   add('curved-reception-desk',2.69,.78,3.79,1.10,.87);
   add('concierge-key-cabinet',3.52,-2.14,2.46,1.78,.48);
+  add('fluted-palm-planter',-2.84,-1.73,1.67,2.11,1.67);
+  add('fluted-palm-planter',7.68,-.48,1.53,2.04,1.53);
   add('brass-bellman-cart',5.87,1.36,1.1,1.75,.68,-.15);
   add('curved-velvet-sofa',12.38,4.36,2.95,1.02,1.12,-Math.PI/2);
   add('curved-velvet-sofa',8.60,4.36,2.95,1.02,1.12,Math.PI/2);
   add('travertine-coffee-table',10.49,4.34,1.52,.47,1.02,Math.PI/2);
   add('brass-arc-floor-lamp',14.06,3.75,.88,1.83,.73,-1.13);
   add('tufted-foot-bench',6.83,-1.72,1.54,.47,.54,.04);
-  add('fluted-palm-planter',14.49,6.46,.88,1.58,.88);add('fluted-palm-planter',-2.79,6.47,.77,1.55,.77);
+  add('fluted-palm-planter',14.49,6.46,1.13,1.74,1.13);add('fluted-palm-planter',-2.79,6.47,1.09,1.69,1.09);
   for(const x of [11.7,13.0,14.3])add('commercial-front-load-washer',x,-1.87,.96,1.14,.97);
   add('hotel-linen-trolley',13.52,.14,1.18,1.32,.59);
   add('rolling-laundry-hamper',15.36,-.47,.92,.98,.71);

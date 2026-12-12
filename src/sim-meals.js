@@ -7,15 +7,9 @@ import { STEP, DAY, minuteOfDay, send, hold, restInRoom, roomStation, charge, no
 import { barSeats } from './sim-behavior.js';
 import { releaseWaitSlot } from './sim-spatial.js';
 import { recordExperience } from './sim-economics.js';
+import { availableTable, serverStation, tableOf, windows } from './sim-dining-room.js';
 
-export const windows = [
-  {name:'Breakfast', start:420, end:600},
-  {name:'Morning café', start:600, end:720},
-  {name:'Lunch', start:720, end:840},
-  {name:'Afternoon tea', start:840, end:1050},
-  {name:'Dinner', start:1080, end:1260},
-  {name:'Bar', start:1020, end:1380},
-];
+export { windows };
 const menu = {
   Breakfast:{price:17,cost:4,prep:4,eat:21},
   'Morning café':{price:14,cost:4,prep:3.5,eat:18},
@@ -40,10 +34,6 @@ const meetings=new Map([
   [922,932],[932,932],
   [1090,1105],[1105,1105],
 ]);
-const tableOf=seat=>seat?.replace(/Opposite$/,'');
-function availableTable(s,table) {
-  return !s.guests.some(g=>tableOf(g.seat)===table) && !s.tableClear[table];
-}
 function seatFor(s,kind,meeting) {
   if(kind==='Room service')return null;
   if(kind==='Bar')return barSeats.find(seat=>availableTable(s,seat))??null;
@@ -203,13 +193,7 @@ export function advanceMeals(s) {
   }
   const server=s.staff.server;
   if(!server.duty || server.moving)return;
-  const standbyStation = () => {
-    if (s.now < 506) return 'service';
-    const open = period(s.now) !== 'Between services' && period(s.now) !== 'Bar';
-    const dinersSeated = s.guests.some(g => !g.left && g.station?.startsWith('table'));
-    const shiftEnding = s.now >= server.shiftStart + server.profile.hours - 5 || s.employees?.some(e => e !== server && e.post === 'server' && e.state === 'readyStaff');
-    return (open || dinersSeated) && !shiftEnding ? 'dining' : 'service';
-  };
+  const standbyStation = () => serverStation(s,server);
   if(server.state==='toTakeOrder') {
     const o=s.orders.find(x=>x.id===server.task);
     if(!o || o.status!=='Taking order') {
@@ -239,7 +223,7 @@ export function advanceMeals(s) {
     if(!o || o.status!=='Eating') {
       server.task=null;send(server,standbyStation(),'returnStaff','Returning to the dining room');return;
     }
-    hold(server,'checkTable','Checking on '+o.guest+' and refilling water',0.7,'idle');
+    hold(server,'checkTable','Asking '+o.guest+' about the meal',0.7,'idle');
   } else if(server.state==='checkTable') {
     server.remaining-=STEP;
     if(server.remaining>1e-6)return;
@@ -298,7 +282,7 @@ export function advanceMeals(s) {
       send(server,seated.seat+'Serve','toTakeOrder','Walking to take '+seated.guest+'’s order');
     } else {
       advanceClearing(s,server,false);
-      if(server.state==='idle' && !server.moving && s.now>=506) {
+      if(server.state==='idle' && !server.moving) {
         const checkDue=s.orders.find(o=>o.status==='Eating' && o.kind!=='Bar' && o.seat?.startsWith('table') && !o.checkCollected &&
           s.guests.some(g=>g.id===o.guestId && g.role==='Diner' && g.state==='eating' && g.remaining<=1.5));
         const checkInDue=s.orders.find(o=>o.status==='Eating' && o.kind!=='Bar' && o.seat?.startsWith('table') && !o.checkedIn && o.servedAt!=null && s.now-o.servedAt>=8 &&
