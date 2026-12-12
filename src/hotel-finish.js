@@ -3,6 +3,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { rooms } from './layout.js';
 import { suiteDesigns } from './suite-design.js';
 import { receptionLights } from './interior-lights.js';
+import { softwareWebGL } from './render-profile.js';
 
 // With an orthographic camera both depth and pixel size are linear in metres.
 // Use the scene's resolved depth, including animated people, rather than a
@@ -155,7 +156,7 @@ export function createHotelFinish(renderer) {
   const target = new T.WebGLRenderTarget(1,1,{
     type: hdr ? T.HalfFloatType : T.UnsignedByteType,
     depthTexture: new T.DepthTexture(1,1),
-    samples: Math.min(4, samples[0] ?? 0),
+    samples: softwareWebGL(renderer) ? 0 : Math.min(4, samples[0] ?? 0),
   });
   const blurOptions = {depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter};
   const light = new T.WebGLRenderTarget(1,1,blurOptions);
@@ -180,6 +181,17 @@ export function createHotelFinish(renderer) {
   }));
   const prepass = quad(occlusion), pass = quad(fragment);
   return {
+    // Program keys include both tone mapping and color space. Warm the
+    // shaders for the linear scene target that will actually receive them.
+    compile(scene,camera) {
+      const previous=renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
+      try {
+        return renderer.compileAsync(scene,camera);
+      } finally {
+        renderer.setRenderTarget(previous);
+      }
+    },
     // Once at startup, project the actual fixed furnishings onto the ground.
     // The two mip levels approximate diffuse shade even beneath a tabletop
     // that hides its own feet. Never include staff, doors or wheeled carts.

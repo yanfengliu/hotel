@@ -83,9 +83,11 @@
   gap: 7px;
   padding: 5px 12px 5px 6px;
 }
-.replay-clock { flex: 0 0 3.25em; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#route-clock, #curb-clock { flex-basis: 5.1em; }
-#route-progress { flex: 0 0 7em; text-align: right; }
+/* Reserve each clock's longest reading in the chosen system font. */
+.replay-clock { flex: 0 0 max(3.25em, 5.2ch); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#motion-clock { flex-basis: 6.2ch; }
+#route-clock, #curb-clock { flex-basis: max(5.1em, 8.2ch); }
+#route-progress { flex: 0 0 max(7em, 11.2ch); text-align: right; }
 .replay-transport > .replay-clock { margin-left: 5px; }
 .replay-transport .replay-play {
   order: -1;

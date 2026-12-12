@@ -11,6 +11,7 @@ import { createArchitecture, furnishings } from './world-architecture.js';
 import { makeGuestDoors } from './world-doors.js';
 import { createHotelLighting } from './world-lighting.js';
 import { createHotelFinish } from './hotel-finish.js';
+import { softwareWebGL } from './render-profile.js';
 import { attachVehicleRig, createLivingProps, updateVehicleRig } from './living-props.js';
 import { landscapeUniforms } from './world-landscape.js';
 
@@ -129,7 +130,10 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
   const renderer=new T.WebGLRenderer({canvas,alpha:false,powerPreference:'high-performance'});
   const finish=createHotelFinish(renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.5));
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=softwareWebGL(renderer)?T.BasicShadowMap:T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.01;
   const lighting=createHotelLighting(scene,renderer);
   const architecture=createArchitecture(scene);
@@ -206,7 +210,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
   resize();setView('overview');
   // Begin parallel shader compilation of architecture/landscape while models finish downloading.
   const archCompile = typeof renderer.compileAsync === 'function'
-    ? renderer.compileAsync(scene, camera).catch(() => {})
+    ? finish.compile(scene, camera).catch(() => {})
     : Promise.resolve();
   const loadedIds = new Set(criticalIds);
   await criticalLoad;
@@ -262,6 +266,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
     loadModels(deferredIds).then(()=>{
       if(closed)return;
       for(const id of deferredIds)loadedIds.add(id);
+      renderer.shadowMap.needsUpdate=true;
       needsRender=true;
     }).catch(console.error);
   }
@@ -271,7 +276,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
   function ensure(id){
     if(loadedIds.has(id))return true;
     if(!pending.has(id)&&!failures.has(id)){
-      pending.set(id,loadModels([id]).then(()=>{loadedIds.add(id);pending.delete(id);needsRender=true;}).catch(e=>{pending.delete(id);failures.set(id,e);console.error(e);}));
+      pending.set(id,loadModels([id]).then(()=>{loadedIds.add(id);pending.delete(id);needsRender=true;renderer.shadowMap.needsUpdate=true;}).catch(e=>{pending.delete(id);failures.set(id,e);console.error(e);}));
     }
     return false;
   }
@@ -386,6 +391,9 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
     // Orbit damping, late assets, resizes and view controls explicitly invalidate it.
     if(!needsRender && snapshot===lastSnapshot && dtSeconds===0)return;
     needsRender=false;
+    // While orbiting a paused hotel only the eye moves. Light-space depth
+    // stays valid until another snapshot, a model load or a resumed frame.
+    if(snapshot!==lastSnapshot || dtSeconds>0)renderer.shadowMap.needsUpdate=true;
     syncScene(snapshot,dtSeconds);
     if(showLabels){
       for(const {el,p,zone}of labels){
@@ -405,7 +413,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
   // Compile all static prop, character, and vehicle shaders in parallel via
   // KHR_parallel_shader_compile before the first draw call.
   if(typeof renderer.compileAsync === 'function'){
-    await Promise.all([archCompile, renderer.compileAsync(scene, camera).catch(()=>{})]);
+    await Promise.all([archCompile, finish.compile(scene, camera).catch(()=>{})]);
   } else {
     await archCompile;
   }

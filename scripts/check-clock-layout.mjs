@@ -7,6 +7,7 @@ export async function checkClockLayout(page, clockSelector, controlSelector) {
     const control = document.querySelector(controlSelector);
     const progress = document.querySelector('#route-progress');
     const original = clock.textContent;
+    const originalFamily = clock.style.fontFamily;
     const originalProgress = progress?.textContent;
     const baseline = control.getBoundingClientRect();
     const samples = original.includes(' s') ? ['0.0 s', '11.1 s', '24.0 s']
@@ -21,7 +22,20 @@ export async function checkClockLayout(page, clockSelector, controlSelector) {
         const rect = control.getBoundingClientRect();
         greatest = Math.max(greatest, Math.abs(rect.x - baseline.x), Math.abs(rect.right - baseline.right));
       }
+      // Also exercise a wider unit suffix than macOS uses. A proportional
+      // system font may hide drift between a single and a double digit.
+      if (clock.id === 'motion-clock') {
+        clock.style.fontFamily = 'monospace';
+        let left;
+        for (const sample of samples) {
+          clock.textContent = sample;
+          const x = control.getBoundingClientRect().x;
+          left ??= x;
+          greatest = Math.max(greatest, Math.abs(x - left), clock.scrollWidth - clock.clientWidth);
+        }
+      }
     } finally {
+      clock.style.fontFamily = originalFamily;
       clock.textContent = original;
       if (progress) progress.textContent = originalProgress;
     }

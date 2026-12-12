@@ -4,6 +4,34 @@ import { Scene } from 'three';
 import { createHotelLighting } from '../src/world-lighting.js';
 import { furnishings } from '../src/world-architecture.js';
 import { rooms } from '../src/layout.js';
+import { softwareWebGL } from '../src/render-profile.js';
+
+test('software WebGL keeps real sun shadows with a lighter budget, even if the device name is masked',t=>{
+  const device=(name,masked=false)=>({getContext:()=>({
+    RENDERER:1,
+    getExtension:()=>masked?null:{UNMASKED_RENDERER_WEBGL:2},
+    getParameter:key=>key===1 && !masked?'WebGL':name,
+  })});
+  for(const name of ['ANGLE (Apple, ANGLE Metal Renderer: Apple M5)','Mesa Intel(R) Graphics','WebGL'])
+    assert.equal(softwareWebGL(device(name)),false);
+  for(const name of ['ANGLE (Google, Vulkan (SwiftShader Device))','llvmpipe (LLVM 20)','Microsoft Basic Render Driver'])
+    assert.ok(softwareWebGL(device(name)));
+  const sample=renderer=>{
+    const scene=new Scene(),lighting=createHotelLighting(scene,renderer);
+    t.after(lighting.dispose);
+    const sun=scene.getObjectByProperty('isDirectionalLight',true);
+    const sky=scene.getObjectByProperty('isHemisphereLight',true);
+    assert.ok(sun.castShadow);
+    lighting.setTime(490);
+    const morning=sky.intensity;
+    lighting.setTime(1280);
+    return {width:sun.shadow.mapSize.width,morning,night:sky.intensity};
+  };
+  const cpu=sample(device('Software Rasterizer',true)),gpu=sample({});
+  assert.equal(gpu.width,2048);
+  assert.ok(cpu.width>=1024 && cpu.width<gpu.width);
+  assert.ok(cpu.morning>gpu.morning && cpu.morning>cpu.night);
+});
 
 test('evening wall lights follow the actual suite occupants and housekeeper',t=>{
   const lighting=createHotelLighting(new Scene(),{});

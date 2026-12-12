@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { softwareWebGL } from './render-profile.js';
 import { rooms } from './layout.js';
 import { getSuiteLayout } from './suite-design.js';
 
@@ -129,11 +130,12 @@ function buildProceduralEnvironment(renderer) {
 }
 
 export function createHotelLighting(scene, renderer) {
+  const software=softwareWebGL(renderer);
   const sky = new T.HemisphereLight(), sunlight = new T.DirectionalLight();
   sky.name = 'Sky and ground bounce';
   sunlight.name = 'Directional daylight';
   sunlight.castShadow = true;
-  sunlight.shadow.mapSize.set(2048, 2048);
+  sunlight.shadow.mapSize.setScalar(software ? 1280 : 2048);
   Object.assign(sunlight.shadow.camera, { left: -29, right: 29, top: 29, bottom: -29, near: 0.2, far: 120 });
   sunlight.shadow.bias = -0.0002;
   sunlight.shadow.normalBias = 0.025;
@@ -142,7 +144,7 @@ export function createHotelLighting(scene, renderer) {
   scene.fog = new T.Fog(scene.background, 96, 174);
   scene.add(sky, sunlight);
 
-  const envRT = buildProceduralEnvironment(renderer);
+  const envRT = software ? null : buildProceduralEnvironment(renderer);
   if (envRT) {
     scene.environment = envRT.texture;
     scene.environmentIntensity = 0.36;
@@ -346,6 +348,8 @@ export function createHotelLighting(scene, renderer) {
       ).applyAxisAngle(vertical, .54).normalize().multiplyScalar(55);
       renderer.toneMappingExposure = 1.11 - 0.07 * night;
       if (envRT) scene.environmentIntensity = mix(0.44, 0.14, night);
+      // Replace the diffuse energy of the environment with sky bounce.
+      if (software) sky.intensity += mix(1.10, 0.32, night);
     }
 
     fixtures.visible = on > 0.001;
