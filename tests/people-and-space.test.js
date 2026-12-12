@@ -50,6 +50,24 @@ test('people who leave can finish the day without charging the hotel or losing t
   assert.equal(sim.life('g7',Infinity).length,0);
 });
 
+test('employees reserve shared workspaces on approach, including when two shifts want to tidy the lounge',()=>{
+  const sim=createSimulation(429,{startMinute:2180});
+  let workSeen=false;
+  for(let tick=0;tick<400;tick++,sim.advance(.1)){
+    const {agents,minute}=sim.snapshot({renderOnly:true});
+    const reserved=new Set();
+    for(const a of agents){
+      if(!['toDuty','onDutyTask'].includes(a.state))continue;
+      const place=a.moving?a.destination:a.station;
+      assert.ok(place,a.name+' duty destination');
+      assert.ok(!reserved.has(place),place+' double-booked at '+minute);
+      reserved.add(place);
+      if(place==='loungeAisle')workSeen=true;
+    }
+  }
+  assert.ok(workSeen);
+});
+
 test('a porter going either way passes behind the cook without crossing the prep bench or a counter',()=>{
   for(const [from,to] of [['dining','receiving'],['receiving','dining']]){
     const routePoints=route(from,to);

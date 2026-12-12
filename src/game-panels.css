@@ -20,10 +20,11 @@
 #drawer h2 {
   position: sticky;
   top: 0;
-  margin: 0 35px 14px 0;
+  margin: 0 0 14px;
+  padding-right: 35px;
   font: 620 22px/1.2 var(--ui-sans);
   background: var(--ui-paper);
-  box-shadow: 0 -13px 0 10px var(--ui-paper), 30px -13px 0 10px var(--ui-paper), 0 8px 0 0 var(--ui-paper);
+  box-shadow: 0 -13px 0 10px var(--ui-paper), 0 8px 0 var(--ui-paper);
 }
 #drawer h2:focus { outline: none; }
 #drawer h3, #drawer p { margin: 0; }

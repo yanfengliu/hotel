@@ -75,17 +75,14 @@ function fetchNext(s,worker,order,isBar) {
 export function advanceCook(s,worker,isBar,menu,serve) {
   if(!worker.duty || worker.moving)return;
   if(worker.state==='returnStaff') hold(worker,'idle',isBar?'Tending the bar':'Checking the kitchen tickets',0);
-  if(!isBar) {
-    if(crateWork(s,worker))return;
-    if(advanceBatch(s,worker,s.orders.some(o=>o.status==='Ordered' && o.kind!=='Bar')))return;
-  }
+  if(!isBar && crateWork(s,worker))return;
+  // Only a ticket we can actually fill takes priority over starting a batch.
+  // A spoiled roast or rice reservation may need that batch to proceed.
+  const ticket=worker.state==='idle' && s.orders.find(o=>
+    o.status==='Ordered' && (o.kind==='Bar')===isBar && replaceExpiredParts(s,o));
+  if(!isBar && advanceBatch(s,worker,Boolean(ticket)))return;
   if(worker.state==='idle') {
-    const order=s.orders.find(o=>{
-      if(o.status!=='Ordered' || (o.kind==='Bar')!==isBar)return false;
-      if(replaceExpiredParts(s,o))return true;
-      s.kitchen.shortage=true;
-      return false;
-    });
+    const order=ticket;
     if(!order) {
       if(!isBar && worker.station!=='kitchen') send(worker,'kitchen','returnStaff',worker.station==='passShelf'?'Returning from the plating pass':'Returning to the kitchen range');
       return;
@@ -115,7 +112,7 @@ export function advanceCook(s,worker,isBar,menu,serve) {
     case 'fetchIngredient': {
       const store=order.reservation.find(p=>!p.picked).store;
       if(!replaceExpiredParts(s,order)){
-        order.status='Ordered';worker.task=null;s.kitchen.shortage=true;
+        order.status='Ordered';worker.task=null;
         hold(worker,'idle','Awaiting fresh stock for the ticket',0);
         break;
       }

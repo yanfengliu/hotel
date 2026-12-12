@@ -165,8 +165,13 @@ function offsite(local,now) {
   const plan=local.approaches.find(p=>p.from<=t && t<p.until)
     ?? local.returnTrip?.find(p=>now<p.until) ?? local.schedule.findLast(p=>p.at<=t);
   if (['At home','At work','Day off','In town'].includes(plan.phase)) {
-    if (local.needs.hunger>=66 && local.visits.some(v=>v.kind==='Dinner' && v.at-t>60)) local.snackUntil=now+7;
-    if (now<local.snackUntil) return {phase:'Snack',location:plan.location,activity:'Having fruit and water',intent:'Have a snack before a late dinner'};
+    // A long overnight fast can leave a late breakfast party hungry before
+    // they set out. Allow a small snack without replacing their booked meal.
+    const needsSnack=local.visits.some(v=>
+      (v.kind==='Dinner' && v.at-t>60 && local.needs.hunger>=66) ||
+      (v.kind==='Breakfast' && v.at-t>local.travel+8 && local.needs.hunger>=78));
+    if (needsSnack) local.snackUntil=now+7;
+    if (now<local.snackUntil) return {phase:'Snack',location:plan.location,activity:'Having fruit and water',intent:'Have a snack before a late meal'};
     if (local.needs.social>=60 && plan.phase==='At home') local.callUntil=now+12;
     if (now<local.callUntil) return {phase:'Socialising',location:'Home',activity:'Calling a friend',intent:'Stay in touch'};
     if (local.needs.thirst>=48) local.drinkUntil=now+2;

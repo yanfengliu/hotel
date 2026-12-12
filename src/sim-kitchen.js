@@ -124,8 +124,24 @@ export function replaceExpiredParts(s,order) {
     else missing[part.item]=(missing[part.item]??0)+part.units;
   }
   if(valid.length===order.reservation.length)return true;
-  const replacements=allocate(s,missing,heldUnits(s));
-  if(!replacements)return false;
+  const held=heldUnits(s);
+  const replacements=allocate(s,missing,held);
+  if(!replacements){
+    // A queued batch can cover the gap without another purchase. It still
+    // has to be cooked, portioned and shelved before anyone can pick it.
+    for(const [item,units] of Object.entries(missing)){
+      const raw=rawItem[item];
+      let needed=units-(s.kitchen.batches[raw]?.units??0);
+      for(const lot of s.kitchen.lots){
+        if(lot.location!=='stored')continue;
+        if(lot.expiresAt==null || lot.expiresAt>s.now+serviceWindow)
+          needed-=(lot.items[item]??0)-(held.get(lot.id+':'+item)??0);
+        if(raw && lot.expiresAt>s.now+5)needed-=lot.items[raw]??0;
+      }
+      if(needed>0)s.kitchen.shortage=true;
+    }
+    return false;
+  }
   order.reservation=valid.concat(replacements);
   return true;
 }

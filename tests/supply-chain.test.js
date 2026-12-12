@@ -6,6 +6,7 @@ import { advanceLaundry, orderSupplies } from '../src/sim-operations.js';
 import { DAY, STEP, advancePath, person, post } from '../src/sim-motion.js';
 import { createKitchen, pickIngredients, replaceExpiredParts, reservation } from '../src/sim-kitchen.js';
 import { advanceBatch } from '../src/sim-kitchen-batches.js';
+import { advanceCook } from '../src/sim-kitchen-work.js';
 import { createEconomics, dailyUtilityCost, inspectPerishableStock, maybeMinibarRefreshment, postOverdraftInterest, refillMinibar } from '../src/sim-economics.js';
 
 function pantry(now=490) {
@@ -85,6 +86,40 @@ test('the last afternoon tea option is offered and late tickets must replace exp
   pickIngredients(s,{station:'dryStore'},late,'dry');
   assert.deepEqual(fresh.items,{pastry:3,coffee:1});
   assert.ok(late.reservation.every(p=>p.picked && p.lot==='extra'));
+});
+
+test('an expired cooked portion cannot block the very batch needed to replace it',()=>{
+  for(const [dish,prepared,raw,side,minutes] of [
+    ['roast','roastBeef','beef',{greens:1,wine:1},85],
+    ['nigiri','seasonedRice','rice',{fish:2},24],
+  ]){
+    const s=pantry(1080);
+    const chef=person('chef','Leo Park','Chef','artisan-chef','kitchen');
+    const [cold,dry]=['cold','dry'].map(store=>s.kitchen.lots.find(l=>l.store===store));
+    cold.items={...side};
+    dry.items={};
+    (raw==='rice'?dry:cold).items[raw]=12;
+    s.kitchen.lots.push({...cold,id:'old',items:{[prepared]:2},expiresAt:1150});
+    s.stock.food=4;
+    const order={id:1,kind:'Dinner',status:'Ordered',...reservation(s,'Dinner',0,0)};
+    assert.equal(order.dish,dish);
+    s.orders.push(order);
+    s.now=1150;
+    inspectPerishableStock(s);
+    for(let tick=0;tick<(minutes+25)/STEP && order.status!=='Ready at pass';tick++){
+      s.now=1150+tick*STEP;
+      if(chef.moving)advancePath(chef,chef.speed*STEP);
+      advanceCook(s,chef,false,{Dinner:{prep:6,cost:4}},null);
+    }
+    assert.equal(order.status,'Ready at pass',dish);
+    assert.ok(s.now>=1150+minutes);
+    assert.equal(s.kitchen.trace.filter(t=>t.stage==='batch-stored').length,1);
+    assert.ok(order.reservation.every(part=>part.picked && part.lot!=='old'));
+    assert.ok(!s.kitchen.shortage,'Raw stock on hand needs no extra truck');
+    assert.equal(s.stock.food,2.5);
+    assert.equal(s.economics.breakdown.spoilage,2);
+    assert.equal(s.ledger.filter(e=>e.kind==='ingredients').length,1);
+  }
 });
 
 test('shipping estimates account for commitments, extended lead times and the closing shift',()=>{

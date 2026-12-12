@@ -327,7 +327,8 @@ const quietWork = {
 function availableDuties(s,a) {
   const options=buildCandidates(s,a).filter(c=>{
     if (!stations[c.station] || c.partner?.task!=null) return false;
-    if (['coldStore','dryStore'].includes(c.station) && stationClaimed(s,a,c.station)) return false;
+    // A colleague heading there already has first use of the workspace.
+    if (stationClaimed(s,a,c.station)) return false;
     const target=stations[c.station];
     if (c.partner && Math.hypot(c.partner.x-target.x,c.partner.z-target.z)>3.8) return false;
     const last=a.completedDuties?.[c.key];

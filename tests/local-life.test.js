@@ -59,6 +59,24 @@ test('each neighbour lives a full day and shares one identity and diary with eac
   assert.notEqual(sim.snapshot().locals[0].needs.thirst,999);
 });
 
+test('after an overnight fast, a late breakfast party eats a light snack and keeps its appointment',()=>{
+  const sim=createSimulation(429,{startMinute:1440+440});
+  const lives=new Map();
+  for(let minute=440;minute<560;minute++,sim.advance(1)){
+    for(const local of sim.snapshot().locals){
+      const {name,phase,onSite,needs}=local;
+      if(!['Felix Cole','Noor Evans'].includes(name))continue;
+      const day=lives.get(name)??{peak:0,snack:false,arrived:false};
+      if(phase==='Snack' && !day.arrived) day.snack=true;
+      day.arrived ||= onSite;
+      day.peak=Math.max(day.peak,needs.hunger);
+      lives.set(name,day);
+    }
+  }
+  assert.equal(lives.size,2);
+  for(const [name,day] of lives)assert.ok(day.snack && day.arrived && day.peak<99,name+' '+JSON.stringify(day));
+});
+
 test('a diner turned away takes time to reach another café and only eating there relieves hunger',()=>{
   const s={tick:3900,now:390};
   const through=minute=>{
