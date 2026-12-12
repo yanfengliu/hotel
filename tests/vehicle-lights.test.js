@@ -48,8 +48,15 @@ test('each arriving vehicle keeps one pair of lamps on each end at any heading',
       const stopped=rig.tailMat.opacity;
       updateVehicleRig(vehicle,.10,true,1);
       assert.ok(stopped>rig.tailMat.opacity && rig.tailMat.opacity>0);
-      updateVehicleRig(vehicle,0,false,0,true);
-      assert.ok(!rig.cabDriver.visible && !rig.nightGroup.visible && rig.tailMat.opacity>.5);
+      for(const moving of [true,false]){
+        updateVehicleRig(vehicle,moving?.1:0,moving,0,true);
+        assert.ok(!rig.cabDriver.visible && !rig.nightGroup.visible);
+        let lit=0;
+        vehicle.traverseVisible(c=>{
+          if(c.isMesh && c.material===rig.tailMat && c.material.visible && c.material.opacity>.5)lit++;
+        });
+        assert.equal(lit,moving?0:2,id+' daytime brake visibility');
+      }
     }
   }
 });
