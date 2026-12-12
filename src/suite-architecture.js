@@ -16,11 +16,11 @@ export function addSuiteArchitecture(architecture, room, {box,shape,wall,rug,add
   function backPanel(a,b,low,high,color,depth=.23,z=wallZ){
     if(b>a)box((a+b)/2,(low+high)/2,z,b-a,high-low,depth,color);
   }
-  backPanel(x-1.99,x+1.99,0,sill,d.plaster);
-  backPanel(x-1.99,left,sill,cornice,d.plaster);
-  backPanel(right,x+1.99,sill,cornice,d.plaster);
+  backPanel(x-1.89,x+1.89,0,sill,d.plaster);
+  backPanel(x-1.89,left,sill,cornice,d.plaster);
+  backPanel(right,x+1.89,sill,cornice,d.plaster);
   backPanel(left,right,top,cornice,d.plaster);
-  box(x,2.75,wallZ,4,.13,.35,timber);box(x,2.84,wallZ,4,.09,.39,trim);
+  box(x,2.7625,wallZ,4,.065,.35,timber);box(x,2.84,wallZ,4,.09,.39,trim);
   box(x,.18,frontZ,3.90,.22,.064,timber);
   // Small divided lights have clear daylight between actual glazing bars.
   for(const u of [left,right])box(u,(sill+top)/2,frontZ,.092,top-sill+.09,.12,timber);
@@ -71,7 +71,7 @@ export function addSuiteArchitecture(architecture, room, {box,shape,wall,rug,add
     for(const sign of [-1,1])shape('box',cx+sign*ww*.16,rail+rise*.30,frontZ,ww*.37,.037,.063,timber,0,sign*.47);
   }
   if(d.shade==='roman'){
-    for(let j=0;j<4;j++)box(cx,top-.06-j*.086,frontZ+.11,ww-.07,.098,.13+j*.009,j%2?linen:'#cfb68c');
+    for(let j=0;j<4;j++)box(cx,top-.06-j*.086,frontZ+.11,ww-.07,.086,.13+j*.009,j%2?linen:'#cfb68c');
   }
   if(d.shade==='linen'||d.shade==='curtain'||d.shade==='cafe'){
     const cafe=d.shade==='cafe', rod=cafe?1.72:top+.075, bottom=cafe?sill+.015:.55;
@@ -105,8 +105,8 @@ export function addSuiteArchitecture(architecture, room, {box,shape,wall,rug,add
   // A print on the partition belongs to the bed in this room. Recessed trim
   // and the edge of the frame cast a physical shadow in morning light.
   const rearHeight=room.id==='101'?1.95:1.75;
-  wall(x-2,-12,x-2,-9.18,rearHeight,d.plaster);
-  wall(x-2,-9.18,x-2,-5.15,room.id==='101'?1.51:1.06,d.plaster);
+  wall(x-2,-11.9,x-2,-9.18,rearHeight,d.plaster);
+  wall(x-2,-9.18,x-2,-5.15,room.id==='101'?1.51:1.06,d.plaster,{end:room.id==='101'?null:'through'});
   const art=new T.Mesh(new T.PlaneGeometry(.86,.59),new T.MeshStandardMaterial({map:landscapePrint(d,Number(room.id)-101),roughness:.95}));
   const artZ=-9.92;
   box(x-1.872,1.34,artZ,.077,.76,1.04,timber);

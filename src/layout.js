@@ -19,6 +19,12 @@ function connect(...ids) {
   }
 }
 export const rooms = Array.from({ length: 8 }, (_, i) => ({ id: String(101+i), x: -14 + i*4, z: -8.6 }));
+// The tiled wet areas have a 12 mm build-up over the main floor.
+export const serviceFloors = [
+  [-13.125,-.985,5.75,3.13],
+  [12.2,-.87,7.6,3.36],
+  ...rooms.map(r=>[r.x+1.48,-7.125,1.04,3.95]),
+];
 export const tables = [
   { id: 'table1', x: -13.66, z: 2.66, angle: 2.26 }, { id: 'table2', x: -9.05, z: 2.65, angle: 0 },
   { id: 'table3', x: -13.71, z: 5.77, angle: .94 }, { id: 'table4', x: -9.05, z: 5.83, angle: -1.92 },

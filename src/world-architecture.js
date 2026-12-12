@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { rooms, tables } from './layout.js';
+import { rooms, tables, serviceFloors } from './layout.js';
 import { makeFloorPbr, makeWeave } from './interior-materials.js';
 import { fitWallLights } from './interior-lights.js';
 import { suiteDesigns, getSuiteLayout, bathHasTub } from './suite-design.js';
@@ -46,20 +46,27 @@ export function createArchitecture(scene) {
   }
   const windowPanes=[];
   const addWindowPane=(cx,cy,cz,w,h)=>windowPanes.push([cx,cy,cz,w,h]);
-  function wall(x1,z1,x2,z2,h=1.8,style=P.ivory,windows){
+  function wall(x1,z1,x2,z2,h=1.8,style=P.ivory,{windows,start,end}={}){
     if(windows)envelope.streetWall(x1,x2,windows);
     else envelope.wallTop(x1,z1,x2,z2,h);
     const len=Math.hypot(x2-x1,z2-z1),yaw=-Math.atan2(z2-z1,x2-x1),x=(x1+x2)/2,z=(z1+z2)/2;
-    // The cutaway exposes the top. End the plaster inside the cap so the
-    // two finishes never share a depth plane when viewed from overhead.
-    const core=h>.55?h-.075:h;
-    box(x,core/2,z,len,core,.18,style,yaw);
-    box(x,.13,z,len,.26,.202,P.stone,yaw);
-    box(x,.115,z,len,.096,.221,'#73513f',yaw);
-    box(x,.247,z,len,.023,.228,'#c9ad87',yaw);
+    // The wall ends are exposed in a cutaway. Each course owns one vertical
+    // interval, including at the jamb, instead of sharing a face with plaster.
+    // Butt joints finish at the adjacent course. Through pieces run out
+    // to its far edge. Leave freestanding jambs at the specified coordinate.
+    const offset=(joint,depth)=>joint==='butt'?depth/2:joint==='through'?-depth/2:0;
+    function band(low,high,depth,paint){
+      const a=offset(start,depth),b=offset(end,depth),shift=(a-b)/(2*len);
+      box(x+shift*(x2-x1),(low+high)/2,z+shift*(z2-z1),len-a-b,high-low,depth,paint,yaw);
+    }
+    band(0,.067,.202,P.stone);
+    band(.067,.163,.221,'#73513f');
+    band(.163,.2355,.202,P.stone);
+    band(.2355,.26,.228,'#c9ad87');
+    band(.26,h>.55?h-.126:h,.18,style);
     if(h>.55){
-      box(x,h-.103,z,len,.036,.212,'#c6a77d',yaw);
-      box(x,h-.045,z,len+.05,.09,.235,P.cap,yaw);
+      band(h-.126,h-.09,.212,'#c6a77d');
+      band(h-.09,h,.235,P.cap);
     }
   }
   function rug(x,z,w,l,col,accent,motif='lozenge'){
@@ -67,7 +74,7 @@ export function createArchitecture(scene) {
     box(x,.069,z,w-.22,.012,l-.22,col);
     const face=new T.Mesh(new T.PlaneGeometry(w-.22,l-.22),new T.MeshStandardMaterial({color:col,map:makeWeave(motif,true),roughness:.98}));
     face.rotation.x=-Math.PI/2;face.position.set(x,.0752,z);face.receiveShadow=true;architecture.add(face);
-    for(const s of [-1,1]){box(x,.079,z+s*(l/2-.2),w-.38,.012,.035,accent);box(x+s*(w/2-.2),.079,z,.035,.012,l-.38,accent);}
+    for(const s of [-1,1]){box(x,.079,z+s*(l/2-.2),w-.365,.012,.035,accent);box(x+s*(w/2-.2),.079,z,.035,.012,l-.435,accent);}
   }
   createLandscape(architecture);
   // The town road and sidewalks continue past the porte-cochère. Leave the
@@ -89,7 +96,7 @@ export function createArchitecture(scene) {
   for(const x of [-19,19])for(let i=0;i<7;i++)box(x,-.125,11.93+i*.73,1.28,.025,.32,'#ddd5bf');
   // Two off-street guest spaces share a reversing apron and a dropped curb.
   box(20.57,-.043,2.17,5.42,.11,9.92,'#84908b');
-  box(21.20,-.038,8.94,4.16,.11,5.68,'#98a39b');
+  box(21.20,-.038,9.455,4.16,.11,4.65,'#98a39b');
   for(const x of [17.99,20.58,23.17])box(x,.02,-.16,.055,.015,4.78,'#e6ddc7');
   for(const x of [19.26,21.87])box(x,.09,-2.27,1.43,.16,.16,'#dbc9aa');
   for(let i=0;i<6;i++)box(19.7+i*.55,.034,10.72,.32,.018,.73,'#e7dfc8');
@@ -99,10 +106,13 @@ export function createArchitecture(scene) {
   box(0,-.145,-2.2,32.75,.22,20.4,'#9d907c');box(0,-.09,-2.2,32.48,.18,20.12,'#cfb583');
   // Flooring is continuous through every doorway. The back wall is tall and the
   // street-facing perimeter is cut low to expose the furniture and occupants.
-  floor(0,-8.58,32,6.88,'wood');floor(0,-3.87,32,2.7,'stone');
-  floor(-10.05,2.52,11.9,10.1,'wood');floor(2.12,2.52,12.45,10.1,'tile');
-  floor(12.15,2.52,7.72,10.1,'wood');floor(-13.15,-.98,5.68,3.14,'service',.026);
-  floor(12.2,-.87,7.55,3.38,'service',.026);
+  const span=(west,east,back,front,kind)=>floor((west+east)/2,(back+front)/2,east-west,front-back,kind);
+  span(-16,16,-12.02,-5.15,'wood');
+  span(-16,16,-5.15,-2.55,'stone');
+  span(-16,-4.1,-2.55,7.55,'wood');
+  span(-4.1,8.4,-2.55,7.55,'tile');
+  span(8.4,16,-2.55,7.55,'wood');
+  for(const surface of serviceFloors)floor(...surface,'service',.026);
   const runnerMap=makeWeave('kilim',true);
   const runner=new T.Mesh(new T.PlaneGeometry(31.4,1.08),new T.MeshStandardMaterial({map:runnerMap,color:'#8e725f',roughness:1}));
   const runnerUV=runner.geometry.attributes.uv;
@@ -111,43 +121,50 @@ export function createArchitecture(scene) {
   for(let i=0;i<9;i++)box(-16+i*4,1.42,-12.05,.22,2.84,.30,P.stone);
   for(const r of rooms){
     addSuiteArchitecture(architecture,r,{box,shape,wall,rug,addWindowPane});
-    wall(r.x-2,-5.15,r.x-1.36,-5.15,.75);wall(r.x-.06,-5.15,r.x+2,-5.15,.75);
+    wall(r.x-2,-5.15,r.x-1.36,-5.15,.75,P.ivory,{start:'butt'});
+    wall(r.x-.06,-5.15,r.x+2,-5.15,.75,P.ivory,{end:'butt'});
     envelope.wallTop(r.x-1.36,-5.15,r.x-.06,-5.15,doorHead);
     envelope.wallTop(r.x+.96,-6.37,r.x+.96,-7.31,doorHead);
     // A bathroom at the side of each suite, with a low tiled divider and an open entry.
     const bathTone=suiteDesigns[r.id].plaster;
-    floor(r.x+1.44,-7.18,1.05,3.75,'service',.026);
-    wall(r.x+.96,-5.2,r.x+.96,-6.37,1.13,bathTone);
-    wall(r.x+.96,-7.31,r.x+.96,-9.10,1.13,bathTone);
+    wall(r.x+.96,-5.15,r.x+.96,-6.37,1.13,bathTone,{start:'butt'});
+    wall(r.x+.96,-7.31,r.x+.96,-9.10,1.13,bathTone,{end:'through'});
     // Frosted en-suite pocket doors are animated by world-doors.js for real privacy.
-    for(const z of [-7.29,-9.08])box(r.x+1.06,.56,z,.042,1.02,.04,'#a48f72');
+    for(const z of [-7.36,-8.95])box(r.x+1.06,.56,z,.042,1.02,.04,'#a48f72');
     box(r.x+1.076,.88,-7.88,.055,.038,.56,P.brass);
     box(r.x+1.108,.72,-7.88,.045,.34,.42,'#eadfc9');
     box(r.x+1.134,.62,-7.88,.008,.017,.41,suiteDesigns[r.id].millwork);
-    wall(r.x+.96,-9.10,r.x+1.98,-9.10,1.06,bathTone);
+    wall(r.x+.96,-9.10,r.x+2,-9.10,1.06,bathTone,{start:'butt',end:'butt'});
     box(r.x+1.08,.53,-5.03,.49,.34,.055,P.pine);
     box(r.x+1.08,.53,-4.995,.23,.045,.015,'#d4b676');
   }
-  wall(16,-12,16,-5.15,1.18);
-  for(const [a,b] of [[-16,-12.05],[-10.55,-.78],[.78,8.48],[10.04,16]])wall(a,-2.55,b,-2.55,a===.78?1.89:.97);
+  wall(16,-11.9,16,-5.15,1.18);
+  for(const [a,b] of [[-16,-12.05],[-10.55,-.78],[.78,8.48],[10.04,16]]){
+    wall(a,-2.55,b,-2.55,a===.78?1.89:.97,P.ivory,{start:a===-16?'butt':null,end:b===16?'butt':null});
+  }
   // Raised plaster returns frame the key cabinet and the two flanking lights.
   for(const [left,right] of [[.83,2.24],[4.78,5.81],[5.91,8.33]]){
     const x=(left+right)/2,w=right-left;
     for(const y of [.37,1.73])box(x,y,-2.444,w,.039,.042,'#d4bc9b');
-    for(const edge of [left,right])box(edge,1.05,-2.444,.036,1.36,.042,'#d4bc9b');
+    for(const edge of [left,right])box(edge,1.05,-2.444,.036,1.321,.042,'#d4bc9b');
   }
   architecture.userData.lightRooms=fitWallLights(architecture,{box});
-  wall(-16,-5.15,-16,-1.94,1.4);wall(-16,-.49,-16,7.55,.72);wall(16,-5.15,16,7.55,.76);
-  wall(-16,7.55,-.93,7.55,.43,P.ivory,[[-14.9,-12.3],[-10.2,-7.6],[-5.1,-2.55]]);
-  wall(.93,7.55,16,7.55,.43,P.ivory,[[2.55,5.1],[7.6,10.2],[12.3,14.9]]);
+  wall(-16,-5.15,-16,-1.94,1.4);
+  for(const x of [-16,16])wall(x,x<0?-.49:-5.15,x,7.55,x<0?.72:.76,P.ivory,{end:'through'});
+  wall(-16,7.55,-.93,7.55,.43,P.ivory,{start:'butt',windows:[[-14.9,-12.3],[-10.2,-7.6],[-5.1,-2.55]]});
+  wall(.93,7.55,16,7.55,.43,P.ivory,{end:'butt',windows:[[2.55,5.1],[7.6,10.2],[12.3,14.9]]});
   envelope.wallTop(-.93,7.55,.93,7.55,doorHead);
   envelope.wallTop(-16,-1.94,-16,-.49,doorHead);
-  wall(-16,.58,-12.02,.58,1.06,'#bfd0ba');wall(-10.6,.58,-10.25,.58,1.06,'#bfd0ba');wall(-10.25,-2.55,-10.25,.58,1.2);
+  wall(-16,.58,-12.02,.58,1.06,'#bfd0ba',{start:'butt'});
+  wall(-10.6,.58,-10.25,.58,1.06,'#bfd0ba',{end:'butt'});
+  wall(-10.25,-2.55,-10.25,.58,1.2,P.ivory,{start:'butt',end:'through'});
   for(const [a,b] of [[-12.05,-10.55],[-.78,.78],[8.48,10.04]])envelope.wallTop(a,-2.55,b,-2.55,doorHead);
   envelope.wallTop(-12.02,.58,-10.6,.58,doorHead);
   architecture.userData.writeMenu=fitDiningRoom(architecture,{box,post});
-  wall(8.4,-2.55,8.4,.81,1.05);wall(8.4,.81,16,.81,1.1);
-  for(const [a,b] of [[-2.5,2.9],[4.95,7.55]])wall(-4.1,a,-4.1,b,.57);
+  wall(8.4,-2.55,8.4,.81,1.05,P.ivory,{start:'butt',end:'through'});
+  wall(8.4,.81,16,.81,1.1,P.ivory,{start:'butt',end:'butt'});
+  wall(-4.1,-2.55,-4.1,2.9,.57,P.ivory,{start:'butt'});
+  wall(-4.1,4.95,-4.1,7.55,.57,P.ivory,{end:'butt'});
   rug(2.7,.66,4.23,2.42,'#526d5c','#c99e67');
   rug(10.4,4.5,7.65,4.85,'#ffffff','#c19f73','medallion');
   // Entry threshold, bronze canopy columns, and pavement awning stripes.

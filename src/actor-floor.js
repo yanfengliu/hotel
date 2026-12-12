@@ -1,4 +1,4 @@
-import { rooms } from './layout.js';
+import { rooms, serviceFloors } from './layout.js';
 import { drivewayHeight, driveway } from './driveway.js';
 import { getSuiteLayout } from './suite-design.js';
 
@@ -60,7 +60,7 @@ export function groundHeight(x,z) {
     return inside(x,z,cx,cz,w-.08,d-.08) ? .065 : .0525;
   }
   if (inside(x,z,0,7.92,2.5,.74)) return .0975;
-  if (inside(x,z,-13.15,-.98,5.68,3.14) || inside(x,z,12.2,-.87,7.55,3.38)) return .026;
+  for(const [cx,cz,w,d] of serviceFloors)if(inside(x,z,cx,cz,w,d))return .026;
   if (inside(x,z,0,-2.25,32,19.6)) return .014;
   if (z>=8.02 && z<=11.64 && x>=-18.5 && x<=23.48) return .027;
   if (z>=9.70 && z<=11.64) {

@@ -1,5 +1,9 @@
 # Defect register
 
+## Wall finishes flickered at doorways
+
+The kitchen opening exposed four coplanar end faces. Other corners, trim and adjoining floor finishes also doubled up. Each wall course now occupies its own height, corners use fitted joints and the wet floors share their footprint with walking height. The building joint checks compare the transformed faces, sample the marked jamb and every guest opening, and trace the tread heights at the thresholds.
+
 ## Activities could disagree with a person's day
 
 Following whole days exposed missed meals, repeat room habits, staff breaks without relief, competing workstations and stock used past its expiry. The guest, local, workforce, movement and supply-chain tests now follow individuals and reconcile physical work with the accounts. The browser gate inspects the paused diary and needs for guests, workers, neighbors and drivers. The kitchen replay still verifies positions at every custody handoff.
