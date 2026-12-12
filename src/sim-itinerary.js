@@ -75,8 +75,34 @@ export function publicRoutine(guest) {
 export function roomActivity(guest, now) {
   const trip=guest.routine;
   if (trip.phase==='checkout' && guest.departAt-now<90) return 'Checking travel documents before checkout';
-  if (trip.phase==='planned') return trip.purpose==='Business'?'Reviewing notes for the day':'Reading a guidebook in room '+guest.room;
+  if (trip.phase==='planned') {
+    if (guest.preparedForDay===trip.day) return 'Checking the route to '+trip.destination;
+    if (trip.purpose==='Business') return 'Reviewing notes for the day';
+    if (guest.lastHabit?.books) return 'Reading a book from the suite shelf';
+    return 'Reading a guidebook in room '+guest.room;
+  }
+  if (trip.phase==='complete' && now-trip.returnAt < 100) return trip.purpose==='Business'
+    ? 'Reviewing notes from '+trip.destination : 'Looking through photographs from '+trip.destination;
   return 'Reading in room '+guest.room;
+}
+
+// An early appointment or a full hotel restaurant can leave a resident
+// without breakfast. Fit a café stop into the first long session, preserving
+// the walk both ways, other appointments and the promised return time.
+function planTownMeal(guest, now) {
+  const trip=guest.routine, agenda=trip.agenda;
+  for (const stop of agenda) if (stop.meal) stop.meal='Lunch';
+  const t=now-trip.day*DAY;
+  const kind=t<600?'Breakfast':t>=710 && t<870?'Lunch':null;
+  if (!kind || guest.meals.has(kind+trip.day) || agenda.some(stop=>stop.meal===kind)) return;
+  if (guest.needs.hunger<36) return;
+  const duration=kind==='Breakfast'?15:22;
+  const index=agenda.findIndex((stop,i)=>i>0 && !stop.meal && stop.at < trip.day*DAY+(kind==='Breakfast'?620:885)
+    && agenda[i+1]?.at-stop.at>duration+12);
+  if (index<0) return;
+  const at=agenda[index].at;
+  agenda[index].at+=duration;
+  agenda.splice(index,0,{at,activity:'Stopping for '+kind.toLowerCase()+' at a café near '+trip.destination,meal:kind});
 }
 
 export function leaveForTown(s, guest) {
@@ -97,6 +123,7 @@ export function advanceTown(s,guest) {
     trip.phase='away';
     trip.walkHomeAt=trip.returnAt-minutesToLobby(trip.gate,guest.speed);
     trip.agenda=townDay(guest,s.now,trip.walkHomeAt);
+    planTownMeal(guest,s.now);
     trip.stopIndex=0;
     hold(guest,'inTown',trip.agenda[0].activity,0);
     note(s,'guest',guest.name+' left for '+trip.destination);
@@ -109,9 +136,10 @@ export function advanceTown(s,guest) {
   }
   const next=trip.agenda[trip.stopIndex+1];
   if(next && s.now>=next.at) {
+    const finished=trip.agenda[trip.stopIndex];
+    if (finished.meal) guest.meals.add(finished.meal+trip.day);
     trip.stopIndex++;
     guest.activity=next.activity;
-    if(next.meal)guest.meals.add('Lunch'+trip.day);
   }
   return true;
 }

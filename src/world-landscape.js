@@ -253,6 +253,11 @@ export function createLandscape(architecture) {
     add('box',x,y+.35,z,.14,.79,.145,'#8d7e65',.09);
     if(i<bays)for(const h of [.31,.57])add('box',x+1.4,y+h,z+.027,2.87,.073,.092,'#a18e72',-.018);
   }
+  // Older trees along the meadow cast long, broken shadows across the road
+  // in the morning. Leave the gap opposite the entrance open.
+  for(const [x,z,h] of [[-13.8,24.4,5.6],[-5.8,28.2,6.1],[3.6,29.4,6.8],[15,25.5,5.3]]){
+    tree('oak',x,z,h,1.17);
+  }
   const leafSpray=leafSprayTexture();
   const materials=new Map();
   // Reserve sun shadow casters for nearby trees and fences. Skip distant woods,

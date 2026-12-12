@@ -52,14 +52,23 @@ point('queue1',2.55,2.75,{facing:Math.PI}); point('queue2',2.55,3.8,{facing:Math
 point('hallDoor',0,-2.55); point('hall',0,-3.9);
 point('laundryHall',9.28,-3.9); point('laundryDoor',9.28,-2.55);
 point('laundry',10.6,-.85,{facing:Math.PI/2});
+point('laundryBriefing',9.02,-.90,{facing:Math.PI/2});
+connect('laundryDoor','laundryBriefing');
 point('utilityBench',9.55,.10,{facing:Math.PI});
 point('service',-11.3,-1.2); point('kitchen',-12.6,-1.2,{facing:Math.PI}); point('kitchenAisle',-14.9,-1.2);
+// The through aisle runs between the cook and the prep bench. Staff should
+// never have to cross the chef's mark or the plating line to reach the dock.
+point('kitchenLane',-12.76,-1.02);
+point('passTurn',-11.3,-.88);
 point('receiving',-14.88,-.26,{facing:0}); point('receivingLedger',-15.56,-.26,{facing:Math.PI/2}); point('kitchenExit',-16,-1.2); point('loading',-18.1,-1.2,{facing:-Math.PI/2});
 point('coldStore',-15.23,-1.18,{facing:Math.PI}); point('dryStore',-13.75,-.48,{facing:0});
 point('prepBench',-12.78,-.48,{facing:0}); point('passShelf',-12.07,-.48,{facing:0});
 point('passPickup',-11.53,-.30,{facing:-Math.PI/2});
 point('serviceHall',-11.3,-3.9); point('serviceDoor',-11.3,-2.55);
 point('kitchenPass',-11.3,.56); point('dining',-11.3,1.56,{facing:0});
+point('serverBriefing',-10.52,1.36,{facing:-Math.PI/2});
+point('porterBriefing',-15.58,-.55,{facing:Math.PI/2});
+connect('dining','serverBriefing');connect('kitchenExit','porterBriefing');
 point('bar',-4.9,.02,{facing:-Math.PI/2}); point('barNorth',-4.9,-1.05,{facing:-Math.PI/2}); point('barSouth',-4.9,.99,{facing:-Math.PI/2});
 point('barSeat',-7.09,.02,{facing:Math.PI/2,sitAt:{x:-6.5,z:.02,y:.29}});
 point('barSeatNorth',-7.09,-1.05,{facing:Math.PI/2,sitAt:{x:-6.5,z:-1.05,y:.29}});
@@ -133,7 +142,9 @@ for (const [id,x,aisle,side] of [['staffEastBench',8.5,'eastTreeWalk',-1],['staf
   point(id,x,8.55,{facing:Math.PI,sitAt:{x,z:9.06,y:0}});
   connect(aisle,id+'End',id+'Front',id);
 }
-connect('dining','kitchenPass','service','kitchen','kitchenAisle','kitchenExit','loading');
+connect('dining','kitchenPass','passTurn','kitchenLane','kitchenAisle','kitchenExit','loading');
+connect('service','passTurn');connect('service','kitchenLane');
+connect('kitchenLane','kitchen');
 connect('kitchenAisle','coldStore'); connect('kitchen','dryStore'); connect('kitchen','prepBench','passShelf');
 connect('passShelf','passPickup','service'); connect('passPickup','kitchenPass');
 connect('kitchenAisle','receiving','receivingLedger'); connect('kitchenAisle','receivingLedger');
@@ -196,6 +207,8 @@ const edges=[];
 for(const [id,adj] of links) for(const next of adj) if(id<next) edges.push([id,next]);
 const staffStations = new Set(['coldStore','dryStore','prepBench','passShelf','passPickup','kitchenPass','service','kitchen','kitchenAisle','receiving','receivingLedger','kitchenExit','loading','serviceDoor','laundryDoor','laundry','bar','barNorth','barSouth','barServe','reception','receptionBack']);
 for(const id of ['washer','dryer','linenCart','linenHamper','laundryAisle','bikeRack','westCycleCorner','receptionKeys','buffetStation','wineCabinet','lobbyEast','bellCart','lobbyGreet','utilityBench'])staffStations.add(id);
+staffStations.add('kitchenLane');staffStations.add('passTurn');
+for(const id of ['laundryBriefing','serverBriefing','porterBriefing'])staffStations.add(id);
 const publicEdges = edges.filter(([a,b]) => !staffStations.has(a) && !staffStations.has(b));
 
 function project(p,a,b) {

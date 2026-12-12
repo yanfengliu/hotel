@@ -30,6 +30,7 @@ export function person(id, name, role, model, station, speed = 63) {
 
 export function send(a, destination, state, activity, pose = 'walk') {
   a.path = route(a, destination, { publicOnly: a.role === 'Guest' || a.role === 'Diner' });
+  a.fromStation = a.station;
   a.dest = destination;
   a.state = state;
   a.activity = activity;
@@ -76,7 +77,12 @@ export function advancePath(a, distance) {
 export function renderPerson(a, residual) {
   // Fixed operational ticks must not make walking snap between positions in the viewport.
   const p = { ...a, path: [...a.path] };
-  if (p.moving && residual > 0) advancePath(p, residual * p.speed);
+  if (p.moving && residual > 0) {
+    advancePath(p, residual * p.speed);
+    // A short final stride can finish between two six-second work ticks.
+    // Start the cleaning pose on contact without moving the work timer forward.
+    if (!p.moving && ['toMakeBed','toInspectRoom','toCleanBath'].includes(p.state)) p.pose='work';
+  }
   const sleeping = p.pose === 'sleep' ? stations[p.station]?.sleepAt : null;
   const sitting = p.pose === 'sit' ? stations[p.station]?.sitAt : null;
   const center = sleeping ?? sitting ?? p;
@@ -84,9 +90,14 @@ export function renderPerson(a, residual) {
     ...(p.state==='returnStaff' && p.pose==='carry' && p.usedDishes ? {usedDishes:[...p.usedDishes]} : {}),
     ...(['cooking','startBatch','portionDish','onDutyTask'].includes(p.state) && p.workMethod ? {workMethod:p.workMethod} : {}),
     ticket:p.task??null, id: p.id, name: p.name, role: p.role, model: p.model,
+    ...(p.moving && p.fromStation ? {fromStation:p.fromStation} : {}),
     ...(p.breakItem ? {breakItem:p.breakItem} : {}),
     ...(p.bikeParked ? {bikeParked:true} : {}),
+    ...(p.profile?.commute==='Cycle' && !p.bikeParked &&
+      ((p.state==='arrivingStaff' && p.dest==='bikeRack') || (p.state==='offShift' && p.dest==='townWest')) ? {walkingBike:true} : {}),
     ...(p.bellCart ? {bellCart:p.bellCart} : {}),
+    ...(p.bellJob ? {luggageFor:p.bellJob.guestId} : {}),
+    ...(p.luggage ? {luggage:p.luggage} : {}),
     mood: moodOf(p),
     likes: personalityFor(p).likes,
     dislikes: personalityFor(p).dislikes,
@@ -125,6 +136,7 @@ export function post(s, kind, label, amount, cashChange = 0) {
       else if (kind === 'amenities') b.amenities = round(b.amenities + abs);
       else if (kind === 'spoilage') b.spoilage = round(b.spoilage + abs);
       else if (kind === 'supplier') b.linen = round(b.linen + abs);
+      else if (kind === 'interest') b.interest = round(b.interest + abs);
     }
   }
 }

@@ -1,8 +1,9 @@
 import { DAY, STEP, hold, note, person, send } from './sim-motion.js';
-import { posts, roster, shiftAt, prepareBreaks, offsiteLife } from './staff-roster.js';
+import { posts, roster, shiftAt, prepareBreaks, offsiteLife, homeStation } from './staff-roster.js';
 import { barSeats } from './sim-behavior.js';
 import { advanceStaffDuties } from './sim-staff-duties.js';
 import { moodOf, personalityFor } from './human-mind.js';
+import { advanceHomeLife, advanceNeeds, initialNeeds, needsSnapshot } from './workday-needs.js';
 
 const standby = {
   front:'Reception · ready for guests', cleaner:'Checking the housekeeping board', chef:'Checking the kitchen tickets',
@@ -17,6 +18,7 @@ function startShift(a, start) {
   a.breaks = prepareBreaks(a.profile,start);
   a.breakSeat = null;
   a.pause = null;
+  a.completedDuties = {};
 }
 
 export function initializeStaff(s) {
@@ -28,12 +30,17 @@ export function initializeStaff(s) {
     a.profile=profile; a.post=post; a.onSite=working; a.duty=working; a.paid=working;
     a.bikeParked=profile.commute==='Cycle' && working;
     a.lastLeft=null; a.workMinutes=0; a.breakMinutes=0;
+    a.needs=initialNeeds(profile,s.now); a.needsAt=s.now;
     startShift(a,working?start:start-DAY);
-    if (!working) hold(a,'off','Off duty',0);
+    if (!working) {
+      hold(a,'off','Off duty',0);
+      advanceHomeLife(a,s.now,0);
+    }
     else {
       // An overnight employee is already part-way through their shift at the opening handover.
       a.breaks=a.breaks.filter(pause=>pause.due>=s.now);
       hold(a,'idle',standby[post],0);
+      a.needs.intent=standby[post];
     }
     if (!s.staff[post] || working) s.staff[post]=a;
     return a;
@@ -88,7 +95,14 @@ function release(s,a) {
 
 function takePost(s,a) {
   s.staff[a.post]=a; a.duty=true; a.paid=true;
-  send(a,posts[a.post].home,'returnStaff','Taking over the '+a.role.toLowerCase()+' station');
+  send(a,homeStation(s,a.post),'returnStaff','Taking over the '+a.role.toLowerCase()+' station');
+}
+
+function briefing(s,post) {
+  if(post==='front')return s.rooms.filter(r=>r.status==='occupied').length+' occupied rooms and expected arrivals';
+  if(post==='cleaner')return s.rooms.filter(r=>r.status==='dirty').length+' rooms awaiting cleaning and the laundry';
+  if(post==='porter')return s.supply ? 'the incoming delivery' : 'the next shuttle and luggage requests';
+  return s.orders.filter(o=>o.kind!=='Bar').length+' open dining tickets and the next service';
 }
 
 function handleShiftChange(s,a) {
@@ -99,6 +113,7 @@ function handleShiftChange(s,a) {
   // Close the current transaction before handing over, even if other people queue.
   if (a.post==='front' && s.guests.some(g=>g.state==='desk'||g.state==='toDesk')) return;
   const home=posts[a.post].home;
+  if (home!==homeStation(s,a.post)) return;
   if (outgoing.station!==home) {
     send(outgoing,home,'returnStaff','Returning to brief '+a.name);
     return;
@@ -106,8 +121,9 @@ function handleShiftChange(s,a) {
   const minutes=1.2;
   outgoing.facing=Math.atan2(a.x-outgoing.x,a.z-outgoing.z);
   a.facing=Math.atan2(outgoing.x-a.x,outgoing.z-a.z);
-  hold(outgoing,'handingOver','Briefing '+a.name+' on the '+a.post+' shift',minutes);
-  hold(a,'takingOver','Receiving the handover from '+outgoing.name,minutes);
+  const topic=briefing(s,a.post);
+  hold(outgoing,'handingOver','Briefing '+a.name+' on '+topic,minutes);
+  hold(a,'takingOver','Checking '+topic+' with '+outgoing.name,minutes);
   a.paid=true;
   note(s,'staff',outgoing.name+' began the '+a.role.toLowerCase()+' handover to '+a.name);
 }
@@ -123,7 +139,7 @@ function serveBreak(a) {
   const packedFood=a.remaining<=7 ? a.profile.pastry : a.profile.packedDish;
   a.breakItem=a.pause.kind==='rest'?'water':packedFood;
   const eating='Eating '+(pastries[packedFood]??a.profile.meal)+(atDesk?' at the night desk':' from home');
-  a.activity=a.breakItem==='water'?(atDesk?'Having water at the night desk':'Drinking water and resting'):eating;
+  a.activity=a.breakItem==='water'?(atDesk?'Having water at reception':'Drinking water and resting'):eating;
 }
 
 function takeBreak(s,a,pause,seat) {
@@ -140,11 +156,21 @@ function askForCover(s,front) {
 }
 
 function tryBreak(s,a) {
+  // A long, busy stretch may warrant a drink before the next planned pause.
+  const remaining=a.shiftStart+a.profile.hours-s.now;
+  if(a.needs.thirst>=61 && remaining>18 && (!a.breaks[0] || a.breaks[0].due>s.now+30)) {
+    a.breaks.unshift({kind:'rest',due:s.now,minutes:6,drinkOnly:true});
+  }
   const pause=a.breaks[0];
   if (!pause || s.now<pause.due || s.now>=a.shiftStart+a.profile.hours-pause.minutes-3) return;
+  // Keep one person in food service through both meal breaks.
+  if (a.post==='server' || a.post==='chef') {
+    const colleague=s.staff[a.post==='server'?'chef':'server'];
+    if (colleague?.pause || colleague?.state==='backFromBreak') return;
+  }
   if (serviceWaiting(s,a.post) && (a.post==='front' || s.now-pause.due<25)) return;
   if (a.post==='front') {
-    if (a.id==='front-night') {
+    if (a.id==='front-night' || pause.drinkOnly || (pause.kind==='rest' && !s.deskCover && s.now-pause.due>=8)) {
       a.pause=pause; a.breaks.shift();
       hold(a,'deskMeal','',pause.minutes);
       serveBreak(a);
@@ -159,7 +185,7 @@ function tryBreak(s,a) {
 
 function returnFromCover(s,a) {
   s.deskCover=null;
-  send(a,posts.porter.home,'returnStaff','Returning to receiving after desk relief');
+  send(a,homeStation(s,'porter'),'returnStaff','Returning to receiving after desk relief');
 }
 
 function advanceCover(s,a) {
@@ -204,7 +230,7 @@ function advanceBreak(s,a) {
     if (a.remaining>1e-6) return;
     a.breakSeat=null; a.pause=null; a.breakItem=null; a.paid=true;
     const covered=a.post==='front' && a.state==='onBreak' && s.deskCover;
-    send(a,covered?'receptionBack':posts[a.post].home,covered?'backFromBreak':'returnStaff','Returning from break');
+    send(a,covered?'receptionBack':homeStation(s,a.post),covered?'backFromBreak':'returnStaff','Returning from break');
   }
 }
 
@@ -216,7 +242,7 @@ function advanceEmployee(s,a) {
     startShift(a,next); a.onSite=true;
     if (profile.commute==='Cycle') {
       a.bikeParked=false;
-      send(a,'bikeRack','arrivingStaff','Cycling in to the staff bike rack');
+      send(a,'bikeRack','arrivingStaff','Walking the bicycle to the staff rack');
     } else {
       send(a,posts[a.post].handover,'arrivingStaff','Walking in for the '+a.role.toLowerCase()+' shift');
     }
@@ -232,7 +258,7 @@ function advanceEmployee(s,a) {
       a.remaining-=STEP;
       if (a.remaining>1e-6) return;
       a.bikeParked=false;
-      send(a,'townWest','offShift','Cycling home to '+profile.neighborhood);
+      send(a,'townWest','offShift','Walking the bicycle out to the west road');
       return;
     }
     a.onSite=false; a.lastLeft=s.now; hold(a,'off','Off duty',0);
@@ -278,6 +304,22 @@ function advanceEmployee(s,a) {
 export function advanceStaff(s) {
   for (const a of s.employees) {
     advanceEmployee(s,a);
+    const elapsed=s.now-a.needsAt;
+    if (a.onSite) {
+      const paused=Boolean(a.pause && a.breakItem);
+      const intent=paused ? (a.breakItem==='water'?'Rehydrate and rest':'Finish the packed meal')
+        : a.state==='offShift'?'Get home after work'
+        : a.needs.thirst>=61?'Find a moment for water'
+        : a.needs.hunger>=53?'Take a meal break after service'
+        : a.needs.fatigue>=70?'Finish the shift and rest'
+        : a.activity;
+      advanceNeeds(a.needs,elapsed,{meal:paused && a.breakItem!=='water',water:paused && a.breakItem==='water',
+        rest:paused,active:a.moving || a.pose==='carry',intent});
+      a.needsAt=s.now;
+    } else if (elapsed>=1 || a.lastLeft===s.now) {
+      advanceHomeLife(a,s.now,elapsed);
+      a.needsAt=s.now;
+    }
     if (a.paid) {s.wages+=posts[a.post].wage*STEP/60; a.workMinutes+=STEP;}
   }
 }
@@ -294,6 +336,7 @@ function phaseOf(a) {
 }
 
 const placeNames = {
+  serverBriefing:'Dining room handover',porterBriefing:'Receiving handover',laundryBriefing:'Laundry handover',
   reception:'Reception',receptionBack:'Behind reception',receptionKeys:'Key cabinet',laundry:'Laundry',laundryDoor:'Laundry entrance',
   kitchen:'Kitchen range',kitchenAisle:'Kitchen aisle',kitchenExit:'Kitchen entrance',
   service:'Kitchen pass',kitchenPass:'Kitchen pass',passShelf:'Plating counter',passPickup:'Service pass',
@@ -322,6 +365,7 @@ export function staffSnapshot(s) {
     return {
       id:a.id,name:a.name,role:a.role,post:a.post,onSite:a.onSite,paid:a.paid,
       phase:off?.phase??phaseOf(a),activity:off?.activity??a.activity,location,
+      needs:needsSnapshot(a.needs),
       shiftStart:nextStart,shiftEnd:nextStart+a.profile.hours,
       nextBreak:a.onSite&&a.state!=='offShift'&&due?{kind:due.kind,minute:due.due}:null,
       paidMinutes:Math.round(a.workMinutes*10)/10,breakMinutes:Math.round(a.breakMinutes*10)/10,

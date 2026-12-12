@@ -86,7 +86,17 @@
           <div class="store-row"><span>Kitchen portions</span><strong id="stock-food"></strong></div>
           <div class="store-row"><span>Clean linen sets</span><strong id="stock-linen"></strong></div>
           <details class="operations-details" id="pantry"><summary>Pantry and deliveries</summary><div id="pantry-stores"></div></details>
-          <details class="operations-details" id="people"><summary>People and shifts</summary><label for="person-selector">Follow a person</label><select id="person-selector"><option value="">Choose a person</option></select><div id="staff-detail"></div></details>
+          <details class="operations-details" id="people">
+            <summary>People and shifts</summary>
+            <label for="person-selector">Follow a person</label>
+            <select id="person-selector"><option value="">Choose a person</option></select>
+            <div id="person-record" hidden>
+              <div id="staff-detail"></div>
+              <h4>Current goal</h4><p id="person-intent"></p>
+              <h4>Needs <small>Higher means more urgent</small></h4><div id="person-needs"></div>
+              <details id="person-history"><summary>Past 24 hours</summary><ol id="day-log" tabindex="0" aria-label="Activity, most recent first"></ol></details>
+            </div>
+          </details>
           <div class="action-pair"><button id="room-service">Room service</button><button id="order-stock">Order supplies</button></div>
         </section>
         <section id="rooms-panel" hidden><h2>Rooms</h2><div class="store-row"><span>Occupancy</span><strong id="occupancy"></strong></div><p id="occupied-count"></p>
@@ -96,8 +106,13 @@
         <section id="finance-panel" hidden><h2>Finance</h2>
           <dl class="readouts"><div><dt>Reputation</dt><dd id="reputation"></dd></div><div><dt>ADR</dt><dd id="adr"></dd></div><div><dt>RevPAR</dt><dd id="revpar"></dd></div></dl>
           <div class="account-row"><span>Cash on hand</span><strong id="cash"></strong></div>
+          <p id="overdraft" role="status"></p>
           <div id="account-rows"></div>
           <details class="operations-details" id="expense-details"><summary>Expense breakdown</summary><div id="expense-breakdown"></div></details>
+          <details class="operations-details" id="cash-details"><summary>Commitments and stock</summary>
+            <div id="cash-breakdown"></div>
+            <p>Available cash allows for wages earned, supplier bills and outstanding orders. Food margin includes spoilage.</p>
+          </details>
           <form class="rate-form" id="rate-form"><label for="rate-input">Classic base rate for new bookings</label><div><span>$</span><input id="rate-input" type="number" min="60" max="450" step="1" required><button>Set rate</button></div><small id="tier-rates"></small></form>
           <div class="section-title"><h3>Recent postings</h3></div><div id="ledger"></div>
         </section>

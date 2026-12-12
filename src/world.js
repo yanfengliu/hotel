@@ -328,11 +328,14 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
     chosen=hit;selection.visible=false;needsRender=true;
     if(hit?.id!==tracking){tracking=null;trackingPosition=null;}
   }
-  function trackPerson(id){tracking=id;trackingPosition=null;needsRender=true;}
+  function trackPerson(id){
+    if(id!==tracking && !people.has(id))fit(viewSpec(view));
+    tracking=id;trackingPosition=null;needsRender=true;
+  }
   function moveWithPerson(s) {
     if(!tracking)return;
-    const subject=s.agents.find(a=>a.id===tracking)??s.vehicles.find(v=>v.driver?.id===tracking);
-    if(!subject){trackingPosition=null;return;}
+    const subject=s.agents.find(a=>a.id===tracking || a.localId===tracking)??s.vehicles.find(v=>v.driver?.id===tracking);
+    if(!subject){if(trackingPosition)fit(viewSpec(view));trackingPosition=null;return;}
     if(!trackingPosition){
       fit({x:subject.x,z:subject.z,w:8.2,l:6.8,h:2.1,angle:.42,elevation:.70});
     }else{
@@ -362,10 +365,11 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
       updateKitchen(snapshot);
       updateUsedSettings(snapshot.service.usedSettings);
       updateDoors(snapshot.agents||[],dt,snapMotion);
-      livingProps.update(snapshot,clock,nightFactor);
+      livingProps.update(snapshot,clock,nightFactor,people);
       architecture.userData.writeMenu(snapshot.service.period);
-      if(chosen?.type==='agent'&&people.has(chosen.id)){
-        const p=people.get(chosen.id).position;selection.position.set(p.x,.09,p.z);selection.scale.setScalar(1);selection.visible=true;
+      const chosenId=chosen?.type==='agent' && (snapshot.agents.find(a=>a.localId===chosen.id)?.id??chosen.id);
+      if(chosenId && people.has(chosenId)){
+        const p=people.get(chosenId).position;selection.position.set(p.x,.09,p.z);selection.scale.setScalar(1);selection.visible=true;
       }else if(chosen?.type==='agent' && snapshot.vehicles?.some(v=>v.driver?.id===chosen.id)){
         const v=snapshot.vehicles.find(v=>v.driver?.id===chosen.id);
         selection.position.set(v.x,.06,v.z);selection.scale.setScalar(2.5);selection.visible=true;
@@ -416,7 +420,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
     for(const a of lastSnapshot?.agents||[]){
       const s=temp.set(a.x,(a.y||0)+.88,a.z).project(camera);const dist=Math.hypot((s.x+1)*width/2-px,(1-s.y)*height/2-py);
       const radius=Math.max(8,Math.min(24,height*.73/(span*2)*camera.zoom));
-      if(dist<radius&&dist<best){best=dist;hit={type:'agent',id:a.id};}
+      if(dist<radius&&dist<best){best=dist;hit={type:'agent',id:a.localId??a.id};}
     }
     if(!hit)for(const v of lastSnapshot?.vehicles||[]){
       if(!v.driver)continue;

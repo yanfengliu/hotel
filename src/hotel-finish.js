@@ -127,7 +127,7 @@ const fragment = common + /* glsl */ `
       bool marble = p.x > -4.1 && p.x < 8.4 && p.z > -2.55;
       if (marble && abs(p.y-.014)<.002) color = polishedFloor(color,depth);
       float bounce = skylight(p);
-      color *= 1. + day * (vec3(.08,-.03,-.13) + bounce * vec3(1.25,1.13,.93));
+      color *= 1. + day * (vec3(.015,-.075,-.17) + bounce * vec3(1.52,1.31,1.04));
       if (marble) {
         for (int i=0; i<2; ++i) {
           vec3 diff = p - sconces[i];
@@ -137,6 +137,8 @@ const fragment = common + /* glsl */ `
       }
     }
     color *= mix(vec3(1.,.92,.87),vec3(1.),ao) * ao;
+    // Slightly deepen indirect shade and retain a warm shoulder on sunlit leaves.
+    color *= mix(vec3(1.),vec3(.76,.74,.68)+smoothstep(.05,.74,dot(color,vec3(.27,.66,.07)))*vec3(.49,.43,.35),day);
     color += .21 * textureLod(lightMap,coord,2.5).rgb + .38 * textureLod(lightMap,coord,4.1).rgb;
     gl_FragColor = vec4(color,1.);
     #include <tonemapping_fragment>

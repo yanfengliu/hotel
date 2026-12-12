@@ -120,7 +120,7 @@ const GUEST_ARCHETYPES = [
 export function personalityFor(actor) {
   if (!actor) return GUEST_ARCHETYPES[0];
   if (STAFF_MINDS[actor.id]) return STAFF_MINDS[actor.id];
-  const seed = actor.number ?? (actor.localId ? Number(actor.localId.split('-')[1]) + 17 : 1);
+  const seed = actor.localId ? Number(actor.localId.split('-')[1]) + 17 : (actor.number ?? 1);
   return GUEST_ARCHETYPES[Math.abs(seed) % GUEST_ARCHETYPES.length];
 }
 

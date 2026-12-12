@@ -1,5 +1,9 @@
 # Defect register
 
+## Activities could disagree with a person's day
+
+Following whole days exposed missed meals, repeat room habits, staff breaks without relief, competing workstations and stock used past its expiry. The guest, local, workforce, movement and supply-chain tests now follow individuals and reconcile physical work with the accounts. The browser gate inspects the paused diary and needs for guests, workers, neighbors and drivers. The kitchen replay still verifies positions at every custody handoff.
+
 ## The hotel felt flat and breakfast looked staged
 
 The owner chose the naturalistic breakfast reference and requested simpler type. The Chrome gate checks system type and measures floor shadow under a raised furnishing after changing both angle and resolution. Node checks cover the surfaces, leafy canopies, room lights, opening service, seat and tray clearance and the guest's gaze during table visits. Visual likeness still requires checking the full scene.

@@ -1,11 +1,11 @@
-import { assignDriver, startUnloading, advanceSupplierDriver } from './sim-drivers.js';
+import { assignDriver, startUnloading, advanceSupplierDriver, advanceDriverLives } from './sim-drivers.js';
 import { stations, vehicleRoutes } from './layout.js';
 import { DAY, STEP, minuteOfDay, advancePath, send, hold, note } from './sim-motion.js';
 import { arrive } from './sim-stays.js';
 import { planShipment, recordKitchen } from './sim-kitchen.js';
 
 import { advanceReceiving } from './sim-receiving.js';
-import { advanceBellhop } from './sim-bellhop.js';
+import { advanceBellhop, expireBellJobs } from './sim-bellhop.js';
 
 export { advanceStaff } from './sim-staff-life.js';
 export { advanceLaundry } from './sim-housekeeping.js';
@@ -14,9 +14,11 @@ export function orderSupplies(s,eta) {
   if(s.supply) return {ok:false,message:'A supplier delivery is already scheduled.'};
   if(s.stock.food>=60 && !s.kitchen.shortage)return {ok:false,message:'The pantry is still well stocked.'};
   const t=minuteOfDay(s.now),day=Math.floor(s.now/DAY);
-  const time=eta ?? (t<390?(day*DAY+400):t>=1260?((day+1)*DAY+410):s.now+35);
-  const linen=s.stock.linen+s.stock.soiledLinen+(s.washer?.sets??0)<5?2:0;
-  s.supply={...planShipment(s),eta:time,stage:'Ordered',food:24,receivedFood:0,linen,linenLocation:linen?'van':null};
+  const time=eta ?? (t>=1260?(day+1)*DAY+410:Math.max(day*DAY+400,s.now+35));
+  const cleaner=s.staff?.cleaner;
+  const inRoom=cleaner?.freshLinen || cleaner?.usedLinen || 0;
+  const linen=s.stock.linen+s.stock.soiledLinen+(s.washer?.sets??0)+inRoom<5?2:0;
+  s.supply={...planShipment(s,time),eta:time,stage:'Ordered',food:24,receivedFood:0,linen,linenLocation:linen?'van':null};
   for (const lot of s.supply.crates) {
     recordKitchen(s,{name:s.supply.supplier,role:'Supplier',station:null},'ordered','Confirmed '+lot.store+' case',{lot});
   }
@@ -28,7 +30,9 @@ const trafficModels = ['compact-hatchback-386417', 'city-taxi-eefa91', 'vintage-
 function vehicle(s,kind,points) {
   const id=kind==='trafficEast'||kind==='trafficWest'?'traffic-'+(++s.tripId):kind;
   const model=kind==='shuttle'?'executive-shuttle-minibus':kind==='supplier'?'parcel-delivery-van':trafficModels[s.tripId%trafficModels.length];
-  const speed=kind.startsWith('traffic')?130:47;
+  // Speeds in metres per minute. A different approach speed per motorist
+  // leaves the simulation's random sequence for guest and inventory choices.
+  const speed=kind.startsWith('traffic') ? 190+(s.tripId*37)%80 : kind==='shuttle'?60:54;
   const v={id,kind,model,...points[0],path:points.slice(1),speed,facing:Math.atan2(points[1].x-points[0].x,points[1].z-points[0].z),moving:true,state:'inbound',dwell:0};
   assignDriver(v,s.now,s.tripId);
   s.vehicles.push(v);return v;
@@ -36,6 +40,21 @@ function vehicle(s,kind,points) {
 
 function driveOut(v) {
   v.path=vehicleRoutes[v.kind+'Out'].slice(1);v.moving=true;v.state='outbound';
+  v.speed=24;
+}
+
+function driveStep(v) {
+  advancePath(v,v.speed*STEP);
+  if(!v.moving || v.kind.startsWith('traffic')) return;
+  if(v.state==='outbound') {
+    const atCorner=v.kind==='supplier' && v.z>-13;
+    v.speed=Math.min(atCorner?48:140,v.speed+20);
+  } else {
+    // Slow through the turn and roll the last few metres to the door.
+    const stop=v.path.at(-1);
+    const distance=Math.hypot(stop.x-v.x,stop.z-v.z);
+    v.speed=Math.min(v.speed,Math.max(21,12+distance*3.3));
+  }
 }
 
 function deskTrips(s,t) {
@@ -106,7 +125,7 @@ export function advanceTraffic(s) {
   }
   for(const v of s.vehicles) {
     if(v.kind==='supplier' && advanceSupplierDriver(v))driveOut(v);
-    if(v.moving)advancePath(v,v.speed*STEP);
+    if(v.moving)driveStep(v);
     if(v.moving)continue;
     if(v.state==='outbound'||v.kind.startsWith('traffic')){v.left=true;continue;}
     if(v.state==='inbound') {
@@ -124,10 +143,13 @@ export function advanceTraffic(s) {
     }
   }
   s.vehicles=s.vehicles.filter(v=>!v.left);
+  expireBellJobs(s);
   const a=s.staff.porter;
-  if(!a.duty||a.moving)return;
-  const hadSupply=Boolean(s.supply);
-  advanceReceiving(s,a);
-  if(!a.moving && !(hadSupply && !s.supply))advanceBellhop(s,a);
-  if(!s.supply && (s.stock.food<=9 || (s.kitchen.shortage && !s.kitchen.lots.some(l=>l.location!=='stored'))))orderSupplies(s);
+  if(a.duty && !a.moving) {
+    const hadSupply=Boolean(s.supply);
+    advanceReceiving(s,a);
+    if(!a.moving && !(hadSupply && !s.supply))advanceBellhop(s,a);
+    if(!s.supply && (s.stock.food<=9 || (s.kitchen.shortage && !s.kitchen.lots.some(l=>l.location!=='stored'))))orderSupplies(s);
+  }
+  advanceDriverLives(s);
 }

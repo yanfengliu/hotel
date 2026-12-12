@@ -1,14 +1,16 @@
 import { createLifeLog } from './sim-life-log.js';
 import { createKitchen, kitchenSnapshot } from './sim-kitchen.js';
 import { initializeStaff, advanceStaff, staffSnapshot } from './sim-staff-life.js';
-import { driverActivity } from './sim-drivers.js';
+import { advanceDriverLives, driverActivity, driverSnapshot } from './sim-drivers.js';
 import { DAY, STEP, minuteOfDay, rng, advancePath, renderPerson, note, post, roundMoney } from './sim-motion.js';
 import { publicRoutine } from './sim-itinerary.js';
+import { guestNeeds } from './guest-needs.js';
+import { advanceLocals, localsSnapshot } from './local-life.js';
 import { seedResidents, advanceGuests, advanceDesk, nightAudit } from './sim-stays.js';
 import { offerMeal, requestRoomMeal, advanceMeals, serviceSnapshot } from './sim-meals.js';
 import { advanceTraffic, advanceLaundry, orderSupplies } from './sim-operations.js';
 import { applyPersonalSpace, computeSocialGaze } from './sim-spatial.js';
-import { createEconomics, dailyUtilityCost, economicsSnapshot, inspectPerishableStock, suiteTier } from './sim-economics.js';
+import { createEconomics, dailyUtilityCost, economicsSnapshot, inspectPerishableStock, postOverdraftInterest, suiteTier } from './sim-economics.js';
 
 const INITIAL = 390;
 export const START_MINUTE = 490;
@@ -32,6 +34,8 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
   seedResidents(s);
   note(s,'system','Morning handover · seven guests in house');
   orderSupplies(s,489);
+  advanceDriverLives(s);
+  advanceLocals(s);
   lives.update(s);
 
   function step() {
@@ -40,16 +44,19 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     if(t===0)nightAudit(s);
     // Accrued pay is posted daily; stock and room folios keep their own accounts.
     if(t===0) {
-      const wage=roundMoney(s.wages);post(s,'payroll','Daily staff payroll',-wage,-wage);s.wages=0;
+      // Keep the fractional cent on the books for the next pay period.
+      const wage=roundMoney(s.wages);post(s,'payroll','Daily staff payroll',-wage,-wage);s.wages-=wage;
       const util=dailyUtilityCost(s);
       post(s,'utilities','Daily utilities and operating overhead',-util,-util);
+      postOverdraftInterest(s);
       note(s,'finance','Daily payroll and operating costs posted');
     }
-    if(t===360)inspectPerishableStock(s);
+    if(s.now>=s.kitchen.nextExpiry)inspectPerishableStock(s);
     for(const a of [...s.guests,...s.employees]) {
       if(a.moving)advancePath(a,a.speed*STEP);
     }
     advanceStaff(s);advanceGuests(s,offerMeal);advanceDesk(s);advanceMeals(s);advanceLaundry(s);advanceTraffic(s);
+    advanceLocals(s);
     lives.update(s);
   }
 
@@ -98,10 +105,20 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
       };
     }
     const guestById=new Map(s.guests.map(g=>[g.id,g]));
+    const staff=details?staffSnapshot(s):[];
+    const drivers=details?driverSnapshot(s):[];
+    const needs=new Map();
+    if(details){
+      for(const a of [...staff,...drivers])needs.set(a.id,a.needs);
+      for(const {driver} of vehicles)driver.needs=needs.get(driver.id);
+      for(const g of s.guests)if(!g.left)needs.set(g.id,guestNeeds(g,s.now));
+      for(const person of agents)if(needs.has(person.id))person.needs=needs.get(person.id);
+    }
     const rooms=s.rooms.map(r=>{
       const g=r.guestId?guestById.get(r.guestId):null;
       const tier=suiteTier(r.id);
       return {id:r.id,status:r.status,tier:tier.name,priority:s.economics.priorityRoom===r.id,guest:g?.name??null,guestId:r.guestId,rate:g?.quotedRate??(s.rate+tier.premium),
+        ...(details && g?{needs:needs.get(g.id)}:{}),
         turnoverStage:r.turnoverStage??null,routine:publicRoutine(g),folio:g?.folio??0,departure:g?.departAt??null,dirtySince:r.dirtySince,
         activity:g?.activity??r.turnoverStage??(r.status==='ready'?'Available for check-in':r.status==='dirty'?'Awaiting housekeeping':'Turnover in progress')};
     });
@@ -109,10 +126,10 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
     const revenue=s.finance.roomRevenue+s.finance.foodRevenue;
     return {
       minute:s.target,day:Math.floor(s.target/DAY)+1,rate:s.rate,rooms,
-      agents,...(details?{staff:staffSnapshot(s),kitchen:kitchenSnapshot(s)}:{}),
+      agents,...(details?{staff,drivers,locals:localsSnapshot(s),departed:lives.departedGuests(),kitchen:kitchenSnapshot(s)}:{}),
       vehicles,
       events:s.events.map(e=>({...e})),ledger:s.ledger.map(e=>({...e})),
-      finance:{...s.finance,revenue,accruedWages:roundMoney(s.wages),expenses:roundMoney(s.finance.expenses+s.wages),
+      finance:{...s.finance,revenue,accruedWages:Math.max(0,roundMoney(s.wages)),expenses:roundMoney(s.finance.expenses+s.wages),
         profit:roundMoney(revenue-s.finance.expenses-s.wages),openingCash:4250,openingReceivables:s.openingReceivables,
         ...economicsSnapshot(s)},
       stock:{...s.stock,laundryStage:s.washer?.stage??null,onOrder:s.supply?(s.supply.food-s.supply.receivedFood):0,orderEta:s.supply?.eta??null,deliveryStatus:s.supply?.stage??'No open delivery',laundryCycle:s.washer?.sets??0},
@@ -141,5 +158,5 @@ export function createSimulation(seed=DEFAULT_SEED, {startMinute=START_MINUTE}={
   }
 
   advance(startMinute-INITIAL);
-  return {advance,snapshot,life:lives.read,setRate,prioritizeRoom,orderSupplies:()=>orderSupplies(s),requestRoomService:()=>requestRoomMeal(s)};
+  return {advance,snapshot,life:lives.read,away:lives.away,setRate,prioritizeRoom,orderSupplies:()=>orderSupplies(s),requestRoomService:()=>requestRoomMeal(s)};
 }

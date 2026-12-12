@@ -1,5 +1,6 @@
 import { STEP, hold, send, note, post } from './sim-motion.js';
 import { advanceStayover, findStayoverRoom } from './sim-behavior.js';
+import { refillMinibar } from './sim-economics.js';
 
 const finish = worker => hold(worker, 'idle', 'Checking the housekeeping board', 0);
 const move = (worker, station, state, activity, carrying = false) =>
@@ -24,7 +25,7 @@ function cleanRoom(s, worker, room) {
       if (!timer(worker)) break;
       s.stock.linen--;
       worker.freshLinen = 1;
-      move(worker, base+'Bed', 'cleanRoom', 'Carrying clean linen to room '+room.id, true);
+      move(worker, base+'Bed', worker.stayoverRoom ? 'toStayoverBed' : 'cleanRoom', 'Carrying clean linen to room '+room.id, true);
       break;
     case 'cleanRoom':
       if (room.status !== 'dirty' || room.guestId) throw new Error('Turnover requires a vacated room');
@@ -69,6 +70,7 @@ function cleanRoom(s, worker, room) {
       worker.task = null;
       if (s.economics?.priorityRoom === room.id) s.economics.priorityRoom = null;
       s.metrics.roomsCleaned++;
+      refillMinibar(s,room);
       if (s.finance) post(s, 'amenities', 'Room ' + room.id + ' · housekeeping amenities & toiletries', -2.5, -2.5);
       note(s, 'housekeeping', 'Room '+room.id+' inspected and ready');
       move(worker, 'linenHamper', 'returnLinen', 'Taking the sealed linen bag back to the hamper', true);
@@ -153,7 +155,24 @@ export function advanceLaundry(s) {
   if (room) { cleanRoom(s, worker, room); return; }
   if (worker.stayoverRoom) {
     const stay = s.rooms.find(r=>r.id===worker.stayoverRoom);
-    if (stay && stay.status==='occupied' && advanceStayover(s, worker, stay)) return;
+    if (stay && stay.status==='occupied') {
+      if (worker.state==='fetchSheets' || worker.state==='collectingSheets') {
+        cleanRoom(s,worker,stay);
+        return;
+      }
+      if (advanceStayover(s, worker, stay)) {
+        if (!worker.stayoverRoom) {
+          worker.freshLinen=0;
+          worker.usedLinen=1;
+          refillMinibar(s,stay);
+        }
+        return;
+      }
+    }
+    if (worker.freshLinen) {
+      s.stock.linen+=worker.freshLinen;
+      worker.freshLinen=0;
+    }
     worker.stayoverRoom = null;
     finish(worker);
     return;
@@ -178,9 +197,9 @@ export function advanceLaundry(s) {
       move(worker, 'linenHamper', 'collectSoiled', 'Collecting soiled linen from the hamper');
     } else {
       const stayover = findStayoverRoom(s);
-      if (stayover) {
+      if (stayover && s.stock.linen>0) {
         worker.stayoverRoom = stayover.id;
-        move(worker, 'room'+stayover.id+'Bed', 'toStayoverBed', 'Refreshing stayover room '+stayover.id);
+        move(worker, 'linenCart', 'fetchSheets', 'Collecting linen for stayover room '+stayover.id);
       } else if (worker.station !== 'laundry') {
         move(worker, 'laundry', 'returnStaff', 'Returning to the laundry station');
       }

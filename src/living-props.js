@@ -2,6 +2,8 @@ import * as T from 'three';
 import { rooms, tables } from './layout.js';
 import { getSuiteLayout, suiteDesigns } from './suite-design.js';
 import { hasModel } from './assets.js';
+import { commuterBikes } from './commuter-bikes.js';
+import { caseLocation } from './baggage.js';
 
 function disableShadows(obj) {
   obj.traverse(c => { if (c.isMesh) c.castShadow = false; });
@@ -15,11 +17,6 @@ function disableShadows(obj) {
 // - Dining table candle lanterns that light & gently flicker at dusk/evening
 // - Staff commuter bicycles parked in the bike rack while cycling staff are on shift
 // - Vehicle headlights, ground light cones, taillights, brake lights, and spinning wheels
-
-const LUGGAGE_STATES = new Set([
-  'fromCurb', 'queue', 'deskOverflow', 'toDesk', 'desk', 'waitRoom',
-  'toCurb', 'waitShuttle', 'toShuttleDoor', 'boardingShuttle',
-]);
 
 function makeSoftDiscTexture() {
   const size = 64, pixels = new Uint8Array(size * size * 4);
@@ -173,12 +170,9 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
   const bellmanHome = bellmanCartMesh
     ? { x: bellmanCartMesh.position.x, y: bellmanCartMesh.position.y, z: bellmanCartMesh.position.z, ry: bellmanCartMesh.rotation.y }
     : { x: 5.87, y: 0.032, z: 1.36, ry: -0.15 };
-  const cartCase = disableShadows(makeModel('suitcase-6c392f', { width: 0.48 }));
-  const cartSpinner = disableShadows(makeModel('spinner-suitcase-1a55f1', { height: 0.58 }));
-  cartCase.position.set(5.85, 0.24, 1.38);
-  cartCase.rotation.y = 0.22;
+  const cartSpinner = disableShadows(makeModel('spinner-suitcase-1a55f1', { height: 0.68 }));
   cartSpinner.visible = false;
-  root.add(cartCase, cartSpinner);
+  root.add(cartSpinner);
 
   // 3. Suite resident luggage (shown when room is occupied) + rumpled linen indicator when dirty.
   const suiteCases = new Map();
@@ -307,16 +301,7 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
   });
   root.add(laundryGroup);
 
-  // 6. Staff commuter bicycles parked in the west staff rack when cycling staff are on shift.
-  const cyclistIds = ['chef', 'server-late', 'porter'];
-  const staffBikes = cyclistIds.map((id, i) => {
-    const bike = disableShadows(makeModel('city-bicycle-5b67d1', { height: 1.02 }));
-    bike.position.set(-17.12, -0.175, 1.78 + i * 0.62);
-    bike.rotation.y = Math.PI / 2;
-    bike.visible = false;
-    root.add(bike);
-    return { id, bike };
-  });
+  const updateBicycles=commuterBikes(root,makeModel);
 
   // 7. Evening illuminated garden bollards glow sprites & 1 instanced ground-pool mesh along the creek walk.
   const bollardPlacements = staticFurnishings.filter(p => p.id === 'illuminated-bollard-9af752');
@@ -348,9 +333,7 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
 
   // 8. Guest rolling luggage helper attached directly to agent root meshes.
   function syncAgentLuggage(agentObj, agent) {
-    const wantsLuggage =
-      agent.role === 'Guest' &&
-      (LUGGAGE_STATES.has(agent.state) || (agent.state === 'leftOnFoot' && !agent.room));
+    const wantsLuggage = caseLocation(agent)==='guest';
     let bag = agentObj.userData.luggage;
     if (!wantsLuggage) {
       if (bag) bag.visible = false;
@@ -372,7 +355,7 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
     }
   }
 
-  function update(snapshot, clock, nightFactor) {
+  function update(snapshot, clock, nightFactor, people) {
     if (!snapshot) return;
 
     // 1. Candle lanterns glow softly during evening Dinner + Bar service (17:00-23:00),
@@ -395,16 +378,22 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
     }
 
     // 2. Suite occupied luggage (moves right in front of the guest while packing for checkout) + dirty-room cue.
-    const packingByRoom = new Map();
+    const travellers = new Map();
+    let cartOwner, stored=0;
     for (const a of snapshot.agents || []) {
-      if (a.state === 'packing' && a.room) packingByRoom.set(a.room, a);
+      if(a.role==='Guest')travellers.set(a.id,a);
+      if(a.bellCart==='loaded')cartOwner=a.luggageFor;
     }
     for (const r of snapshot.rooms || []) {
       const bag = suiteCases.get(r.id);
       if (bag) {
-        bag.visible = r.status === 'occupied';
-        const packer = bag.visible ? packingByRoom.get(r.id) : null;
-        if (packer) {
+        const packer=travellers.get(r.guestId);
+        const location=caseLocation(packer,cartOwner);
+        bag.visible = r.status==='occupied' && (location==='desk' || location==='suite');
+        if(location==='desk'){
+          bag.position.set(4.60+.52*(stored%3),.032,-1.49+.6*Math.floor(stored/3));
+          bag.rotation.y=.1;stored++;
+        }else if (packer?.state==='packing') {
           const fx = Math.sin(packer.facing || 0);
           const fz = Math.cos(packer.facing || 0);
           bag.position.set(packer.x + fx * 0.44, 0.04, packer.z + fz * 0.44);
@@ -427,35 +416,28 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
     const activeAgents = snapshot.agents || [];
     let chef = null;
     let bellhop = null;
-    for (const { bike } of staffBikes) bike.visible = false;
+    updateBicycles(activeAgents,people);
     for (let i = 0; i < activeAgents.length; i++) {
       const a = activeAgents[i];
       if (!chef && a.role === 'Chef') chef = a;
       if (!bellhop && a.bellCart) bellhop = a;
-      for (let j = 0; j < staffBikes.length; j++) {
-        if (staffBikes[j].id === a.id) {
-          staffBikes[j].bike.visible = a.bikeParked ?? (a.state !== 'arrivingStaff' && a.state !== 'offShift');
-        }
-      }
     }
     if (bellhop && bellmanCartMesh) {
-      const fx = Math.sin(bellhop.facing || 0);
-      const fz = Math.cos(bellhop.facing || 0);
+      const heading=people?.get(bellhop.id)?.rotation.y ?? bellhop.facing;
+      const fx = Math.sin(heading);
+      const fz = Math.cos(heading);
       // Bellman cart half-length is 0.55 m; placing center 1.04 m ahead puts the rear push rail
       // at 0.49 m in front of the porter, right in his outstretched hands with full stride clearance.
       const cx = bellhop.x + fx * 1.04;
       const cz = bellhop.z + fz * 1.04;
       // Rotate cart lengthwise along walking heading so its narrow 0.68 m width glides cleanly through doors.
-      const cry = (bellhop.facing || 0) + Math.PI / 2;
+      const cry = heading + Math.PI / 2;
       bellmanCartMesh.position.set(cx, 0.032, cz);
       bellmanCartMesh.rotation.y = cry;
       const loaded = bellhop.bellCart === 'loaded';
-      cartCase.visible = loaded;
       cartSpinner.visible = loaded;
       if (loaded) {
-        cartCase.position.set(cx - fx * 0.14, 0.24, cz - fz * 0.14);
-        cartCase.rotation.y = cry + 0.15;
-        cartSpinner.position.set(cx + fx * 0.18, 0.22, cz + fz * 0.18);
+        cartSpinner.position.set(cx, 0.22, cz);
         cartSpinner.rotation.y = cry - 0.1;
       }
     } else {
@@ -463,9 +445,6 @@ export function createLivingProps(scene, makeModel, staticFurnishings = [], dyna
         bellmanCartMesh.position.set(bellmanHome.x, bellmanHome.y, bellmanHome.z);
         bellmanCartMesh.rotation.y = bellmanHome.ry;
       }
-      cartCase.visible = true;
-      cartCase.position.set(5.85, 0.24, 1.38);
-      cartCase.rotation.y = 0.22;
       cartSpinner.visible = false;
     }
     const skilletHot = chef?.state === 'cooking' && chef.workMethod === 'skillet';

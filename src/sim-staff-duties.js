@@ -1,7 +1,8 @@
 import { DAY, STEP, hold, minuteOfDay, send } from './sim-motion.js';
-import { posts } from './staff-roster.js';
+import { homeStation } from './staff-roster.js';
 import { barSeats, barServeStation } from './sim-behavior.js';
 import { stations, tables } from './layout.js';
+import { stationClaimed } from './sim-spatial.js';
 import { availableTable, diningRoomFull, serverStation } from './sim-dining-room.js';
 import { chooseWeightedAction, recordChosenDuty, updateMind } from './human-mind.js';
 
@@ -37,7 +38,7 @@ function servicePending(s, a) {
   }
   if (post === 'porter') {
     const supplyNear = s.supply && (['At loading dock', 'Receiving', 'Moving to pantry', 'Moving to laundry', 'In transit'].includes(s.supply.stage) || (s.supply.eta != null && s.supply.eta <= s.now + 2.5));
-    const shuttleActive = s.vehicles?.some(v => v.kind === 'shuttle' && (v.state === 'inbound' || v.state === 'boarding'));
+    const shuttleActive = s.vehicles?.some(v => v.kind === 'shuttle' && (v.drop>0 || v.boardingId));
     return Boolean(supplyNear || s.bellQueue?.length || a.bellJob || shuttleActive);
   }
   return false;
@@ -51,6 +52,10 @@ function shouldPreempt(s, a) {
   if (s.now >= a.shiftStart + a.profile.hours - 4) return true;
   if (s.employees?.some(e => e !== a && e.post === a.post && e.state === 'readyStaff')) return true;
   if (a.dutyTask?.table && !availableTable(s, a.dutyTask.table)) return true;
+  const partner=a.dutyTask?.partner;
+  if (partner && (partner.moving || !partner.duty || partner.task!=null ||
+      !['idle','onDutyTask','greetShuttle'].includes(partner.state) ||
+      (a.state==='onDutyTask' && Math.hypot(partner.x-a.x,partner.z-a.z)>3.8))) return true;
   if (a.dutyTask?.turndownRoom) {
     const room = s.rooms?.find(r => r.id === a.dutyTask.turndownRoom);
     const guest = room?.guestId && s.guests?.find(g => g.id === room.guestId);
@@ -123,14 +128,14 @@ function buildCandidates(s, a) {
       candidates.push(
         a.id === 'front-night'
           ? { key: 'lobby-plants', tag: 'greenery', station: 'lobbyPalm', minutes: 2.6, walk: 'Walking over to tend the lobby palm planters', work: 'Checking soil and misting the lobby palm planters' }
-          : { key: 'lobby-mat', tag: 'tidying', station: 'lobbyFront', minutes: 2.2, walk: 'Checking the front entrance', work: 'Straightening the entrance rug and greeting passing guests' },
+          : { key: 'lobby-mat', tag: 'tidying', station: 'lobbyFront', minutes: 2.2, walk: 'Checking the front entrance', work: 'Straightening the entrance rug and checking the lobby' },
         { key: 'lounge-tidy', tag: 'tidying', station: 'loungeAisle', minutes: 2.4, walk: 'Checking the reading lounge', work: 'Tidying magazines and cushions in the reading lounge' },
       );
     }
     const porter = s.staff?.porter;
     if (porter?.duty && !porter.moving && ['lobbyGreet', 'bellCart', 'deskSide'].includes(porter.station)) {
       candidates.push({
-        key: 'chat-porter', tag: 'social', priority: 1.35, station: 'reception', minutes: 1.8,
+        key: 'chat-porter', partner:porter, tag: 'social', priority: 1.35, station: 'reception', minutes: 1.8,
         walk: 'Chatting with ' + porter.name, work: 'Chatting with ' + porter.name + ' about incoming arrivals',
         workMethod: 'chat', pose: 'idle',
       });
@@ -149,7 +154,7 @@ function buildCandidates(s, a) {
     const server = s.staff?.server;
     if (server?.duty && !server.moving && ['dining', 'service', 'kitchenPass'].includes(server.station)) {
       candidates.push({
-        key: 'chat-server', tag: 'social', priority: 1.25, station: 'passShelf', minutes: 1.6,
+        key: 'chat-server', partner:server, tag: 'social', priority: 1.25, station: 'passShelf', minutes: 1.6,
         walk: 'Stepping to the pass to chat with ' + server.name, work: 'Discussing today’s menu specials with ' + server.name,
         workMethod: 'chat', pose: 'idle',
       });
@@ -163,7 +168,7 @@ function buildCandidates(s, a) {
       { key: 'buffet-tend', tag: 'tidying', station: 'buffetStation', minutes: 2.8, walk: 'Walking to tend the buffet counter', work: 'Folding cloth napkins and replenishing the buffet counter' },
       { key: 'buffet-tongs', tag: 'hospitality', station: 'buffetStation', minutes: 2.4, walk: 'Polishing buffet serviceware', work: 'Polishing serving tongs and arranging café trays' },
       { key: 'dining-notes', tag: 'organizing', station: 'dining', minutes: 2.4, walk: 'Checking table reservations', work: 'Reviewing table reservations and daily specials on notepad', workMethod: 'orderPad' },
-      { key: 'dining-entry', tag: 'hospitality', station: 'diningEntry', minutes: 2.0, walk: 'Stepping to the dining entrance', work: 'Welcoming passersby and scanning the vestibule for walk-ins', pose: 'idle' },
+      { key: 'dining-entry', tag: 'hospitality', station: 'diningEntry', minutes: 2.0, walk: 'Stepping to the dining entrance', work: 'Watching the dining room entrance for walk-ins', pose: 'idle' },
     );
     if (free.length) {
       const tbl = free[(a.dutySeq ?? 0) % free.length].id;
@@ -176,7 +181,7 @@ function buildCandidates(s, a) {
     const chef = s.staff?.chef;
     if (chef?.duty && !chef.moving && ['kitchen', 'prepBench', 'passShelf'].includes(chef.station)) {
       candidates.push({
-        key: 'chat-chef', tag: 'social', priority: 1.25, station: 'kitchenPass', minutes: 1.6,
+        key: 'chat-chef', partner:chef, tag: 'social', priority: 1.25, station: 'kitchenPass', minutes: 1.6,
         walk: 'Checking in with ' + chef.name + ' at the pass', work: 'Chatting with ' + chef.name + ' about today’s kitchen specials',
         workMethod: 'chat', pose: 'idle',
       });
@@ -239,15 +244,15 @@ function buildCandidates(s, a) {
 
   if (a.post === 'porter') {
     candidates.push(
-      { key: 'lobby-welcome', tag: 'hospitality', priority: 1.3, station: 'lobbyGreet', minutes: 2.8, walk: 'Heading to the front entrance', work: 'Welcoming arriving guests and holding the lobby entrance', pose: 'idle' },
+      { key: 'lobby-welcome', tag: 'hospitality', priority: 1.3, station: 'lobbyGreet', minutes: 2.8, walk: 'Heading to the front entrance', work: 'Standing by at the entrance for luggage requests', pose: 'idle' },
       { key: 'polish-bellcart', tag: 'tidying', priority: 1.15, station: 'bellCart', minutes: 2.6, walk: 'Walking to polish the bellman cart', work: 'Polishing the brass bellman cart and checking luggage tags' },
-      { key: 'receiving-audit', tag: 'organizing', station: 'receiving', minutes: 2.4, walk: 'Reviewing the receiving manifest', work: 'Auditing delivery receipts in the receiving ledger' },
+      { key: 'receiving-audit', tag: 'organizing', station: 'receivingLedger', minutes: 2.4, walk: 'Reviewing the receiving manifest', work: 'Auditing delivery receipts in the receiving ledger' },
       { key: 'west-strip', tag: 'outdoors', station: 'bikeRack', minutes: 2.2, walk: 'Stepping outside to check the west service path', work: 'Checking the west cycle rack and keeping the service strip tidy' },
     );
     const front = s.staff?.front;
     if (front?.duty && !front.moving && front.station === 'reception' && !s.deskQueue?.length) {
       candidates.push({
-        key: 'chat-front', tag: 'social', priority: 1.35, station: 'deskSide', minutes: 1.8,
+        key: 'chat-front', partner:front, tag: 'social', priority: 1.35, station: 'deskSide', minutes: 1.8,
         walk: 'Checking in with ' + front.name + ' at reception',
         work: 'Chatting with ' + front.name + ' about afternoon shuttle arrivals',
         workMethod: 'chat', pose: 'idle',
@@ -257,7 +262,7 @@ function buildCandidates(s, a) {
   }
 
   if (a.post === 'maint') {
-    const readyRoom = (s.rooms || []).find(r => r.status === 'ready');
+    const readyRoom = (s.rooms || []).find(r => r.status === 'ready' && !a.completedDuties?.['room-maint-'+r.id]);
     const cleanerBusyWasher = s.staff?.cleaner && ['washer', 'dryer'].includes(s.staff.cleaner.station || s.staff.cleaner.dest);
     const chefBusyCold = s.staff?.chef && (s.staff.chef.station === 'coldStore' || s.staff.chef.dest === 'coldStore');
     candidates.push(
@@ -296,7 +301,47 @@ function buildCandidates(s, a) {
 }
 
 function preferredHome(s, a) {
-  return a.post === 'server' ? serverStation(s, a) : posts[a.post].home;
+  return a.post === 'server' ? serverStation(s, a) : homeStation(s,a.post);
+}
+
+// Quiet work can occupy a long lull, while checks and conversations have a
+// finite frequency. A completed inspection stays done for the rest of a shift.
+const interval = {
+  'lobby-plants':DAY, 'lounge-tidy':130, 'lobby-mat':155, 'key-cabinet':80,
+  'bridge-check':250, 'bike-bolts':DAY, 'cold-seals':DAY, 'laundry-mech':DAY, 'lobby-lamps':230,
+  'utility-log':42, 'polish-bellcart':130, 'west-strip':160, 'receiving-audit':65,
+  'cold-check':65, 'dry-check':100, 'wine-cabinet':90, 'prep-citrus':55,
+  'lounge-cushions':80,'hall-check':60,'lobby-polish':105,'washer-wipe':120,
+};
+
+const quietWork = {
+  front:['Checking future bookings against room availability','Following up on reservation requests','Updating the desk log and preparing guest folios'],
+  porter:['Sorting parcels and labeling stored luggage','Checking upcoming transfers and guest requests','Reconciling inventory with delivery paperwork'],
+  maint:['Refurbishing spare door hardware at the bench','Servicing tools and replacing worn fittings','Testing spare thermostats at the workbench'],
+  chef:['Reviewing recipes and the next service plan','Arranging the range and cleaning cookware'],
+  cleaner:['Sorting linen by size and setting aside worn sheets','Preparing towel bundles for the next rooms'],
+  bar:['Checking the bar stock sheet and tallying sales','Polishing clean glassware and stocking the shelves'],
+  server:['Preparing cutlery rolls for the next service','Organizing trays and side plates'],
+};
+
+function availableDuties(s,a) {
+  const options=buildCandidates(s,a).filter(c=>{
+    if (!stations[c.station] || c.partner?.task!=null) return false;
+    if (['coldStore','dryStore'].includes(c.station) && stationClaimed(s,a,c.station)) return false;
+    const target=stations[c.station];
+    if (c.partner && Math.hypot(c.partner.x-target.x,c.partner.z-target.z)>3.8) return false;
+    const last=a.completedDuties?.[c.key];
+    const minimum=interval[c.key] ?? (c.tag==='social'?80:22);
+    return last==null || s.now-last>=minimum;
+  });
+  if(options.some(c=>c.key.startsWith('audit'))) return options;
+  const work=quietWork[a.post];
+  const index=(a.dutySeq??0)%work.length;
+  const station=a.post==='porter'?'receivingLedger':preferredHome(s,a);
+  options.push({key:'station-'+index,tag:'organizing',priority:a.needs?.fatigue>=65?1.15:.7,
+    station,minutes:a.post==='maint'?17:7,walk:'Returning to the '+a.role.toLowerCase()+' station',
+    work:work[index],workMethod:a.post==='maint'?'wrench':null});
+  return options;
 }
 
 export function abortStaffDuty(s, a) {
@@ -343,11 +388,12 @@ export function advanceStaffDuties(s, a) {
     if (a.remaining > 1e-6) return;
 
     const day = Math.floor(s.now / DAY);
+    (a.completedDuties??={})[duty.key]=s.now;
     if (duty.turndownRoom) {
       const room = s.rooms?.find(r => r.id === duty.turndownRoom);
       if (room) room.turndownDay = day;
     }
-    if (a.id === 'front-night' && minuteOfDay(s.now) < 22 && a.nightAuditDay !== day) {
+    if (duty.key.startsWith('audit')) {
       if (duty.completeAudit) {
         a.nightAuditDay = day;
         a.nightAuditStep = 0;
@@ -381,10 +427,12 @@ export function advanceStaffDuties(s, a) {
   if (!isNightAuditWindow && (a.restlessness ?? 0) < 1.0) return;
 
   const day = Math.floor(s.now / DAY);
-  const candidates = buildCandidates(s, a).filter(c => stations[c.station]);
+  const candidates = availableDuties(s,a);
   const duty = chooseWeightedAction(a, candidates, day, a.dutySeq ?? 0);
   if (!duty) return;
   recordChosenDuty(a, duty.key);
+  // Even a short conversation interrupted by a customer counts as a visit.
+  if (duty.partner) (a.completedDuties??={})[duty.key]=s.now;
   a.dutyTask = duty;
   if (a.station === duty.station) {
     a.workMethod = duty.workMethod ?? null;

@@ -1,14 +1,20 @@
 import { DAY, minuteOfDay } from './sim-motion.js';
+import { isReceivingBusyForChef } from './sim-spatial.js';
 
 export const posts = {
   front: {role:'Receptionist',model:'front-desk-receptionist',home:'reception',handover:'receptionBack',wage:24},
-  cleaner: {role:'Housekeeper',model:'housekeeping-attendant',home:'laundry',handover:'laundryDoor',wage:21},
+  cleaner: {role:'Housekeeper',model:'housekeeping-attendant',home:'laundry',handover:'laundryBriefing',wage:21},
   chef: {role:'Chef',model:'artisan-chef',home:'kitchen',handover:'kitchenAisle',wage:28},
-  server: {role:'Server',model:'formal-dining-waiter',home:'service',handover:'kitchenPass',wage:21},
+  server: {role:'Server',model:'formal-dining-waiter',home:'service',handover:'serverBriefing',wage:21},
   bar: {role:'Bartender',model:'lounge-mixologist-bartender',home:'bar',handover:'barServe',wage:23},
-  porter: {role:'Porter',model:'hotel-bellhop-porter',home:'receiving',handover:'kitchenExit',wage:20},
-  maint: {role:'Maintenance',model:'facility-maintenance-tech',home:'utilityBench',handover:'laundryDoor',wage:25},
+  porter: {role:'Porter',model:'hotel-bellhop-porter',home:'receiving',handover:'porterBriefing',wage:20},
+  maint: {role:'Maintenance',model:'facility-maintenance-tech',home:'utilityBench',handover:'laundryBriefing',wage:25},
 };
+
+export function homeStation(s,post) {
+  if (post==='porter' && isReceivingBusyForChef(s)) return 'receivingLedger';
+  return posts[post].home;
+}
 
 // Times from shift start place the meal between normal service peaks.
 // Employees bring food from home; their lunch does not consume a guest ticket.
@@ -55,17 +61,32 @@ export function offsiteLife(profile, now, lastLeft) {
   const start = shiftAt(now,profile) + DAY;
   const commuteStart=start-profile.early-profile.travelMinutes;
   const travel = {Walk:'Walking', Cycle:'Cycling', Bus:'Riding the bus'}[profile.commute];
-  if (now>=commuteStart) return {phase:'Commuting',location:profile.neighborhood,activity:travel+' to Juniper House'};
-  if (lastLeft!==null && now<lastLeft+profile.travelMinutes) {
-    return {phase:'Commuting',location:profile.neighborhood,activity:travel+' home to '+profile.neighborhood};
+  const location=profile.neighborhood;
+  const trip=profile.workplace ?? 'Juniper House';
+  if (now>=commuteStart) return {phase:'Commuting',location,activity:travel+' to '+trip,active:profile.commute!=='Bus',intent:'Reach work before the handover'};
+  const arrived=(lastLeft ?? start-DAY+profile.hours)+profile.travelMinutes;
+  if (now<arrived && now>=arrived-profile.travelMinutes) {
+    return {phase:'Commuting',location,activity:travel+' home to '+location,active:profile.commute!=='Bus',intent:'Get home and unwind'};
   }
+  const home={phase:'At home',location};
   const local=minuteOfDay(now);
-  const sinceBed=(local-profile.sleepAt+DAY)%DAY;
-  const wake=commuteStart-45;
-  if (now>=wake) return {phase:'At home',location:profile.neighborhood,activity:'Getting ready for work and packing a bag'};
-  if (sinceBed<450) return {phase:'Sleeping',location:profile.neighborhood,activity:'Sleeping at home'};
-  if (local>=1090 && local<1165) return {phase:'At home',location:profile.neighborhood,activity:'Making dinner at home'};
-  if (local>=725 && local<770) return {phase:'At home',location:profile.neighborhood,activity:'Having lunch at home'};
-  const free=(local+profile.start)%210;
-  return {phase:'Off duty',location:profile.neighborhood,activity:free<85 ? profile.leisure[0].toUpperCase()+profile.leisure.slice(1) : 'Spending time at home'};
+  const mealStart=commuteStart-50;
+  const sinceBed=minuteOfDay(local-profile.sleepAt);
+  if (now>=mealStart+25) return {...home,activity:profile.meal?'Packing food and changing for work':'Changing and packing a work bag',intent:'Leave on time'};
+  if (now>=mealStart) return {...home,activity:local<600?'Having breakfast and coffee':'Having a light meal before work',meal:true,intent:'Eat before the commute'};
+  if (sinceBed<450) return {phase:'Sleeping',location,activity:'Sleeping at home',asleep:true,intent:'Rest before work'};
+  if (now>=arrived && now<arrived+22) {
+    const late=profile.end>=1260 || profile.id==='front-night';
+    return {...home,activity:late?'Having a light meal after work':'Changing and having a cold drink after work',
+      water:true,meal:late,rest:true,intent:'Recover after the shift'};
+  }
+  if (local>=1090 && local<1120) return {...home,activity:'Having dinner at home',meal:true,intent:'Eat dinner'};
+  if (local>=725 && local<755 && minuteOfDay(mealStart)>=850) return {...home,activity:'Having lunch at home',meal:true,intent:'Eat lunch'};
+  if (sinceBed<478 && profile.start>=600) return {...home,activity:'Having breakfast and tea',meal:true,intent:'Start the day'};
+  // One personal outing or hobby per day, placed in the longer free period.
+  const freeStart=profile.start<600 ? arrived+32 : profile.sleepAt+495;
+  const free=minuteOfDay(now-freeStart);
+  if (free<85) return {phase:'Off duty',location,activity:profile.leisure[0].toUpperCase()+profile.leisure.slice(1),intent:'Make time for '+profile.leisure};
+  const tea=(free>95 && free<110) || (free>235 && free<250) || (local>=1245 && local<1260);
+  return {...home,activity:tea?'Taking a tea break':'Spending time at home',water:tea,intent:'Relax at home'};
 }

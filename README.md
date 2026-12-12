@@ -4,7 +4,7 @@ Juniper House is a playable, eight-room hotel simulated in Three.js. It opens at
 
 ## Run locally
 
-Use Node 24 and a desktop browser with WebGL 2. From the hotel checkout run `npm ci`, then `npm run dev` and open the local address printed by Vite. To serve a production build, run `npm run build` followed by `npm run preview`. The bundle includes its models, fonts and geometry and can be served under a subdirectory.
+Use Node 24 and a desktop browser with WebGL 2. From the hotel checkout run `npm ci`, then `npm run dev` and open the local address printed by Vite. To serve a production build, run `npm run build` followed by `npm run preview`. The bundle includes its models and geometry, uses the system sans-serif font and can be served under a subdirectory.
 
 ## Operate the hotel
 
@@ -12,20 +12,25 @@ Use Node 24 and a desktop browser with WebGL 2. From the hotel checkout run `npm
 - Click and drag with one finger to pan. Slide two fingers sideways to rotate or vertically to zoom. Right-drag to rotate and tilt, or pinch, Ctrl-scroll or use the zoom buttons to change scale. Use the arrow keys to pan. Open **View** for camera presets, zoom and map labels. Click a person for their current task. Click a room on the floor or in the register to inspect its guest, status and folio.
 - Press **Space** to pause or resume. Press **1**, **2** or **3** for **1×**, **2×** or **4×** speed. You can choose a speed while paused. Select the clock to change speed, advance fifteen minutes or jump to a shift. A paused shift can still be advanced and inspected. The simulation pauses while the tab is hidden.
 - Use **Operations** to dispatch a room-service ticket or order a pantry delivery. The kitchen reserves portions, the chef prepares tickets, and a server carries each meal to its guest. The bar prepares drinks. Residents charge purchases to their room. Walk-in diners pay at the end of their visit.
+- Under **Operations → People and shifts**, choose a person to follow their current goal, needs and activity. Higher readings indicate a stronger need. **Past 24 hours** lists the most recent activity first. The camera follows the person while they are on the property. Off-site plans appear in the record. Departed guests stay in the list for a day.
 - Follow the shuttle, guest queue, room assignment, overnight stay, checkout and return journey. Vacated rooms need linen, cleaning and inspection before the front desk can sell them again. The porter receives stock at the loading dock. Laundry returns folded sets to the linen supply.
-- Use **Finance** to change the nightly quote for new bookings. Existing guests retain their quoted rate. The midnight audit posts occupied room nights, payroll and overhead. Ingredient use affects operating profit, a supplier delivery spends cash, and folio settlement moves receivables into cash. Opening folios come from the preceding night.
+- Use **Finance** to change the nightly quote for new bookings. Existing guests retain their quoted rate. The midnight audit posts occupied room nights, payroll and overhead. Ingredient use and spoilage affect profit, supplier payments spend cash, and folio settlement moves receivables into cash. Opening folios come from the preceding night. **Commitments and stock** shows cash after unpaid wages, bills and orders. Negative cash incurs daily overdraft interest at an illustrative annual rate of 12%.
 
 | Service | Local hotel time |
 | --- | --- |
 | Breakfast | 07:00–10:00 |
+| Morning café | 10:00–12:00 |
 | Lunch | 12:00–14:00 |
+| Afternoon tea | 14:00–17:30 |
 | Dinner | 18:00–21:00 |
 | Bar | 17:00–23:00 |
 | Room delivery | 07:00–21:30 |
 
 An occupied room belongs to its registered traveler throughout their stay. Business guests leave for client calls, conferences and project visits. Leisure guests take walking tours, browse the market or visit the museum. Their itineraries change on later days and adapt to short arrival evenings and checkout mornings. Guests walk through the lobby onto the town pavement, spend time off the property, and return to eat, read or settle in for the night. The Rooms panel reports each guest’s plans and expected return. Outings also appear in the shift journal.
 
-Each occupied room represents one registered traveler. The default run uses repeatable arrivals and guest preferences, and new bookings respond to vacancy and the nightly quote. Prices are illustrative US dollars. Food uses a common pantry unit and the shift roster represents staffed positions with relief.
+Each occupied room represents one registered traveler. The default run uses repeatable arrivals and guest preferences, and new bookings respond to vacancy, reputation and the nightly quote. Prices are illustrative US dollars. Dated food lots are tracked by ingredient, with four units per portion. The model keeps the staff and regular drivers on daily rotas and gives the 20 neighborhood diners routines between visits.
+
+The game advances in six-second steps. Between steps it interpolates travel along measured routes, allows room to pass and keeps contact points at handoffs. The WebGL scene covers the hotel, grounds and approach roads. Travel beyond the scene uses timed itineraries. Needs are gameplay values, and the one-time travelers' onward journeys are estimates. The simulation does not render the wider town or solve collisions between every moving object.
 
 ## Study a guest behavior
 

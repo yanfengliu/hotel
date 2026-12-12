@@ -1,7 +1,7 @@
 import { STEP, hold, note, send } from './sim-motion.js';
 import { recordExperience } from './sim-economics.js';
 import { stations } from './layout.js';
-import { isReceivingBusyForChef } from './sim-spatial.js';
+import { homeStation } from './staff-roster.js';
 
 export const BELLHOP_STATES = new Set([
   'toBellCart', 'loadingBellCart', 'pushBellCart', 'deliverLuggage', 'returnBellCart',
@@ -28,6 +28,19 @@ function busyEndingSoon(s, porter) {
   return false;
 }
 
+function releaseBags(s,job) {
+  const guest=s.guests.find(g=>g.id===job.guestId);
+  if (guest) guest.luggage='self';
+}
+
+// A porter can be away on desk relief for longer than a luggage promise.
+// Release unclaimed bags even while the porter is unavailable.
+export function expireBellJobs(s) {
+  while (s.bellQueue?.length && s.now-s.bellQueue[0].createdAt>=12) {
+    releaseBags(s,s.bellQueue.shift());
+  }
+}
+
 export function advanceBellhop(s, porter) {
   if (!s.bellQueue || !porter.duty || porter.moving || s.deskCover === porter) return false;
 
@@ -38,9 +51,10 @@ export function advanceBellhop(s, porter) {
       case 'toBellCart':
         // Safe to cancel before touching the cart if a supplier van just docked.
         if (deliveryApproaching(s)) {
+          releaseBags(s,job);
           porter.bellJob = null;
           porter.bellCart = null;
-          send(porter, 'receiving', 'returnStaff', 'Heading back to meet the delivery van');
+          send(porter, homeStation(s,'porter'), 'returnStaff', 'Heading back to meet the delivery van');
           return true;
         }
         hold(porter, 'loadingBellCart', 'Loading ' + job.guestName + '’s luggage onto the bellman cart', 0.6, 'work');
@@ -54,6 +68,7 @@ export function advanceBellhop(s, porter) {
         return true;
 
       case 'pushBellCart':
+        if (s.guests.some(g=>g.id===job.guestId && g.moving)) return true;
         hold(porter, 'deliverLuggage', 'Delivering luggage to ' + job.guestName + ' at room ' + job.roomId, 1.0, 'work');
         return true;
 
@@ -61,6 +76,7 @@ export function advanceBellhop(s, porter) {
         porter.remaining -= STEP;
         if (porter.remaining > 1e-6) return true;
         porter.bellCart = 'empty';
+        for (const guest of s.guests) if (guest.id===job.guestId) guest.luggage='delivered';
         if (s.economics) recordExperience(s, 4.9);
         note(s, 'frontdesk', porter.name + ' delivered luggage to room ' + job.roomId);
         send(porter, 'bellCart', 'returnBellCart', 'Returning the bellman cart to the lobby', 'carry');
@@ -70,9 +86,9 @@ export function advanceBellhop(s, porter) {
         porter.bellJob = null;
         porter.bellCart = null;
         if (deliveryApproaching(s) || busyEndingSoon(s, porter) || receptionNeedsCoverSoon(s, porter)) {
-          send(porter, isReceivingBusyForChef(s) ? 'receivingLedger' : 'receiving', 'returnStaff', 'Returning to the receiving bay');
+          send(porter, homeStation(s,'porter'), 'returnStaff', 'Returning to the receiving bay');
         } else {
-          send(porter, isReceivingBusyForChef(s) ? 'receivingLedger' : 'receiving', 'returnStaff', 'Parking the bellman cart and returning to receiving');
+          send(porter, homeStation(s,'porter'), 'returnStaff', 'Parking the bellman cart and returning to receiving');
         }
         return true;
     }
@@ -81,7 +97,7 @@ export function advanceBellhop(s, porter) {
   // Active curb/lobby shuttle greeting (instantly interruptible for deliveries or desk cover).
   if (porter.state === 'toLobbyGreet' || porter.state === 'greetShuttle') {
     if (deliveryApproaching(s) || busyEndingSoon(s, porter) || receptionNeedsCoverSoon(s, porter)) {
-      send(porter, isReceivingBusyForChef(s) ? 'receivingLedger' : 'receiving', 'returnStaff', 'Returning to receiving');
+      send(porter, homeStation(s,'porter'), 'returnStaff', 'Returning to receiving');
       return true;
     }
     if (porter.state === 'toLobbyGreet') {
@@ -94,7 +110,7 @@ export function advanceBellhop(s, porter) {
     // If a newly checked-in guest already queued luggage, go right to the bellman cart from the lobby!
     const nextJob = claimBellJob(s, porter);
     if (nextJob) return true;
-    send(porter, isReceivingBusyForChef(s) ? 'receivingLedger' : 'receiving', 'returnStaff', 'Returning to the receiving bay');
+    send(porter, homeStation(s,'porter'), 'returnStaff', 'Returning to the receiving bay');
     return true;
   }
 
@@ -105,7 +121,7 @@ export function advanceBellhop(s, porter) {
   if (claimBellJob(s, porter)) return true;
 
   // Priority 2: meet the arriving/boarding hotel shuttle at the front entrance.
-  const shuttleActive = s.vehicles?.some(v => v.kind === 'shuttle' && (v.state === 'inbound' || v.state === 'boarding'));
+  const shuttleActive = s.vehicles?.some(v => v.kind === 'shuttle' && (v.drop>0 || v.boardingId));
   const guestsAtCurb = s.guests?.some(g => !g.left && (g.state === 'fromCurb' || g.state === 'waitShuttle'));
   if ((shuttleActive || guestsAtCurb) && stations.lobbyGreet && (porter.lastGreetAt == null || s.now - porter.lastGreetAt > 18)) {
     send(porter, 'lobbyGreet', 'toLobbyGreet', 'Walking to the entrance to welcome shuttle guests');
@@ -117,13 +133,16 @@ export function advanceBellhop(s, porter) {
 
 function claimBellJob(s, porter) {
   if (!stations.bellCart || !s.bellQueue?.length) return false;
-  // Drop stale jobs older than 12 minutes or whose room is no longer occupied by that guest.
   while (s.bellQueue.length) {
     const job = s.bellQueue.shift();
-    if (s.now - job.createdAt > 12) continue;
+    const guest=s.guests.find(g=>g.id===job.guestId);
+    if (!guest || guest.left) continue;
     const room = s.rooms?.find(r => r.id === job.roomId);
-    if (!room || room.status !== 'occupied' || room.guestId !== job.guestId) continue;
-    if (!stations['room' + job.roomId + 'Door']) continue;
+    if (!room || room.status!=='occupied' || room.guestId!==job.guestId || !stations['room'+job.roomId+'Door']) {
+      releaseBags(s,job);
+      continue;
+    }
+    guest.luggage='delivery';
     porter.bellJob = job;
     send(porter, 'bellCart', 'toBellCart', 'Fetching the bellman cart for room ' + job.roomId);
     return true;

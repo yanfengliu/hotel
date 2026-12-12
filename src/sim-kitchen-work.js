@@ -1,8 +1,9 @@
 import { dishes } from './dining-menu.js';
 import { advanceBatch } from './sim-kitchen-batches.js';
 import { STEP, send, hold, post } from './sim-motion.js';
-import { storeDetails, pickIngredients, recordKitchen } from './sim-kitchen.js';
+import { storeDetails, pickIngredients, recordKitchen, replaceExpiredParts } from './sim-kitchen.js';
 import { barSeats, barServeStation } from './sim-behavior.js';
+import { stationClaimed } from './sim-spatial.js';
 
 const preparation = {
   croissant:['Grinding coffee and setting out the croissant','Warming the croissant'],
@@ -32,7 +33,7 @@ function crateWork(s,worker) {
     hold(worker,'sortCrate',lot.store==='cold'?'Checking chilled ingredients and use-first dates':'Opening the dry case and checking labels',.8,'work');
   } else if(worker.state==='sortCrate') {
     worker.remaining-=STEP;
-    if(worker.remaining>1e-6)return true;
+    if(worker.remaining>1e-6 || stationClaimed(s,worker,info.station))return true;
     lot.location='carried';
     send(worker,info.station,'shelveCrate','Carrying ingredients to the '+info.name.toLowerCase(),'carry');
   } else if(worker.state==='shelveCrate') {
@@ -41,6 +42,7 @@ function crateWork(s,worker) {
     worker.remaining-=STEP;
     if(worker.remaining>1e-6)return true;
     lot.location='stored';worker.crate=null;
+    s.kitchen.nextExpiry=Math.min(s.kitchen.nextExpiry,lot.expiresAt);
     recordKitchen(s,worker,'stored','Stored dated ingredients in the '+info.name.toLowerCase(),{lot});
     hold(worker,'idle','Checking the kitchen ticket rail',0);
   }
@@ -53,10 +55,17 @@ export function nextPassPlace(orders) {
   return [0,1].find(i=>!inUse.has(i));
 }
 
-function fetchNext(worker,order,isBar) {
+function fetchNext(s,worker,order,isBar) {
   const next=order.reservation.find(part=>!part.picked);
   if(next) {
     const info=storeDetails[next.store];
+    if(stationClaimed(s,worker,info.station)){
+      // Wait at our own bench, releasing any previous shelf. Otherwise
+      // two recipes with opposite picking orders can block one another.
+      const wait='Waiting for space at the '+info.name.toLowerCase();
+      if(worker.state!=='waitForStore')send(worker,isBar?'bar':'prepBench','waitForStore',wait,order.reservation.some(p=>p.picked)?'carry':'walk');
+      return;
+    }
     send(worker,info.station,'fetchIngredient','Collecting ingredients from the '+info.name.toLowerCase(),order.reservation.some(p=>p.picked)?'carry':'walk');
   } else {
     send(worker,isBar?'bar':'prepBench','prepareDish','Taking ingredients to the '+(isBar?'bar':'prep bench'),'carry');
@@ -71,7 +80,12 @@ export function advanceCook(s,worker,isBar,menu,serve) {
     if(advanceBatch(s,worker,s.orders.some(o=>o.status==='Ordered' && o.kind!=='Bar')))return;
   }
   if(worker.state==='idle') {
-    const order=s.orders.find(o=>o.status==='Ordered' && (o.kind==='Bar')===isBar);
+    const order=s.orders.find(o=>{
+      if(o.status!=='Ordered' || (o.kind==='Bar')!==isBar)return false;
+      if(replaceExpiredParts(s,o))return true;
+      s.kitchen.shortage=true;
+      return false;
+    });
     if(!order) {
       if(!isBar && worker.station!=='kitchen') send(worker,'kitchen','returnStaff',worker.station==='passShelf'?'Returning from the plating pass':'Returning to the kitchen range');
       return;
@@ -87,7 +101,7 @@ export function advanceCook(s,worker,isBar,menu,serve) {
     worker.task=order.id;
     order.status=isBar?'Mixing':'Preparing';
     order.readyAt=Math.max(s.now+1.4, (order.seatedAt ?? s.now)+menu[order.kind].prep);
-    fetchNext(worker,order,isBar);
+    fetchNext(s,worker,order,isBar);
     return;
   }
   if(!worker.task)return;
@@ -95,15 +109,23 @@ export function advanceCook(s,worker,isBar,menu,serve) {
   if(!order)return;
   const [prep,finish]=preparation[order.dish];
   switch(worker.state) {
+    case 'waitForStore':
+      fetchNext(s,worker,order,isBar);
+      break;
     case 'fetchIngredient': {
       const store=order.reservation.find(p=>!p.picked).store;
+      if(!replaceExpiredParts(s,order)){
+        order.status='Ordered';worker.task=null;s.kitchen.shortage=true;
+        hold(worker,'idle','Awaiting fresh stock for the ticket',0);
+        break;
+      }
       pickIngredients(s,worker,order,store);
       hold(worker,'gatherIngredient','Measuring ingredients for '+dishes[order.dish].name,.25,'work');
       break;
     }
     case 'gatherIngredient':
       worker.remaining-=STEP;
-      if(worker.remaining<=1e-6)fetchNext(worker,order,isBar);
+      if(worker.remaining<=1e-6)fetchNext(s,worker,order,isBar);
       break;
     case 'prepareDish': {
       if(order.reservation.some(r=>!r.picked) || order.consumed)throw new Error('Incomplete or duplicated recipe');

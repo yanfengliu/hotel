@@ -8,23 +8,15 @@ import { stations } from './layout.js';
 export const diningWaitSlots = ['diningWait1', 'diningWait2', 'diningWait3'];
 export const deskOverflowSlots = ['deskOverflow1', 'deskOverflow2'];
 
-const DOOR_PINCHES = [
-  { x: 0, z: 7.55, r: 1.05 },       // front entrance
-  { x: 0, z: -2.55, r: 0.95 },      // lobby-to-hallway
-  { x: -11.3, z: -2.55, r: 0.95 },  // service hall door
-  { x: 9.28, z: -2.55, r: 0.95 },   // laundry door
-  { x: -16.0, z: -1.2, r: 0.95 },   // loading dock door
-  { x: -11.3, z: 0.58, r: 0.90 },   // kitchen pass
-  { x: -4.1, z: 3.88, r: 0.80 },    // dining entry
-  { x: -18.1, z: -1.2, r: 0.90 },   // loading dock handoff
-  { x: -14.88, z: -0.26, r: 0.55 }, // receiving bench handoff
-  { x: -11.53, z: -0.30, r: 0.65 }, // pass pickup handoff
-  { x: 0.70, z: 11.10, r: 0.75 },   // shuttle door boarding
+// Usable half-width after allowing for a shoulder and jamb. Unlike a forced
+// centre line, these limits let people pass in the wider glazed openings.
+const openings = [
+  [0,7.55,.57], [0,-2.55,.41], [-11.3,-2.55,.39], [9.28,-2.55,.40],
+  [-11.3,.58,.35], [-16,-1.2,.35,true], [-4.1,3.88,.60,true],
 ];
-for (let i = 0; i < 8; i++) {
-  const rx = -14 + i * 4;
-  DOOR_PINCHES.push({ x: rx - 0.72, z: -5.15, r: 0.95 }); // suite doorway
-  DOOR_PINCHES.push({ x: rx + 0.96, z: -6.85, r: 0.75 }); // en-suite doorway
+for (let i=0;i<8;i++){
+  const rx=-14+i*4;
+  openings.push([rx-.72,-5.15,.28],[rx+.96,-6.85,.105,true]);
 }
 
 const smootherstep = (x, a, b) => {
@@ -44,71 +36,98 @@ export function releaseWaitSlot(actor, field) {
   if (actor) actor[field] = null;
 }
 
-// Compute a gentle right-hand lateral passing offset for moving agents when
-// another awake agent is close ahead. Stationary agents remain on their exact
-// calibrated furniture/contact marks; doorway pinch points smoothly damp to 0.
+export function stationClaimed(s,worker,station){
+  return s.employees?.some(other=>other!==worker && other.onSite &&
+    (other.station===station || (other.moving && other.dest===station)));
+}
+
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+function limitStep(a,dx,dz){
+  // Respect the line of each opening through the full depth of the frame.
+  for(const [x,z,half,vertical] of openings){
+    const across=vertical ? a.z-z : a.x-x;
+    const through=Math.abs(vertical ? a.x-x : a.z-z);
+    if(through>.82 || Math.abs(across)>.91)continue;
+    const shift=vertical ? dz : dx;
+    const allowed=clamp(shift,Math.min(0,-half-across),Math.max(0,half-across));
+    const eased=allowed+(shift-allowed)*smootherstep(through,.35,.82);
+    if(vertical)dz=eased;else dx=eased;
+  }
+  if(a.z<-17.8 && a.z>-26 && Math.abs(a.x-9.5)<.6)dx=clamp(dx,-.27,.27);
+  if(Math.abs(a.z+3.9)<.7)dz=clamp(dz,-4.62-a.z,-3.18-a.z);
+  // The hot line and the prep bench flank the through aisle. Leave room for
+  // shoulders against both counters, including when passing the refrigerator.
+  if(a.x>-15.65 && a.x<-11.67 && a.z>=-1.21 && a.z<=-.47)dz=clamp(dz,-1.28-a.z,-.43-a.z);
+  if(a.z>10.35 && a.z<11.11)dz=Math.min(dz,11.12-a.z);
+  a.x+=dx;a.z+=dz;
+}
+
+// Solve for a sideways step perpendicular to the relative direction of travel.
+// Two walkers share the deflection. Someone walking past a working cook must
+// instead provide all of the clearance. Seated and working contacts stay fixed.
 export function applyPersonalSpace(agents) {
-  const offsets = new Map();
-  for (let i = 0; i < agents.length; i++) {
-    const a = agents[i];
-    if (!a.moving || a.pose === 'sleep' || a.pose === 'sit') continue;
-    // Stay centered on the narrow wooden creek bridge and near doorway pinch points.
-    if (Math.abs(a.x - 9.5) < 1.2 && a.z < -17.6 && a.z > -26.2) continue;
-    let pinch = 1;
-    for (const d of DOOR_PINCHES) {
-      const dist = Math.hypot(a.x - d.x, a.z - d.z);
-      if (dist < d.r) pinch = Math.min(pinch, smootherstep(dist, d.r * 0.45, d.r));
+  const offsets=[];
+  for(let i=0;i<agents.length;i++){
+    const a=agents[i];
+    if(!a.moving || a.pose==='sleep' || a.pose==='sit')continue;
+    const fx=Math.sin(a.facing||0),fz=Math.cos(a.facing||0);
+    let ox=0,oz=0;
+    for(const b of agents){
+      if(b===a || b.pose==='sleep')continue;
+      const x=b.x-a.x,z=b.z-a.z;
+      if(x*x+z*z>=2.56)continue;
+      let vx=fx, vz=fz;
+      if(b.moving){
+        vx-=Math.sin(b.facing||0);vz-=Math.cos(b.facing||0);
+        if(vx*vx+vz*vz<.12){
+          // Travelling in the same direction. Split around the centre line
+          // consistently even when a faster follower overtakes.
+          const sign=a.id<b.id?1:-1;
+          vx=fx*sign;vz=fz*sign;
+        }
+      }
+      const length=Math.hypot(vx,vz);
+      const rx=-vz/length,rz=vx/length;
+      const across=x*rx+z*rz;
+      const clearance=(b.pose==='sit'?.55:.6)-Math.abs(across);
+      if(clearance<=0)continue;
+      const along=Math.abs(x*rz-z*rx);
+      const weight=1-smootherstep(along,.36,1.58);
+      let shift=(across>.025?-1:1)*weight*(b.moving?.5:1)*clearance;
+      // At a handover, two colleagues may flank a turn. Take the open
+      // side of the person straight ahead instead of stepping into the other.
+      if(!b.moving && Math.abs(across)<.08 && agents.some(c=>c!==a && c!==b &&
+        Math.hypot(c.x-a.x-rx*shift,c.z-a.z-rz*shift)<.5))shift=-shift;
+      // A fridge door and a hot range leave no gap behind the worker.
+      if(!b.moving && (b.station==='coldStore' || b.station==='kitchen') && Math.abs(rz)>.8){
+        const gap=(b.z-a.z+.58)/rz;
+        shift=weight*clamp(rz>0?Math.max(0,gap):Math.min(0,gap),-.60,.60);
+      }
+      ox+=rx*shift;oz+=rz*shift;
     }
-    if (pinch <= 0.02) continue;
-
-    const fx = Math.sin(a.facing || 0);
-    const fz = Math.cos(a.facing || 0);
-    // Right-hand side vector in Three.js (+Y up, forward = (sin, cos)) is (-cos, sin).
-    const rx = -fz;
-    const rz = fx;
-
-    let shift = 0;
-    for (let j = 0; j < agents.length; j++) {
-      if (i === j) continue;
-      const b = agents[j];
-      if (b.pose === 'sleep' || b.pose === 'sit') continue;
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist >= 1.55) continue;
-      // Hold the passing lane through the crossing, even at the instant the
-      // two projected positions coincide. Ease back after the shoulders clear.
-      const along = dx * fx + dz * fz;
-      if (along <= -1.35) continue;
-      const across = dx * rx + dz * rz;
-      // If the other person is already well off to one side, no shift needed.
-      if (Math.abs(across) > 0.72) continue;
-      const proximity = (1 - smootherstep(dist, 0.35, 1.55)) *
-        (1 - smootherstep(Math.abs(across), 0.4, 0.72)) * smootherstep(along, -1.35, -0.35);
-      // Prefer right-hand passing unless the obstacle is clearly sitting on our right.
-      const dir = b.moving ? 1 : (across > 0.06 ? -1 : 1);
-      shift += dir * proximity * 0.24;
-    }
-
-    // Clamp inside safe half-corridor budget (<= 0.24 m keeps >= 0.30 m fixture clearance).
-    shift = Math.max(-0.24, Math.min(0.24, shift)) * pinch;
-    if (Math.abs(shift) > 0.002) offsets.set(a.id, { dx: rx * shift, dz: rz * shift });
-  }
-
-  for (const a of agents) {
-    const off = offsets.get(a.id);
-    if (!off) continue;
-    // Never push an agent outside interior walls or off sidewalks.
-    const nx = a.x + off.dx;
-    const nz = a.z + off.dz;
-    if (Math.abs(a.z + 3.9) < 0.7 && (nz < -4.65 || nz > -3.15)) {
-      a.x = nx;
-      a.z = Math.max(-4.55, Math.min(-3.25, nz));
-    } else {
-      a.x = nx;
-      a.z = nz;
+    const size=Math.hypot(ox,oz);
+    if(size>.001){
+      // Loaded hands stay on the actual handoff mark. Walk into a passing
+      // lane over the first stride and return to the route on approach.
+      const start=stations[a.fromStation],end=stations[a.destination];
+      const distance=p=>p?Math.hypot(a.x-p.x,a.z-p.z):Infinity;
+      const scale=Math.min(1,.60/size)*smootherstep(Math.min(distance(start),distance(end)),0,.50);
+      offsets.push([a,ox*scale,oz*scale]);
     }
   }
+  for(const [a,x,z] of offsets)limitStep(a,x,z);
+}
+
+// A person in a private room, the laundry or the service kitchen doesn't
+// catch someone's eye through a wall. Deliberate doorway handoffs are separate.
+function space({x,z}){
+  if(x < -16 || x>16 || z>7.55 || z<-12)return 'outside';
+  if(z<-5.15)return Math.floor((x+16)/4);
+  if(z<-2.55)return 'hall';
+  if(x>8.4 && z<.81)return 'laundry';
+  if(x<-10.25 && z<.58)return 'kitchen';
+  if(x<-4.1)return 'dining';
+  return 'lobby';
 }
 
 // Determine a natural face-to-face gaze target during real social interactions.
@@ -179,7 +198,7 @@ export function computeSocialGaze(agents) {
       for (const b of agents) {
         if (b === a || b.pose === 'sleep' || b.role === 'Guest' || b.role === 'Diner') continue;
         const d = Math.hypot(b.x - a.x, b.z - a.z);
-        if (d < bestD) { bestD = d; best = b; }
+        if (d < bestD && (space(a)===space(b) || a.station==='kitchenPass' || b.station==='kitchenPass')) { bestD = d; best = b; }
       }
       if (best) { lookAt(a, best); if (!best.moving && !best.gazeAt) lookAt(best, a); }
     }
@@ -195,7 +214,7 @@ export function computeSocialGaze(agents) {
     for (const b of agents) {
       if (b === a || b.pose === 'sleep') continue;
       const d = Math.hypot(b.x - a.x, b.z - a.z);
-      if (d >= 4.4 || d < 0.25) continue;
+      if (d >= 4.4 || d < 0.25 || space(a)!==space(b)) continue;
       // Prefer watching moving people or guests in front of us.
       const score = d - (b.moving ? 0.9 : 0) - (b.role === 'Guest' || b.role === 'Diner' ? 0.4 : 0);
       if (score < bestScore) { bestScore = score; nearest = b; }

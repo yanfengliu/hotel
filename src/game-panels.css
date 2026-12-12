@@ -17,7 +17,14 @@
   font: 13px/1.4 var(--ui-sans);
 }
 
-#drawer h2 { margin: 0 35px 14px 0; font: 620 22px/1.2 var(--ui-sans); }
+#drawer h2 {
+  position: sticky;
+  top: 0;
+  margin: 0 35px 14px 0;
+  font: 620 22px/1.2 var(--ui-sans);
+  background: var(--ui-paper);
+  box-shadow: 0 -13px 0 10px var(--ui-paper), 30px -13px 0 10px var(--ui-paper), 0 8px 0 0 var(--ui-paper);
+}
 #drawer h2:focus { outline: none; }
 #drawer h3, #drawer p { margin: 0; }
 #drawer h3 { font: 600 16px/1.25 var(--ui-sans); }
@@ -132,6 +139,46 @@
 .room-priority-action { color: var(--ui-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 #tier-rates { display: block; margin-top: 6px; }
 #expense-details { margin-top: 8px; }
+
+#person-record h4 { display: flex; justify-content: space-between; }
+#person-record h4 small { font-weight: 400; }
+#person-needs label {
+  display: grid;
+  grid-template-columns: 93px 1fr 25px;
+  gap: 9px;
+  align-items: center;
+  margin: 3px 0;
+}
+#person-needs meter { width: 100%; height: 12px; }
+#person-needs meter::-webkit-meter-optimum-value { background: #52795c; }
+#person-needs meter::-webkit-meter-suboptimum-value { background: #b68b48; }
+#person-needs meter::-webkit-meter-even-less-good-value { background: #a4523a; }
+#drawer details > summary { display: flex; justify-content: space-between; align-items: center; }
+#drawer details > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(-45deg);
+}
+#drawer details[open] > summary::after { transform: rotate(45deg); }
+#person-needs span { text-align: right; font-variant-numeric: tabular-nums; }
+#person-history { margin-top: 12px; }
+#day-log {
+  max-height: min(28vh, 260px);
+  overflow: auto;
+  scrollbar-width: thin;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 12px;
+}
+#day-log li { display: grid; grid-template-columns: 71px 1fr; gap: 5px; padding: 5px 0; border-top: 1px solid var(--ui-line); }
+#day-log time { color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+#cash-details p { padding-top: 5px; }
+#drawer #overdraft:not(:empty) { padding-bottom: 7px; color: #944723; }
 .room-itinerary {
   grid-column: 2 / -1;
   color: var(--ui-muted);

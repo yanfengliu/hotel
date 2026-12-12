@@ -9,6 +9,8 @@ import { updateStaffBreak } from './staff-break-props.js';
 import { updateServerSetting } from './server-setting.js';
 import { updateDining } from './dining-setting.js';
 import { groundHeight } from './actor-floor.js';
+import { holdHandlebar } from './commuter-bikes.js';
+import { finishModel } from './model-finishes.js';
 export { actorPose } from './character-motion.js';
 
 const base = (import.meta.env?.BASE_URL ?? './') + 'models/';
@@ -42,7 +44,7 @@ async function fetchModel(id) {
     : bytes;
   const gltf = await loader.parseAsync(binary, '');
   gltf.scene.traverse(child => {
-    if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; }
+    if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; finishModel(id,child); }
   });
   templates.set(id, { scene: gltf.scene, clips: gltf.animations, entry });
 }
@@ -287,6 +289,7 @@ export function poseModel(object, pose = 'idle', seconds = 0, context = {}, live
     }
   }
   characterMotion(actor,pose,seconds,context,makeModel);
+  if(context.walkingBike)holdHandlebar(actor,context);
   updateServerSetting(actor,pose,context,makeModel);
   updateDining(actor,pose,seconds,context,makeModel);
   updateStaffBreak(actor,pose,seconds,context,makeModel);

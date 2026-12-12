@@ -29,20 +29,38 @@ function quantities(mix) {
 }
 const rawItem={seasonedRice:'rice',roastBeef:'beef'};
 const par=Object.fromEntries(Object.entries(quantities(parMix)).map(([item,n])=>[rawItem[item]??item,n]));
-function crates(shipment, quantities, location, receivedAt = 390) {
+// Allow time to seat companions, take the order, cook and serve it before use-by.
+const serviceWindow = 60;
+const expiry = (store, receivedAt) => receivedAt + (store === 'cold' ? 2880 : 14 * 1440);
+function crates(shipment, quantities, location, receivedAt = null) {
   return Object.keys(storeDetails).map(store=>({
     id:shipment+'-'+store, shipment, store, location, receivedAt,
-    expiresAt: receivedAt + (store === 'cold' ? 2880 : 14 * 1440),
+    expiresAt: receivedAt == null ? null : expiry(store, receivedAt),
     items:Object.fromEntries(Object.entries(quantities).filter(([id,count])=>ingredients[id][1]===store && count>0)),
   })).filter(lot=>Object.keys(lot.items).length);
 }
 export function createKitchen() {
-  return {lots:crates('opening',quantities(openingMix),'stored'),sequence:0,batchId:0,batches:{},trace:[]};
+  const lots=crates('opening',quantities(openingMix),'stored',390);
+  return {lots,nextExpiry:Math.min(...lots.map(l=>l.expiresAt)),purchases:0,sequence:0,batchId:0,batches:{},trace:[]};
 }
-export function planShipment(s) {
+// Unpicked ingredients remain on the shelf, already committed to a ticket.
+function heldUnits(s) {
+  const held=new Map();
+  for(const o of s.orders)for(const r of o.reservation??[]) {
+    if (!r.picked) {const key=r.lot+':'+r.item;held.set(key,(held.get(key)??0)+r.units);}
+  }
+  return held;
+}
+export function planShipment(s,eta=s.now) {
   const counts={};
-  for(const lot of s.kitchen.lots)for(const [item,n] of Object.entries(lot.items)){
-    const raw=rawItem[item]??item;counts[raw]=(counts[raw]??0)+n;
+  const held=heldUnits(s);
+  for(const lot of s.kitchen.lots){
+    if(lot.expiresAt!=null && lot.expiresAt<=eta+serviceWindow)continue;
+    for(const [item,n] of Object.entries(lot.items)){
+      const available=n-(held.get(lot.id+':'+item)??0);
+      const raw=rawItem[item]??item;
+      counts[raw]=(counts[raw]??0)+available;
+    }
   }
   for(const [item,batch] of Object.entries(s.kitchen.batches))counts[item]=(counts[item]??0)+batch.units;
   const units={};
@@ -57,60 +75,76 @@ export function planShipment(s) {
 const total=items=>Object.values(items).reduce((sum,n)=>sum+n,0);
 export function recordKitchen(s,a,stage,activity,{lot=null,order=null,ingredient=null,units=null}={}) {
   s.kitchen.trace.unshift({minute:s.now,actor:a.name,role:a.role,stage,activity,station:a.station,
-    ...(ingredient ? {ingredient,units} : {}),shipment:lot?.shipment??null,lot:lot?.id??null,order:order?.id??null,dish:order?.dish??null,guest:order?.guest??null});
+    ...(ingredient ? {ingredient} : {}),...(units!=null ? {units} : {}),shipment:lot?.shipment??null,lot:lot?.id??null,order:order?.id??null,dish:order?.dish??null,guest:order?.guest??null});
   if(s.kitchen.trace.length>160)s.kitchen.trace.pop();
 }
 export function receiveCrate(s,worker,manifestCase) {
   if(worker.station!=='receiving' || manifestCase.location!=='carried')throw new Error('A carried case must reach receiving before acceptance');
   const units=total(manifestCase.items);
   manifestCase.location='received';
-  const lot={...manifestCase,location:'receiving',receivedAt:s.now,expiresAt:s.now+(manifestCase.store==='cold'?2880:14*1440),items:{...manifestCase.items}};
+  const lot={...manifestCase,location:'receiving',receivedAt:s.now,expiresAt:expiry(manifestCase.store,s.now),items:{...manifestCase.items}};
   s.kitchen.lots.push(lot);
+  s.kitchen.purchases+=units;
   s.supply.receivedFood+=units/4;
   s.stock.food+=units/4;
   s.finance.supplierPayable+=units;
-  recordKitchen(s,worker,'received','Accepted '+lot.store+' case from '+s.supply.supplier,{lot});
+  recordKitchen(s,worker,'received','Accepted '+lot.store+' case from '+s.supply.supplier,{lot,units});
+}
+function allocate(s,recipe,held) {
+  const allocation=[];
+  for(const [item,units] of Object.entries(recipe)) {
+    let remaining=units;
+    for(const lot of s.kitchen.lots) {
+      if(lot.location!=='stored' || (lot.expiresAt!=null && lot.expiresAt<=s.now+serviceWindow))continue;
+      const available=(lot.items[item]??0)-(held.get(lot.id+':'+item)??0);
+      const take=Math.min(remaining,available);
+      if(take>0){allocation.push({item,units:take,lot:lot.id,store:lot.store,picked:false});remaining-=take;}
+      if(!remaining)break;
+    }
+    if(remaining)return null;
+  }
+  return allocation;
 }
 export function reservation(s,kind,guest,day) {
-  // Reserve stored batches FIFO. The items stay on the shelf until their owner
-  // physically collects them; picked components are already off that shelf.
-  const held=new Map();
-  for(const o of s.orders)for(const r of o.reservation??[]) {
-    if (!r.picked) {const key=r.lot+':'+r.item;held.set(key,(held.get(key)??0)+r.units);}
-  }
-  const preferred=chooseDish(kind,guest,day);
-  const options=new Set([preferred,chooseDish(kind,guest+1,day),chooseDish(kind,guest+2,day)]);
-  for(const dish of options) {
-    const allocation=[];
-    for(const [item,units] of Object.entries(recipes[dish])) {
-      let remaining=units;
-      for(const lot of s.kitchen.lots) {
-        if(lot.location!=='stored')continue;
-        const available=(lot.items[item]??0)-(held.get(lot.id+':'+item)??0);
-        const take=Math.min(remaining,available);
-        if(take>0){allocation.push({item,units:take,lot:lot.id,store:lot.store,picked:false});remaining-=take;}
-        if(!remaining)break;
-      }
-      if(remaining){allocation.length=0;break;}
-    }
-    if(allocation.length)return {dish,reservation:allocation};
+  const held=heldUnits(s);
+  const tried=new Set();
+  for(let dish=chooseDish(kind,guest,day); !tried.has(dish); dish=chooseDish(kind,guest+tried.size,day)){
+    tried.add(dish);
+    const allocation=allocate(s,recipes[dish],held);
+    if(allocation)return {dish,reservation:allocation};
   }
   return null;
+}
+// An unusual delay can outlast a ticket's use-by buffer. Re-source the missing
+// ingredients from fresh stock without taking another ticket's allocation.
+export function replaceExpiredParts(s,order) {
+  const missing={},valid=[];
+  for(const part of order.reservation) {
+    if(part.picked || s.kitchen.lots.some(l=>l.id===part.lot))valid.push(part);
+    else missing[part.item]=(missing[part.item]??0)+part.units;
+  }
+  if(valid.length===order.reservation.length)return true;
+  const replacements=allocate(s,missing,heldUnits(s));
+  if(!replacements)return false;
+  order.reservation=valid.concat(replacements);
+  return true;
 }
 export function pickIngredients(s,worker,order,store) {
   if(worker.station!==storeDetails[store].station)throw new Error('Ingredients must be collected at their store');
   const portions=order.reservation.filter(r=>r.store===store && !r.picked);
   for(const part of portions) {
     const lot=s.kitchen.lots.find(l=>l.id===part.lot);
-    if(lot.location!=='stored' || lot.items[part.item]<part.units)throw new Error('Reserved ingredients missing');
+    if(lot?.location!=='stored' || (lot.items[part.item]??0)<part.units || (lot.expiresAt!=null && lot.expiresAt<=s.now))throw new Error('Reserved ingredients missing');
     lot.items[part.item]-=part.units;part.picked=true;
     recordKitchen(s,worker,'picked','Collected '+ingredients[part.item][0].toLowerCase()+' for '+dishes[order.dish].name,{lot,order,ingredient:ingredients[part.item][0],units:part.units});
   }
   s.kitchen.lots=s.kitchen.lots.filter(lot=>total(lot.items)>0);
 }
 export function kitchenSnapshot(s) {
+  const held=heldUnits(s);
   const brief=lot=>({id:lot.id,shipment:lot.shipment,store:lot.store,location:lot.location,units:total(lot.items),
-    items:Object.entries(lot.items).filter(([,units])=>units>0).map(([item,units])=>({name:ingredients[item][0],units}))});
+    receivedAt:lot.receivedAt,expiresAt:lot.expiresAt,
+    items:Object.entries(lot.items).filter(([,units])=>units>0).map(([item,units])=>({name:ingredients[item][0],units,reserved:held.get(lot.id+':'+item)??0}))});
   const stores=Object.entries(storeDetails).map(([id,info])=>{
     const lots=s.kitchen.lots.filter(l=>l.store===id && l.location==='stored');
     const items=Object.entries(ingredients).filter(([,v])=>v[1]===id).map(([key,[name]])=>({
@@ -119,7 +153,7 @@ export function kitchenSnapshot(s) {
     return {id,...info,portions:items.reduce((n,i)=>n+i.units,0)/4,items};
   });
   const inPrep=s.orders.filter(o=>!o.consumed).reduce((units,o)=>units+o.reservation.reduce((sum,r)=>sum+(r.picked?r.units:0),0),0);
-  return {stores,inPrep,batches:Object.values(s.kitchen.batches).map(b=>({...b})),receiving:s.kitchen.lots.filter(l=>l.location!=='stored').map(brief),
+  return {stores,lots:s.kitchen.lots.filter(l=>l.location==='stored').map(brief),inPrep,batches:Object.values(s.kitchen.batches).map(b=>({...b})),receiving:s.kitchen.lots.filter(l=>l.location!=='stored').map(brief),
     shipment:s.supply?{id:s.supply.id,supplier:s.supply.supplier,stage:s.supply.stage,linen:s.supply.linen,linenLocation:s.supply.linenLocation,crates:s.supply.crates.map(brief)}:null,
     trace:s.kitchen.trace.map(e=>({...e}))};
 }

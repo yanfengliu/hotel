@@ -1,13 +1,13 @@
 import { suiteDesigns, bathHasTub } from './suite-design.js';
-import { DAY, charge, minuteOfDay, note, post, roundMoney } from './sim-motion.js';
-import { recordKitchen } from './sim-kitchen.js';
+import { DAY, charge, note, post, roundMoney } from './sim-motion.js';
+import { recordKitchen, storeDetails } from './sim-kitchen.js';
 
 // Realistic hospitality economics for Juniper House:
 // - Three physical suite tiers derived from each room's actual furnishings.
 // - Live guest satisfaction & 1.0-5.0 star reputation feeding back into demand & ADR.
 // - Smooth willingness-to-pay curve by traveler archetype and reputation.
 // - Perishable cold-chain shelf life (chilled lots expire after 48 hours if unrotated).
-// - Minibar evening consumption in minibar-equipped Deluxe King suites (102, 106).
+// - Supplier-stocked minibars in Deluxe King suites (102, 106).
 // - Occupancy-scaled daily utilities, room-turnover amenity cost, and transparent P&L breakdown.
 
 export function suiteTier(roomId) {
@@ -50,6 +50,8 @@ export function createEconomics() {
     reviews: 14,
     scoreSum: 4.5 * 14,
     priorityRoom: null,
+    minibarPurchases: 0,
+    minibarStock: {},
     breakdown: {
       payroll: 0,
       ingredients: 0,
@@ -58,6 +60,7 @@ export function createEconomics() {
       amenities: 0,
       spoilage: 0,
       linen: 0,
+      interest: 0,
     },
   };
 }
@@ -91,8 +94,21 @@ export function dailyUtilityCost(s) {
   const occupied = s.rooms.filter(r => r.status === 'occupied').length;
   const base = 42;
   const perOccupied = 3.0 * occupied;
-  const batchKitchen = Object.keys(s.kitchen?.batches || {}).length > 0 ? 3 : 0;
+  // The audit runs at midnight, long after the range has been switched off.
+  const batchKitchen = s.kitchen?.lastCookedAt >= s.now - DAY ? 3 : 0;
   return roundMoney(base + perOccupied + batchKitchen);
+}
+
+// Overnight overdraft facility. Payroll and supplier payments continue to
+// clear, and each deposit reduces the balance used by the next night audit.
+const overdraftRate = 12;
+export function postOverdraftInterest(s) {
+  if (s.now % DAY !== 0 || s.economics.lastInterestAt === s.now || s.finance.cash >= 0) return;
+  const interest = roundMoney(-s.finance.cash * overdraftRate / 100 / 365);
+  if (!interest) return;
+  s.economics.lastInterestAt = s.now;
+  post(s, 'interest', 'Overdraft interest · ' + overdraftRate + '% annual rate', -interest, -interest);
+  note(s, 'finance', 'Overdraft interest charged · $' + interest.toFixed(2));
 }
 
 // Track expense breakdown cleanly whenever an expense posts to the ledger.
@@ -107,48 +123,58 @@ export function trackExpenseCategory(s, kind, amount) {
   else if (kind === 'amenities') b.amenities = roundMoney(b.amenities + abs);
   else if (kind === 'spoilage') b.spoilage = roundMoney(b.spoilage + abs);
   else if (kind === 'supplier') b.linen = roundMoney(b.linen + abs);
+  else if (kind === 'interest') b.interest = roundMoney(b.interest + abs);
 }
 
-// Evening minibar consumption in Deluxe King suites (102, 106).
+// The vendor owns the sealed bottles until opened. The hotel pays $2 per
+// opening. Housekeeping tops up the three-bottle rack on visits to the room.
+const minibarCapacity = 3;
+export function refillMinibar(s, room) {
+  if(!s.economics || !suiteTier(room.id).hasMinibar)return;
+  const bottles=minibarCapacity-(s.economics.minibarStock[room.id]??minibarCapacity);
+  if(bottles>0) {
+    s.economics.minibarStock[room.id]=minibarCapacity;
+    note(s,'housekeeping','Room '+room.id+' · restocked minibar with '+bottles+' replacement drink'+(bottles===1?'':'s'));
+  }
+}
 export function maybeMinibarRefreshment(s, guest) {
-  if (!guest.room || guest.state !== 'inRoom' || guest.moving) return;
-  const tier = suiteTier(guest.room);
-  if (!tier.hasMinibar) return;
-  const t = minuteOfDay(s.now);
-  const day = Math.floor(s.now / DAY);
-  const key = 'minibar' + day;
-  if (guest.meals.has(key) || t < 1185 || t > 1295) return;
-  if ((guest.number + day) % 2 !== 0) return;
+  if (!suiteTier(guest.room).hasMinibar) return false;
+  const key = 'minibar' + Math.floor(s.now / DAY);
+  const remaining = s.economics.minibarStock[guest.room] ?? minibarCapacity;
+  if (guest.meals.has(key) || remaining===0) return false;
   guest.meals.add(key);
+  s.economics.minibarStock[guest.room]=remaining-1;
+  s.economics.minibarPurchases+=2;
+  post(s, 'ingredients', 'Room '+guest.room+' · minibar bottle cost', -2, -2);
   charge(s, guest, 'food', 'Room ' + guest.room + ' · minibar refreshment', 9);
   note(s, 'bar', guest.name + ' enjoyed a minibar refreshment in room ' + guest.room + ' · $9');
+  return true;
 }
 
-// Daily 06:00 chilled-stock freshness audit: FIFO cold lots older than 48 hours expire.
-// Removes expired units from inventory and posts a matching spoilage expense so
-// the hotel's working-capital identity remains exact to $0.00.
+// Run at each use-by time. Unpicked reservations are still physically on the
+// shelf and have to be replaced before collection if their lot was discarded.
 export function inspectPerishableStock(s) {
   if (!s.kitchen?.lots) return;
-  const held = new Set();
-  for (const o of s.orders) for (const r of o.reservation ?? []) {
-    if (!r.picked) held.add(r.lot);
-  }
+  s.kitchen.nextExpiry = Infinity;
   let expiredUnits = 0;
   for (const lot of s.kitchen.lots) {
-    if (lot.store !== 'cold' || lot.location !== 'stored' || held.has(lot.id)) continue;
-    if (lot.expiresAt == null || s.now < lot.expiresAt) continue;
+    if (lot.location !== 'stored' || lot.expiresAt == null) continue;
+    if (s.now < lot.expiresAt) {
+      s.kitchen.nextExpiry = Math.min(s.kitchen.nextExpiry,lot.expiresAt);
+      continue;
+    }
     const units = Object.values(lot.items).reduce((sum, n) => sum + n, 0);
     if (units <= 0) continue;
     expiredUnits += units;
     for (const k of Object.keys(lot.items)) lot.items[k] = 0;
-    recordKitchen(s, { name: s.staff?.chef?.name ?? 'Kitchen', role: 'Chef', station: 'coldStore' },
-      'expired', 'Discarded expired chilled stock from ' + lot.id, { lot });
+    recordKitchen(s, { name: 'Inventory control', role: 'Kitchen', station: storeDetails[lot.store].station },
+      'expired', 'Discarded expired stock from ' + lot.id, { lot, units });
   }
   if (expiredUnits > 0) {
     s.kitchen.lots = s.kitchen.lots.filter(l => Object.values(l.items).reduce((sum, n) => sum + n, 0) > 0);
     s.stock.food = roundMoney(s.stock.food - expiredUnits / 4);
-    post(s, 'spoilage', 'Expired chilled pantry stock · ' + (expiredUnits / 4) + ' portions', -expiredUnits, 0);
-    note(s, 'delivery', 'Discarded ' + (expiredUnits / 4) + ' expired chilled portions ($' + expiredUnits + ' spoilage)');
+    post(s, 'spoilage', 'Expired pantry stock · ' + (expiredUnits / 4) + ' portions', -expiredUnits, 0);
+    note(s, 'delivery', 'Discarded ' + (expiredUnits / 4) + ' expired portions ($' + expiredUnits + ' spoilage)');
   }
 }
 
@@ -160,15 +186,33 @@ export function economicsSnapshot(s) {
         const g = s.guests.find(a => a.id === r.guestId);
         return sum + (g?.quotedRate ?? s.rate);
       }, 0) / occupiedCount)
-    : s.rate;
+    : 0;
   const occupancy = occupiedCount / s.rooms.length;
   const revpar = roundMoney(adr * occupancy);
+  const {foodRevenue,cash,supplierPayable}=s.finance;
+  const {ingredients,spoilage}=s.economics.breakdown;
+  const open=s.supply;
+  // Once a case is accepted it moves from commitments to supplier payables.
+  // The final invoice closes both accounts and cash falls by the same amount.
+  const committedPurchases=open ? (open.food-open.receivedFood)*4 + open.linen*8 : 0;
+  const expiringToday=s.kitchen.lots.reduce((sum,lot)=>{
+    if(lot.location!=='stored' || lot.expiresAt>s.now+DAY)return sum;
+    return sum+Object.values(lot.items).reduce((units,n)=>units+n,0)/4;
+  },0);
   return {
     reputation: s.economics.reputation,
     reviews: s.economics.reviews,
     priorityRoom: s.economics.priorityRoom,
     adr,
     revpar,
+    overdraftRate,
+    overdraft:Math.max(0,-cash),
+    foodStockValue:s.stock.food*4,
+    foodPurchases:s.kitchen.purchases+s.economics.minibarPurchases,
+    committedPurchases,
+    freeCash:roundMoney(cash-supplierPayable-committedPurchases-roundMoney(s.wages)),
+    foodMargin:foodRevenue ? roundMoney(100*(foodRevenue-ingredients-spoilage)/foodRevenue) : 0,
+    expiringToday,
     tiers: {
       classic: s.rate,
       deluxe: s.rate + 16,

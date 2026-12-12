@@ -1,6 +1,7 @@
 import { dishes } from './dining-menu.js';
 import { tables } from './layout.js';
 import { dropIn } from './sim-stays.js';
+import { localAppointment } from './local-life.js';
 import { reservation, recordKitchen } from './sim-kitchen.js';
 import { advanceCook, advanceClearing } from './sim-kitchen-work.js';
 import { STEP, DAY, minuteOfDay, send, hold, restInRoom, roomStation, charge, note, post } from './sim-motion.js';
@@ -8,6 +9,7 @@ import { barSeats } from './sim-behavior.js';
 import { releaseWaitSlot } from './sim-spatial.js';
 import { recordExperience } from './sim-economics.js';
 import { availableTable, serverStation, tableOf, windows } from './sim-dining-room.js';
+import { prefersRoomService, wantsService } from './guest-needs.js';
 
 export { windows };
 const menu = {
@@ -25,15 +27,6 @@ export function period(now) {
   return windows.find(w=>t>=w.start && t<w.end)?.name ?? 'Between services';
 }
 
-// These returning neighbors meet at the later booking time. Each arrives on
-// their existing schedule and has a separate ticket and check.
-const meetings=new Map([
-  [501,528],[528,528],
-  [628,636],[636,636],
-  [725,738],[738,738],
-  [922,932],[932,932],
-  [1090,1105],[1105,1105],
-]);
 function seatFor(s,kind,meeting) {
   if(kind==='Room service')return null;
   if(kind==='Bar')return barSeats.find(seat=>availableTable(s,seat))??null;
@@ -50,7 +43,7 @@ function seatFor(s,kind,meeting) {
 function begin(s,a,kind) {
   if(a.order || !['inRoom','walkIn','fromTown'].includes(a.state) || a.moving)return false;
   if(kind==='Room service' && a.state!=='inRoom')return false;
-  const scheduled=a.role==='Diner'?meetings.get(minuteOfDay(a.waitAt)):null;
+  const scheduled=a.meeting;
   const meeting=scheduled!=null?Math.floor(a.waitAt/DAY)*DAY+scheduled:null;
   const seat=seatFor(s,kind,meeting);
   if(kind!=='Room service' && !seat)return false;
@@ -69,7 +62,8 @@ function begin(s,a,kind) {
 export function requestRoomMeal(s) {
   const t=minuteOfDay(s.now);
   if(t<420 || t>=1290)return {ok:false,message:'Room service operates from 07:00 to 21:30.'};
-  const a=s.guests.find(g=>g.room && g.state==='inRoom' && !g.order && !g.moving && g.departAt-s.now>35);
+  const a=s.guests.find(g=>g.room && g.state==='inRoom' && !g.order && !g.moving && g.departAt-s.now>35
+    && (!g.checkedInAt || g.unpacked));
   if(!a)return {ok:false,message:'No guest is currently available in their room.'};
   if(!begin(s,a,'Room service'))return {ok:false,message:'No unreserved kitchen portions remain.'};
   return {ok:true,message:'Room '+a.room+' ordered room service.'};
@@ -84,13 +78,11 @@ export function offerMeal(s,a) {
       : w.name==='Afternoon tea' ? 20+(a.number%6)*22
       : 10+(a.number%7)*(w.name==='Breakfast'?10:9);
     if(t<w.start+offset || t>w.end-12 || s.now-a.lastServed<42) continue;
-    if(w.name==='Bar' && a.number%2!==0) continue;
-    if(w.name==='Morning café' && a.number%2!==0) continue;
-    if(w.name==='Afternoon tea' && a.number%2!==1) continue;
     const key=w.name+day;
-    if(a.meals.has(key))continue;
-    const kind=a.state==='inRoom' && !['Bar','Breakfast','Morning café','Afternoon tea'].includes(w.name) && (a.number+day+(w.name==='Dinner'?1:0))%4===0 ? 'Room service' : w.name;
-    if(begin(s,a,kind)) {a.meals.add(key);return true;}
+    if(a.meals.has(key) || !wantsService(a,w.name,s.now))continue;
+    const kind=prefersRoomService(a,w.name,s.now) ? 'Room service' : w.name;
+    if(begin(s,a,kind)) {a.tableRequest=null;a.meals.add(key);return true;}
+    if (a.tableRequest?.key !== key) a.tableRequest={key,at:s.now};
   }
   return false;
 }
@@ -118,20 +110,12 @@ function serve(s,o,g) {
   note(s,o.kind==='Bar'?'bar':'restaurant',o.kind+' served · '+(roomDelivery?'room '+g.room:g.name)+' · $'+o.amount);
 }
 
-const walkIns = new Map([
-  [446,'Breakfast'],[468,'Breakfast'],[501,'Breakfast'],[528,'Breakfast'],[560,'Breakfast'],
-  [610,'Morning café'],[628,'Morning café'],[636,'Morning café'],[695,'Morning café'],
-  [725,'Lunch'],[738,'Lunch'],[755,'Lunch'],[773,'Lunch'],[788,'Lunch'],[810,'Lunch'],
-  [860,'Afternoon tea'],[895,'Afternoon tea'],[922,'Afternoon tea'],[932,'Afternoon tea'],[962,'Afternoon tea'],[1015,'Afternoon tea'],
-  [1040,'Bar'],[1060,'Bar'],[1090,'Dinner'],[1105,'Dinner'],[1125,'Dinner'],[1142,'Dinner'],
-  [1155,'Dinner'],[1174,'Dinner'],[1193,'Dinner'],[1221,'Dinner'],[1270,'Bar'],[1305,'Bar'],
-]);
-
 export function advanceMeals(s) {
-  const visit=walkIns.get(minuteOfDay(s.now));
-  if(visit)dropIn(s,visit);
+  const visit=localAppointment(s.now);
+  if(visit)dropIn(s,visit.kind);
   for(const g of s.guests) {
     if(!g.moving && g.state==='walkIn') {
+      g.activity=g.visitKind==='Bar'?'Waiting for a seat at the bar':'Waiting for a table';
       if(!begin(s,g,g.visitKind) && s.now-g.waitAt>(g.waitLimit??12)) {
         releaseWaitSlot(g,'diningWaitSlot');
         if (s.metrics.walkInDeclined != null) s.metrics.walkInDeclined++;

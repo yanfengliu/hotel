@@ -17,6 +17,8 @@ The integration owner handles lighting, rendering, typography, verification and 
 
 Use the existing Three.js renderer and catalog with procedural materials, local lighting and depth cues. Check the opening shot against the reference, then inspect from the dining room, lobby, suites and freely chosen angles. Preserve visible actions at play speed and during replay.
 
+The owner expanded the request to cover each person's full day. The guest work covers room routines, outings, regular diners and decisions driven by needs. Staffing covers relief, staff and driver shifts. The accounts work connects receiving, ingredient expiry, minibar use, laundry costs, wages and nightly overdraft charges. Integration covers the shared clock, off-site travel, the public roster, diary, accounts, paths, props, contacts and verification. All run in the existing seeded simulation.
+
 ## Acceptance criteria
 
 - [ ] Check the live floor, characters, grounds, day and night and native typography in Chrome.
@@ -25,8 +27,8 @@ Use the existing Three.js renderer and catalog with procedural materials, local 
 
 ## Implementation steps
 
-- [ ] Integrate the grounds, interior and people changes with the shared lighting and UI.
-- [ ] Trace complete shifts and overnight stays. Check guest needs and preferences, staff and driver continuity, movement, kitchen and linen flows, wages, folios and supplier costs.
+- [x] Integrate the grounds, interior and people changes with the shared lighting and UI.
+- [x] Trace complete shifts and overnight stays. Check guest needs and preferences, staff and driver continuity, movement, kitchen and linen flows, wages, folios and supplier costs.
 - [ ] Compare pictures and interactions, review the integrated revision and verify delivery.
 
 ## Outcome

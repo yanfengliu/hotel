@@ -40,9 +40,9 @@ export function offerGardenStroll(s, guest) {
   if (guest.number % 4 !== 0 && (guest.meals.has('gardenAm' + day) || guest.meals.has('gardenPm' + day))) return false;
   if (guest.departAt - s.now < 55) return false;
   if (guest.routine?.phase === 'planned' && guest.routine.departAt - s.now < 48) return false;
-  // Cap simultaneous strollers at 2 so the wooden footbridge never feels crowded.
-  const activeStrollers = s.guests.filter(g => ['toGarden', 'atGarden', 'fromGarden'].includes(g.state)).length;
-  if (activeStrollers >= 2) return false;
+  // One standing place at the overlook. Reserve it for the whole round
+  // trip so a second walker doesn't have to pass on the narrow bridge.
+  if (s.guests.some(g => ['toGarden', 'atGarden', 'fromGarden'].includes(g.state))) return false;
   // Stagger individual residents deterministically across the windows.
   const h = guestHash(guest.number, day, morningSlot ? 11 : 19);
   const targetMinute = morningSlot ? (550 + Math.floor(h * 90)) : (895 + Math.floor(h * 135));
@@ -95,7 +95,7 @@ export function advanceStayover(s, worker, room) {
   const base = 'room' + room.id;
   switch (worker.state) {
     case 'toStayoverBed':
-      hold(worker, 'stayoverBed', 'Straightening bedding in room ' + room.id, 3.0, 'work');
+      hold(worker, 'stayoverBed', 'Changing sheets in room ' + room.id, 5.5, 'work');
       return true;
     case 'stayoverBed':
       worker.remaining -= STEP;
@@ -113,7 +113,7 @@ export function advanceStayover(s, worker, room) {
         worker.stayoverRoom = null;
         recordExperience(s, 4.8);
         note(s, 'housekeeping', 'Stayover refresh completed · room ' + room.id);
-        send(worker, 'laundry', 'returnStaff', 'Returning from stayover refresh');
+        send(worker, 'linenHamper', 'returnLinen', 'Returning the sealed stayover linen bag', 'carry');
       }
       return true;
     default:

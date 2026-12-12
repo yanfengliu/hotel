@@ -103,15 +103,17 @@ function roomButton(room, compact, btn=el('button')) {
 }
 const renderPeople=createPeoplePanel(hit=>{
   pick(hit);world?.trackPerson(hit?.id??null);world?.update(data,0);
-},time);
+},time,sim.life,sim.away);
 function selection() {
   const box=byId('picked');
   if (!picked) { box.hidden=true; return; }
   const roomPick=picked.type==='room';
   const room=data.rooms.find(r=>roomPick?r.id===picked.id:r.guestId===picked.id);
-  const person=!roomPick && data.agents.find(a=>a.id===picked.id);
+  const local=!roomPick && data.locals.find(a=>a.id===picked.id);
+  const traveller=!roomPick && sim.away(picked.id);
+  const person=!roomPick && (data.agents.find(a=>a.id===picked.id || a.localId===picked.id)??local??traveller);
   const staff=!roomPick && data.staff.find(a=>a.id===picked.id);
-  const driver=!roomPick && data.vehicles.find(v=>v.driver.id===picked.id)?.driver;
+  const driver=!roomPick && data.drivers.find(a=>a.id===picked.id);
   if (!room && !person && !staff && !driver) { box.hidden=true; return; }
   const suite=room && 'Room '+room.id+' · '+suiteDesigns[room.id].name;
   const title=roomPick ? suite+' · '+upper(room.status) : (person?.name??staff?.name??driver?.name??room.guest)+' · '+(person?.role??staff?.role??driver?.role??'Guest');
@@ -120,13 +122,18 @@ function selection() {
   const activity=room?.activity??staff?.activity??person?.activity??driver?.activity;
   const route=stay && tripLine(room);
   const folio=room?.guest && 'Folio '+cashAmount(room.folio);
-  const mindSource = person ?? staff;
+  const mindSource = person || staff;
   const mindLine = !roomPick && mindSource?.likes
     ? [mindSource.mood, 'Likes ' + mindSource.likes.slice(0, 2).join(', '), mindSource.dislikes?.[0] && 'Dislikes ' + mindSource.dislikes[0]].filter(Boolean).join(' · ')
     : null;
   const history=!roomPick ? sim.life(person?.localId??picked.id).filter(e=>e.activity!==activity).slice(0,2) : [];
-  const lines=[guestLine,staff && staff.phase+' · '+staff.location,driver && driver.origin+' → '+driver.destination,
-    person?.visitReason,activity,mindLine,route!==activity && route,folio,...history.map(e=>time(e.minute)+' · '+e.activity)].filter(Boolean);
+  const intent=(person?.needs??room?.needs??staff?.needs??driver?.needs)?.intent;
+  const trip=driver && data.vehicles.find(v=>v.driver.id===picked.id)?.driver;
+  const driverLine=driver && (trip ? trip.origin+' → '+trip.destination : driver.phase+' · '+driver.location);
+  const lines=[guestLine,staff && staff.phase+' · '+staff.location,driverLine,local && !local.onSite && local.phase+' · '+local.location,
+    traveller && traveller.phase+' · '+traveller.location,
+    person?.visitReason,activity, intent && intent!==activity && intent!==person?.visitReason && 'Goal · '+intent,
+    mindLine,route!==activity && route,folio,...history.map(e=>time(e.minute)+' · '+e.activity)].filter(Boolean);
   replace('picked',JSON.stringify([title,...lines]),()=>[
     el('strong',title),...lines.map(line=>el('span',line,line===route?'picked-itinerary':undefined)),
   ]);
@@ -160,7 +167,7 @@ function render() {
   set('supply-state',stock.onOrder?(stock.deliveryStatus+' · '+stock.onOrder+' portions'):'');
   const roomsKey=data.rooms.map(r=>r.status+r.guest).join();
   replace('room-strip',roomsKey,()=>data.rooms.map(r=>roomButton(r,true)));
-  if (panel==='operations')renderPeople(data);
+  if (panel==='operations')renderPeople(data,picked);
   if (panel==='rooms') {
     const away=data.rooms.filter(r=>r.routine?.phase==='away').length;
     set('occupied-count',m.occupied+' of '+data.rooms.length+' rooms occupied · '+away+(away===1?' guest':' guests')+' in town');
@@ -179,11 +186,23 @@ function render() {
     set('adr',money(f.adr));
     set('revpar',money(f.revpar));
     set('tier-rates','Classic '+money(f.tiers.classic)+' · Deluxe King '+money(f.tiers.deluxe)+' · Garden Suite '+money(f.tiers.suite));
-    const accounts=[['Room revenue',f.roomRevenue],['Food & beverage',f.foodRevenue],['Operating expenses',f.expenses],['Operating profit',f.profit],['Open guest folios',f.receivables],['Supplier payable',f.supplierPayable]];
+    set('overdraft',f.overdraft ? 'Overdrawn by '+cashAmount(f.overdraft)+'. Interest accrues at '+f.overdraftRate+'% per year, charged at midnight.' : '');
+    const accounts=[['Room revenue',f.roomRevenue],['Food & beverage',f.foodRevenue],['Total expenses',f.expenses],['Net profit',f.profit],['Open guest folios',f.receivables],['Supplier payable',f.supplierPayable]];
     replace('account-rows',JSON.stringify(accounts),()=> accounts.map(([label,amount])=>{
       const row=el('div',undefined,'account-row'); row.append(el('span',label),el('strong',cashAmount(amount))); return row;
     }));
     const b=f.breakdown;
+    const funds=[
+      ['Wages earned, unpaid',cashAmount(f.accruedWages)],
+      ['Orders awaiting delivery',cashAmount(f.committedPurchases)],
+      ['Available cash',cashAmount(f.freeCash)],
+      ['Kitchen stock at cost',cashAmount(f.foodStockValue)],
+      ['Food and drink purchases',cashAmount(f.foodPurchases)],
+      ['Food and drink margin',f.foodRevenue ? f.foodMargin.toFixed(1)+'%' : '—'],
+    ];
+    replace('cash-breakdown',JSON.stringify(funds),()=>funds.map(([label,value])=>{
+      const row=el('div',undefined,'store-row');row.append(el('span',label),el('strong',value));return row;
+    }));
     const expRows=[
       ['Staff payroll (incl. accrued)',b.payroll+f.accruedWages],
       ['Food & beverage ingredients',b.ingredients],
@@ -191,6 +210,7 @@ function render() {
       ['Room amenities & toiletries',b.amenities],
       ['Laundry & spare linen',b.laundry+b.linen],
       ...(b.spoilage>0?[['Perishable spoilage',b.spoilage]]:[]),
+      ...(b.interest>0?[['Overdraft interest',b.interest]]:[]),
     ];
     replace('expense-breakdown',JSON.stringify(expRows),()=> expRows.map(([label,amount])=>{
       const row=el('div',undefined,'store-row'); row.append(el('span',label),el('strong',cashAmount(amount))); return row;
@@ -213,7 +233,11 @@ function chooseView(value){
   const roomId=value.slice(4);
   if(value.startsWith('room') && suiteDesigns[roomId])pick({type:'room',id:roomId});
 }
-function pick(hit){if(!paused)data=sim.snapshot();picked=hit;world?.setSelection(hudVisible ? hit : null);selection();}
+function pick(hit){
+  if(!paused)data=sim.snapshot();
+  picked=hit;world?.setSelection(hudVisible ? hit : null);selection();
+  if(panel==='operations')renderPeople(data,picked);
+}
 const commands = [...document.querySelectorAll('.command-dock [data-panel]')];
 const toolDisclosures = [...document.querySelectorAll('.tool-disclosure')];
 function closeTools(restoreFocus = false) {
@@ -322,7 +346,10 @@ byId('order-stock').onclick=()=>action('orderSupplies');
 byId('rate-input').value=data.rate;
 byId('rate-form').onsubmit=e=>{e.preventDefault();action('setRate',byId('rate-input').valueAsNumber);byId('rate-input').value=data.rate;};
 byId('event-filter').onchange=render;byId('jump').onclick=()=>advance(15);
-for (const id of ['people', 'pantry']) byId(id).addEventListener('toggle', render);
+for (const id of ['people','pantry','person-history']) byId(id).addEventListener('toggle', render);
+byId('person-history').addEventListener('toggle',event=>{
+  if(event.target.open)event.target.scrollIntoView({block:'nearest'});
+});
 byId('jump-service').onchange=e=>{
   if (!e.target.value)return;
   const target=Number(e.target.value), now=data.minute%1440;
