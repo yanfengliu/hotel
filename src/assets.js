@@ -87,6 +87,13 @@ export function modelDimensions(id) {
   return { width: high[0] - low[0], height: high[1] - low[1], depth: high[2] - low[2] };
 }
 
+// The fitted pivot is independent of the model's pose in the world.
+export function fittedDimensions(object) {
+  const {width,height,depth}=modelDimensions(object.userData.modelId);
+  const {scale}=object.children[0];
+  return {width:width*scale.x,height:height*scale.y,depth:depth*scale.z};
+}
+
 // Batch repeated static furnishings of the same catalog model into InstancedMeshes,
 // cutting draw calls and scene-graph traversal dramatically with identical transforms.
 export function makeInstancedProps(id, placements, castShadow = true) {

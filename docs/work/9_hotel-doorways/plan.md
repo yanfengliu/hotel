@@ -11,7 +11,7 @@ The owner marked the kitchen partition end where trim flickered through plaster,
 
 ## Scope
 
-The shared architecture, floors, operable doors and the way people pass through them. Preserve the cutaway, sunlight, room numbering, corridor, serving routes and management controls.
+The shared architecture, floors, operable doors and the way people pass through them. Preserve the cutaway, sunlight, room numbering, corridor, serving routes and management controls. A close view of the entrance also exposed lights floating above the paving next to the shuttle.
 
 ## Approach
 
@@ -37,4 +37,6 @@ The new tests reproduced the marked overlap and six pairs of floor faces. After 
 
 The original visible guest leaves failed at eye height and a loaded server waited inside the swing. All suites now have panelled doors, lit numbers and adjoining plaster returns. Room service stops outside until answered. The clearance checks also exposed the cart's shortcut through the kitchen and the way it pivoted across a jamb. Luggage now takes the public hall and the cart follows the turns. The traffic tests cover both legs for every suite, the handoff, simultaneous motion of people and doors, and privacy at the basin.
 
-The [integration review](reviews/0_integration.md) identified a gap at the kitchen cornice and a floating entrance frame. Fitting the intersecting wall profiles and carrying the sill through the whole frame resolved both. The regression tests measure contact along the height of the joints and across the depth of the sill, including the level of the welcome mat and walking surface.
+The [integration review](reviews/0_integration.md) identified a gap at the kitchen cornice and a floating entrance frame. Fitting the intersecting wall profiles and carrying the sill through the whole frame resolved both. The [repair review](reviews/1_integration.md) confirmed those fixes and found an old paving strip protruding through the welcome mat. The paving now uses its existing textured joints. The regression tests measure wall contact, the full jamb footprints and the level of the mat and walking surface.
+
+At the curb, the initial heading of each vehicle had changed the interior and lamp measurements. The fitted local dimensions and measured mounting positions now keep the lights on the vehicle at every heading. Brake and rear lights use one pair of lenses. The test casts rays against the real geometry of all five vehicles at three headings.

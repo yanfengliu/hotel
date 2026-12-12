@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { rooms, tables } from './layout.js';
 import { getSuiteLayout, suiteDesigns } from './suite-design.js';
-import { hasModel } from './assets.js';
+import { fittedDimensions, hasModel } from './assets.js';
 import { commuterBikes } from './commuter-bikes.js';
 import { caseLocation } from './baggage.js';
 import { placeBellCart } from './bell-cart-view.js';
@@ -34,23 +34,27 @@ function makeSoftDiscTexture() {
   return tex;
 }
 
+// Display width in metres and the two lens centres on each catalog body.
+// X and Z are fractions of half-width and half-length, Y of full height.
+const vehicleFit={
+  'executive-shuttle-minibus':{width:1.96,front:[.63,.377,.9856],rear:[.63,.395,.9833]},
+  'parcel-delivery-van':{width:2.02,front:[.557,.372,.9623],rear:[.657,.36,.9309]},
+  'compact-hatchback-386417':{width:1.82,front:[.68,.38,.996],rear:[.68,.42,.959]},
+  'city-taxi-eefa91':{width:1.80,front:[.68,.38,.9464],rear:[.68,.42,.9464]},
+  'vintage-roadster-coupe':{width:1.66,front:[.543,.629,1],rear:[.304,.51,1]},
+};
+export const vehicleWidth=id=>vehicleFit[id].width;
+
 export function attachVehicleRig(obj, modelId, discTex) {
   const wheels = [];
   obj.traverse(c => {
     if (c.name && /^wheel-(fl|fr|rl|rr)$/.test(c.name)) wheels.push(c);
   });
 
-  // Measure scaled local bounds for accurate headlight & taillight placement.
-  obj.updateMatrixWorld(true);
-  const box = new T.Box3().setFromObject(obj);
-  const halfW = (box.max.x - box.min.x) * 0.5;
-  const height = box.max.y - box.min.y;
-  const frontZ = box.max.z;
-  const rearZ = box.min.z;
-
-  const headY = height * (modelId === 'parcel-delivery-van' ? 0.34 : 0.38);
-  const tailY = height * (modelId === 'parcel-delivery-van' ? 0.36 : 0.42);
-  const lightX = halfW * 0.68;
+  // A world-space box swaps length and width at the curb.
+  const {width,height,depth}=fittedDimensions(obj);
+  const halfW=width/2,frontZ=depth/2;
+  const {front,rear}=vehicleFit[modelId];
 
   const headMat = new T.MeshBasicMaterial({ color: '#fff3cf', transparent: true, opacity: 0.95 });
   const tailMat = new T.MeshBasicMaterial({ color: '#ff3828', transparent: true, opacity: 0.9 });
@@ -59,37 +63,31 @@ export function attachVehicleRig(obj, modelId, discTex) {
     depthWrite: false, blending: T.AdditiveBlending,
   });
 
-  const nightGroup = new T.Group();
+  const nightGroup = new T.Group(),rearLights = new T.Group();
   nightGroup.name = 'Vehicle lights';
+  rearLights.name = 'Rear lights';
   const bulbGeo = new T.BoxGeometry(0.16, 0.10, 0.04);
   const coneGeo = new T.PlaneGeometry(1.55, 4.4);
   for (const sign of [-1, 1]) {
     const hl = new T.Mesh(bulbGeo, headMat);
-    hl.position.set(sign * lightX, headY, frontZ + 0.01);
+    hl.position.set(sign*halfW*front[0],height*front[1],frontZ*front[2]);
     const tl = new T.Mesh(bulbGeo, tailMat);
-    tl.position.set(sign * lightX, tailY, rearZ - 0.01);
+    tl.position.set(sign*halfW*rear[0],height*rear[1],-frontZ*rear[2]);
     const cone = new T.Mesh(coneGeo, coneMat);
     cone.rotation.x = -Math.PI / 2;
-    cone.position.set(sign * lightX * 0.88, 0.035, frontZ + 2.15);
-    nightGroup.add(hl, tl, cone);
+    cone.position.set(hl.position.x*.88, .035, frontZ+2.15);
+    nightGroup.add(hl,cone);
+    rearLights.add(tl);
   }
-  // Subtle brake bar glow visible even in daytime when stopped.
-  const brakeMat = new T.MeshBasicMaterial({ color: '#ff2b1c', transparent: true, opacity: 0 });
-  const brakeBar = new T.Group();
-  for (const sign of [-1, 1]) {
-    const b = new T.Mesh(new T.BoxGeometry(0.20, 0.12, 0.05), brakeMat);
-    b.position.set(sign * lightX, tailY, rearZ - 0.015);
-    brakeBar.add(b);
-  }
-  obj.add(nightGroup, brakeBar);
+  obj.add(nightGroup,rearLights);
 
   // Soft contact shadow decal right beneath the chassis.
   const shadowMat = new T.MeshBasicMaterial({
     map: discTex, color: '#1b201b', transparent: true, opacity: 0.38, depthWrite: false,
   });
-  const shadow = new T.Mesh(new T.PlaneGeometry(halfW * 2.45, (frontZ - rearZ) * 1.15), shadowMat);
+  const shadow = new T.Mesh(new T.PlaneGeometry(width*1.225,depth*1.15),shadowMat);
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(0, 0.012, (frontZ + rearZ) * 0.5);
+  shadow.position.set(0,.012,0);
   obj.add(shadow);
 
   // Stylized flat-shaded cab driver visible behind the windshield while seated inside the vehicle.
@@ -119,7 +117,7 @@ export function attachVehicleRig(obj, modelId, discTex) {
   obj.add(cabDriver);
 
   obj.userData.vehicleRig = {
-    wheels, nightGroup, headMat, tailMat, coneMat, brakeMat, cabDriver,
+    wheels, nightGroup, headMat, tailMat, coneMat, rearLights, cabDriver,
     wheelAngle: 0,
   };
 }
@@ -137,9 +135,10 @@ export function updateVehicleRig(obj, moved, moving, nightFactor, driverOnFoot =
   if (lightsOn) {
     rig.coneMat.opacity = 0.34 * nightFactor;
     rig.headMat.opacity = 0.95 * nightFactor;
-    rig.tailMat.opacity = (moving ? 0.65 : 1.0) * nightFactor;
   }
-  rig.brakeMat.opacity = !moving ? 0.85 : 0;
+  // The same pair of rear lenses brightens for braking, including by day.
+  rig.rearLights.visible = !moving || lightsOn;
+  rig.tailMat.opacity = moving ? .65*nightFactor : .85+.15*nightFactor;
 }
 
 export function createLivingProps(scene, makeModel, staticFurnishings = [], dynamicRefs = {}) {

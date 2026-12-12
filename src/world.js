@@ -13,7 +13,7 @@ import { makeGuestDoors } from './world-doors.js';
 import { createHotelLighting } from './world-lighting.js';
 import { createHotelFinish } from './hotel-finish.js';
 import { softwareWebGL } from './render-profile.js';
-import { attachVehicleRig, createLivingProps, updateVehicleRig } from './living-props.js';
+import { attachVehicleRig, createLivingProps, updateVehicleRig, vehicleWidth } from './living-props.js';
 import { landscapeUniforms } from './world-landscape.js';
 
 const focus = {
@@ -290,7 +290,7 @@ export async function createWorld(canvas, {onSelect, onProgress, initialSnapshot
       seen.add(a.id);let obj=meshes.get(a.id);
       if(obj && obj.userData.sourceId!==a.model){releaseModel(obj);meshes.delete(a.id);obj=null;}
       if(!obj){
-        const size=vehicle?{width:a.model==='parcel-delivery-van'?2.02:a.model==='executive-shuttle-minibus'?1.96:a.model==='compact-hatchback-386417'?1.82:a.model==='city-taxi-eefa91'?1.80:1.66}:{height:1.66+(String(a.id).length%4)*.023};
+        const size=vehicle?{width:vehicleWidth(a.model)}:{height:1.66+(String(a.id).length%4)*.023};
         obj=makeModel(a.model,size);obj.userData.sourceId=a.model;meshes.set(a.id,obj);scene.add(obj);
         obj.userData.phase=String(a.id).split('').reduce((n,c)=>n+c.charCodeAt(0),0)%27;
         obj.userData.lastX=a.x;obj.userData.lastZ=a.z;obj.rotation.y=a.facing||0;
