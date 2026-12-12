@@ -6,7 +6,7 @@ The cutaway drew a 99 cm guest door and supplied a head-height silhouette only t
 
 ## Wall finishes flickered at doorways
 
-The kitchen opening exposed four coplanar end faces. Other corners, trim and adjoining floor finishes also doubled up. Each wall course now occupies its own height, corners use fitted joints and the wet floors share their footprint with walking height. The building joint checks compare the transformed faces, sample the marked jamb and every guest opening, and trace the tread heights at the thresholds.
+The kitchen opening exposed four coplanar end faces. Other corners, trim and adjoining floor finishes also doubled up. Each wall course now occupies its own height and fits the profile of its neighbour at that level. The wet floors, entrance sill and welcome mat share their footprints with walking height. The building joint checks cover competing faces, gaps between trim and plaster, support under the entrance jambs, carpet clearance and tread heights.
 
 ## Activities could disagree with a person's day
 

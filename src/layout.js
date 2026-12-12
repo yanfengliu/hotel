@@ -25,6 +25,15 @@ export const serviceFloors = [
   [12.2,-.87,7.6,3.36],
   ...rooms.map(r=>[r.x+1.48,-7.125,1.04,3.95]),
 ];
+// One continuous slab under both jambs and the full walking line. Side
+// pieces widen it beyond the outside wall to carry the welcome mat.
+export const entryLevel=.027;
+export const entryStones=[
+  [0,7.725,1.86,.59],
+  ...[-1,1].map(side=>[side*1.1675,7.855,.475,.33]),
+];
+export const entryMat={bounds:[0,8.48,2.63,1.25],levels:[entryLevel,.032,.036,.042]};
+export const rugLevels=[.014,.0525,.065,.075];
 export const tables = [
   { id: 'table1', x: -13.66, z: 2.66, angle: 2.26 }, { id: 'table2', x: -9.05, z: 2.65, angle: 0 },
   { id: 'table3', x: -13.71, z: 5.77, angle: .94 }, { id: 'table4', x: -9.05, z: 5.83, angle: -1.92 },

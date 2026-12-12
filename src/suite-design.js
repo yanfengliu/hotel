@@ -32,9 +32,9 @@ export function getSuiteLayout(room) {
   const desk=d.chair==='desk';
   // The writing rooms have a bedside wool carpet. Reading rooms carry a
   // longer runner between bed and chair, clear of the en-suite threshold.
-  const rug=desk ? {x:room.x+.10,z:-10.50,width:3.40,length:2.70}
+  const rug=desk ? {x:room.x+.10,z:-10.55,width:3.40,length:2.60}
     : d.chair==='side' ? {x:room.x-.60,z:-9.16,width:2.42,length:4.20}
-    : {x:room.x-.44,z:-8.8,width:2.75,length:3.64};
+    : {x:room.x-.50,z:-8.8,width:2.63,length:3.64};
   const distance=desk ? .72 : .75;
   return {
     bed, chair, mattressTop, height, rug,

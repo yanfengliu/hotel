@@ -1,11 +1,12 @@
 import { doorHead, entryHead } from './cutaway-shadows.js';
+import { entryLevel } from './layout.js';
 
 // Dimensions are in metres. Local X follows the opening and +Z faces the hall.
 // Rails fit between the stiles, so every surface belongs to just one piece.
 const oak='#855b43', walnut='#684631', bronze='#9c7946', brass='#dab372';
 export function frameParts({kind,width,jamb}){
   const head=kind==='entry'?entryHead:doorHead;
-  const base=kind==='entry'?.0975:.014;
+  const base=kind==='entry'?entryLevel:.014;
   const bath=kind==='pocket',guest=kind==='suite';
   const finish=bath?'#9c896e':kind==='entry'?'#234739':guest?'#d8bf98':'#b59e7f';
   const lining=bath?'#554e41':guest?walnut:kind==='entry'?'#18362b':'#645a48';
@@ -75,7 +76,7 @@ export function suiteLeaf(width){
 
 export function pairedLeaf({kind},width){
   const entry=kind==='entry',hall=kind==='hall',glazed=entry||hall;
-  const top=(entry?entryHead:doorHead)-.007,bottom=entry?.109:.038;
+  const top=(entry?entryHead:doorHead)-.007,bottom=entry?entryLevel+.011:.038;
   const finish=entry?'#224e3f':hall?walnut:kind==='loading'?'#485951':'#687b6a';
   const stile=glazed?.075:.146,inside=width-stile*2;
   const sill=glazed?.35:1.29,cap=glazed?top-.106:top-.19;

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { rooms, tables, serviceFloors } from './layout.js';
+import { rooms, tables, serviceFloors, entryStones, entryLevel, entryMat, rugLevels } from './layout.js';
 import { parkedCart } from './bell-cart.js';
 import { makeFloorPbr, makeWeave } from './interior-materials.js';
 import { fitWallLights, suitePlaque } from './interior-lights.js';
@@ -7,6 +7,7 @@ import { suiteDesigns, getSuiteLayout, bathHasTub } from './suite-design.js';
 import { addSuiteArchitecture } from './suite-architecture.js';
 import { cutawayEnvelope, doorHead, entryHead } from './cutaway-shadows.js';
 import { fitDiningRoom } from './dining-room.js';
+import { fitWalls } from './wall-courses.js';
 import { createLandscape, creekBridge } from './world-landscape.js';
 
 const P = { stone:'#aa9176', ivory:'#eedfca', cap:'#f8ebd5', pine:'#164a3f', brass:'#d4b676' };
@@ -46,35 +47,29 @@ export function createArchitecture(scene) {
     bucket.indices.push(base, base+2, base+1, base+2, base+3, base+1);
   }
   const windowPanes=[];
+  const walls=fitWalls(box);
   const addWindowPane=(cx,cy,cz,w,h)=>windowPanes.push([cx,cy,cz,w,h]);
   function wall(x1,z1,x2,z2,h=1.8,style=P.ivory,{windows,start,end}={}){
     if(windows)envelope.streetWall(x1,x2,windows);
     else envelope.wallTop(x1,z1,x2,z2,h);
-    const len=Math.hypot(x2-x1,z2-z1),yaw=-Math.atan2(z2-z1,x2-x1),x=(x1+x2)/2,z=(z1+z2)/2;
     // The wall ends are exposed in a cutaway. Each course owns one vertical
     // interval, including at the jamb, instead of sharing a face with plaster.
-    // Butt joints finish at the adjacent course. Through pieces run out
-    // to its far edge. Leave freestanding jambs at the specified coordinate.
-    const offset=(joint,depth)=>joint==='butt'?depth/2:joint==='through'?-depth/2:0;
-    function band(low,high,depth,paint){
-      const a=offset(start,depth),b=offset(end,depth),shift=(a-b)/(2*len);
-      box(x+shift*(x2-x1),(low+high)/2,z+shift*(z2-z1),len-a-b,high-low,depth,paint,yaw);
-    }
-    band(0,.067,.202,P.stone);
-    band(.067,.163,.221,'#73513f');
-    band(.163,.2355,.202,P.stone);
-    band(.2355,.26,.228,'#c9ad87');
-    band(.26,h>.55?h-.126:h,.18,style);
-    if(h>.55){
-      band(h-.126,h-.09,.212,'#c6a77d');
-      band(h-.09,h,.235,P.cap);
-    }
+    const profile=[
+      [0,.067,.202,P.stone],[.067,.163,.221,'#73513f'],
+      [.163,.2355,.202,P.stone],[.2355,.26,.228,'#c9ad87'],
+      [.26,h>.55?h-.126:h,.18,style],
+    ];
+    if(h>.55)profile.push([h-.126,h-.09,.212,'#c6a77d'],[h-.09,h,.235,P.cap]);
+    walls.add(x1,z1,x2,z2,profile,start,end);
   }
-  function rug(x,z,w,l,col,accent,motif='lozenge'){
-    box(x,.035,z,w,.035,l,'#ab875e');box(x,.055,z,w-.08,.02,l-.08,accent);
-    box(x,.069,z,w-.22,.012,l-.22,col);
+  function rug(x,z,w,l,col,accent,motif='lozenge',levels=rugLevels){
+    const [base,edge,trim,pile]=levels;
+    box(x,(base+edge)/2,z,w,edge-base,l,'#ab875e');
+    box(x,(edge+trim)/2,z,w-.08,trim-edge,l-.08,accent);
+    box(x,(trim+pile)/2,z,w-.22,pile-trim,l-.22,col);
     const face=new T.Mesh(new T.PlaneGeometry(w-.22,l-.22),new T.MeshStandardMaterial({color:col,map:makeWeave(motif,true),roughness:.98}));
-    face.rotation.x=-Math.PI/2;face.position.set(x,.0752,z);face.receiveShadow=true;architecture.add(face);
+    face.rotation.x=-Math.PI/2;face.position.set(x,pile+.0002,z);face.receiveShadow=true;architecture.add(face);
+    if(levels===entryMat.levels)return; // The entrance mat has no raised cord.
     for(const s of [-1,1]){box(x,.079,z+s*(l/2-.2),w-.365,.012,.035,accent);box(x+s*(w/2-.2),.079,z,.035,.012,l-.435,accent);}
   }
   createLandscape(architecture);
@@ -177,10 +172,12 @@ export function createArchitecture(scene) {
   wall(8.4,.81,16,.81,1.1,P.ivory,{start:'butt',end:'butt'});
   wall(-4.1,-2.55,-4.1,2.9,.57,P.ivory,{start:'butt'});
   wall(-4.1,4.95,-4.1,7.55,.57,P.ivory,{end:'butt'});
+  walls.build();
   rug(2.7,.66,4.23,2.42,'#526d5c','#c99e67');
   rug(10.4,4.5,7.65,4.85,'#ffffff','#c19f73','medallion');
   // Entry threshold, bronze canopy columns, and pavement awning stripes.
-  box(0,.045,7.92,2.5,.105,.74,'#d0b48a');rug(0,8.48,2.63,1.25,'#31564b','#c3aa77');
+  for(const [x,z,w,d] of entryStones)box(x,entryLevel-.0525,z,w,.105,d,'#d0b48a');
+  rug(...entryMat.bounds,'#31564b','#c3aa77','lozenge',entryMat.levels);
   for(const x of [-1.62,1.62]){post(x,1.19,8.90,.095,2.46,P.brass);post(x,.13,8.90,.20,.25,P.stone);}
   box(0,2.48,8.19,3.75,.15,1.75,P.pine);box(0,2.37,8.99,3.77,.13,.12,P.brass);
   for(let i=-3;i<=3;i++){

@@ -1,4 +1,4 @@
-import { rooms, serviceFloors } from './layout.js';
+import { rooms, serviceFloors, entryStones, entryLevel, entryMat, rugLevels } from './layout.js';
 import { drivewayHeight, driveway } from './driveway.js';
 import { getSuiteLayout } from './suite-design.js';
 
@@ -7,7 +7,7 @@ const rugs = [
     const {x,z,width,length}=getSuiteLayout(room).rug;
     return [x,z,width,length];
   }),
-  [2.7,.66,4.23,2.42], [10.4,4.5,7.65,4.85], [0,8.48,2.63,1.25],
+  [2.7,.66,4.23,2.42], [10.4,4.5,7.65,4.85], [...entryMat.bounds,entryMat.levels],
 ];
 
 const inside = (x,z,cx,cz,w,d) => Math.abs(x-cx)<=w/2 && Math.abs(z-cz)<=d/2;
@@ -54,12 +54,12 @@ export function bridgeDeckHeight(x, z) {
 // garden paths and the arched wooden creek bridge.
 // Seat and mattress markers already specify their own supported height.
 export function groundHeight(x,z) {
-  for (const [cx,cz,w,d] of rugs) {
+  for (const [cx,cz,w,d,levels=rugLevels] of rugs) {
     if (!inside(x,z,cx,cz,w,d)) continue;
-    if (inside(x,z,cx,cz,w-.22,d-.22)) return .075;
-    return inside(x,z,cx,cz,w-.08,d-.08) ? .065 : .0525;
+    if (inside(x,z,cx,cz,w-.22,d-.22)) return levels[3];
+    return inside(x,z,cx,cz,w-.08,d-.08) ? levels[2] : levels[1];
   }
-  if (inside(x,z,0,7.92,2.5,.74)) return .0975;
+  for(const stone of entryStones)if(inside(x,z,...stone))return entryLevel;
   for(const [cx,cz,w,d] of serviceFloors)if(inside(x,z,cx,cz,w,d))return .026;
   if (inside(x,z,0,-2.25,32,19.6)) return .014;
   if (z>=8.02 && z<=11.64 && x>=-18.5 && x<=23.48) return .027;
